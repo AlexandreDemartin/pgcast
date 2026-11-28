@@ -136,7 +136,7 @@ describe('select() and its kin', () => {
     const
       owner = () => db.selectOne('users', { id: parent('owner_id') }),
       withTransform = <Q extends db.SQLFragment<any, any>>(q: Q, f: (qr: any) => any = qr => qr.rows) => Object.assign(q, { runResultTransform: f }),
-      slot = (child: db.SQLFragment<any, any>) => /SELECT DISTINCT (\S+) AS result/.exec(text(db.selectOne('accounts', all, { distinct: true, lateral: child })))![1],
+      slot = (child: db.SQLFragment<any>) => /SELECT DISTINCT (\S+) AS result/.exec(text(db.selectOne('accounts', all, { distinct: true, lateral: child })))![1],
       jsonb = 'to_jsonb("lateral_passthru".result)', asWritten = '"lateral_passthru".result';
     expect(text(db.select('accounts', all, { distinct: true, lateral: withTransform(owner()) }))).toBe(`SELECT to_json(result) AS result FROM (SELECT DISTINCT to_jsonb("lateral_passthru".result) AS result FROM "accounts" LEFT JOIN LATERAL (SELECT to_json("users".*) AS result FROM "users" WHERE ("id" = "accounts"."owner_id") LIMIT $1) AS "lateral_passthru" ON true) AS "sq_accounts"`);
     const slots = {
