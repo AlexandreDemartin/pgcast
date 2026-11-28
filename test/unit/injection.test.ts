@@ -3537,4 +3537,38 @@ describe('a json read with its runResultTransform replaced, passed through under
       }
     `);
   });
+
+  it('writes a hostile alias, copy() expression and CTE name with no parameter at all, so the quoting alone keeps one statement', () => {
+    // a replaced json read copied with new literals, compared as jsonb; a count() given a json read's transform, and a
+    // CTE around it, compared as written
+    const
+      input = `x"';--/*$1\\\0`,
+      replaced = <Q extends db.SQLFragment<any, any>>(q: Q) => Object.assign(q, { runResultTransform: (qr: any) => qr.rows }),
+      borrowed = <Q extends db.SQLFragment<any, any>>(q: Q) => Object.assign(q, { runResultTransform: db.selectOne('users', all).runResultTransform }),
+      children = {
+        copy: () => replaced(db.selectOne('users', { id: db.parent('owner_id') })).copy({ literals: ['SELECT 7::bigint AS result, 1 AS ', ''], expressions: [input] }),
+        count: () => borrowed(db.count('users', all, { alias: input })),
+        cte: () => db.withCTEs({ [input]: sql`SELECT 1` }, borrowed(db.count('users', all))),
+      };
+    const compiled = Object.fromEntries(Object.entries(children).map(([name, child]) => {
+      const { text, values } = db.select('accounts', all, { distinct: true, lateral: child() }).compile();
+      return [name, [visible(text), values]];
+    }));
+    expect(compiled).toMatchInlineSnapshot(`
+      {
+        "copy": [
+          "SELECT to_json(result) AS result FROM (SELECT DISTINCT to_jsonb("lateral_passthru".result) AS result FROM "accounts" LEFT JOIN LATERAL (SELECT 7::bigint AS result, 1 AS "x""';--/*$1\\<NUL>") AS "lateral_passthru" ON true) AS "sq_accounts"",
+          [],
+        ],
+        "count": [
+          "SELECT to_json(result) AS result FROM (SELECT DISTINCT "lateral_passthru".result AS result FROM "accounts" LEFT JOIN LATERAL (SELECT count(*) AS result FROM "users" AS "x""';--/*$1\\<NUL>") AS "lateral_passthru" ON true) AS "sq_accounts"",
+          [],
+        ],
+        "cte": [
+          "SELECT to_json(result) AS result FROM (SELECT DISTINCT "lateral_passthru".result AS result FROM "accounts" LEFT JOIN LATERAL (WITH "x""';--/*$1\\<NUL>" AS (SELECT 1) SELECT count(*) AS result FROM "users") AS "lateral_passthru" ON true) AS "sq_accounts"",
+          [],
+        ],
+      }
+    `);
+  });
 });

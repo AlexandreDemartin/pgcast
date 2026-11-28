@@ -1899,7 +1899,8 @@ describe('a hostile string as columns or returning, past the type', () => {
 
 describe('a json read with its runResultTransform replaced, passed through under distinct: true (#1003)', () => {
   it('is one statement with a hostile alias, filter value or CTE name: each runs, compared as jsonb, and nothing else ran', async () => {
-    // the json mark is the query's and adds no input; a single lateral adds parameters (LIMIT), so pg sends one statement
+    // the json mark is the query's and adds no input; each of these children binds a value, a LIMIT at least, so pg
+    // sends one statement
     const
       input = `x"; ${update}; --`,
       replaced = <Q extends db.SQLFragment<any, any>>(q: Q) => Object.assign(q, { runResultTransform: (qr: any) => qr.rows }),
@@ -1917,5 +1918,26 @@ describe('a json read with its runResultTransform replaced, passed through under
       expect(await adaName(), name).toBe('Ada');
     }
     expect(outcomes).toEqual({ alias: ['Ada', 'Bob'], value: [null], copy: [null], cteName: ['Ada', 'Bob'] });
+  });
+
+  it('is one statement with no parameter at all, a hostile alias, copy() expression or CTE name: each runs, and nothing else ran', async () => {
+    // with no value, pg sends the simple protocol, which runs every statement in the text: only the quoting keeps one
+    const
+      input = `x"; ${update}; --`,
+      replaced = <Q extends db.SQLFragment<any, any>>(q: Q) => Object.assign(q, { runResultTransform: (qr: any) => qr.rows }),
+      borrowed = <Q extends db.SQLFragment<any, any>>(q: Q) => Object.assign(q, { runResultTransform: db.selectOne('users', all).runResultTransform }),
+      children: Record<string, () => db.SQLFragment<any>> = {
+        copy: () => replaced(db.selectOne('users', { id: db.parent('owner_id') })).copy({ literals: ['SELECT 7::bigint AS result, 1 AS ', ''], expressions: [input] }),
+        count: () => borrowed(db.count('users', all, { alias: input })),
+        cte: () => db.withCTEs({ [input]: sql`SELECT 1` }, borrowed(db.count('users', all))),
+      },
+      outcomes: Record<string, unknown> = {};
+    for (const [name, child] of Object.entries(children)) {
+      const q = db.select('accounts', all, { distinct: true, lateral: child() });
+      expect(q.compile().values, name).toEqual([]);
+      outcomes[name] = await q.run(t.client);
+      expect(await adaName(), name).toBe('Ada');
+    }
+    expect(outcomes).toEqual({ copy: [7], count: [3], cte: [3] });
   });
 });
