@@ -13,7 +13,8 @@ import { enumOrdersForSchema } from './enumOrder';
 import { domainRootsInDatabase } from './domainRoots';
 import type { DomainRoots } from './domainRoots';
 import {
-  domainUnionsInDatabase, unionTypesForDomains, warnAboutLeftOutPlaceholdersOnDisk, warnAboutPlaceholdersOnDisk,
+  domainUnionsInDatabase, leftOutPlaceholdersOnDisk, unionTypesForDomains, warnAboutLeftOutPlaceholdersOnDisk,
+  warnAboutPlaceholdersOnDisk,
 } from './domainUnions';
 import { header } from './header';
 import { moduleNamesOf } from './moduleNames';
@@ -195,13 +196,14 @@ interface IdentifierGroup { as: 'namespace' | 'type'; names: NamedInTS[]; taken?
  * the relations of `unprefixedSchema`.
  */
 const warnAboutSharedIdentifiers = (groups: IdentifierGroup[], config: CompleteConfig, customTypes: CustomTypes,
-  origins: CustomTypeOrigins) => {
+  origins: CustomTypeOrigins, onDisk: Map<string, string>) => {
   const
     warn = config.warningListener === true ? console.log : config.warningListener || (() => void 0),
     schemaModule = `${moduleNamesOf(config)}/schema`,
     asString = 'its placeholder types its columns as a string',
     // a placeholder another type shares holds the base type of the type read last (#42): `number`, maybe
     typing = ({ label }: NamedInTS) => {
+      if (onDisk.has(label)) return `its placeholder ${onDisk.get(label)}`;  // as a run that typed the domain wrote it
       const placeholder = Object.keys(origins).find(custom => Object.keys(origins[custom]).includes(label));
       if (placeholder === undefined || customTypes[placeholder] === 'string') return asString;
       const others = Object.keys(origins[placeholder]).filter(type => type !== label).sort();
@@ -295,7 +297,9 @@ const tsForQueries = async (config: CompleteConfig, queryFn: (q: pg.QueryConfig)
     domainRootsOnce: Promise<DomainRoots>[] = [],
     domainRoots = () => domainRootsOnce[0] ??= domainRootsInDatabase(queryFn),
     schemaNames = Object.keys(schemas),
-    unions = await domainUnionsInDatabase(schemaNames, queryFn),
+    // as 7.x with domainsTypedAsUnions read them, each a union then: a union now only with pg_catalog's =
+    keyOnUnions = await domainUnionsInDatabase(schemaNames, queryFn),
+    unions = keyOnUnions.filter(union => !union.otherEquality),
     schemaData = (await Promise.all(
       schemaNames.map(async schema => {
         const
@@ -326,6 +330,13 @@ const tsForQueries = async (config: CompleteConfig, queryFn: (q: pg.QueryConfig)
             const name = tsIdentifier(union.name, 'type');
             return typeCounts.get(name) === 1 && !taken.has(name);
           }),
+          // what the name of each domain 7.x typed and this run leaves out is now in its scope: a type declared there, or none
+          declared = new Map([
+            ...(schemaIsUnprefixed ? fixedTopLevelTypes : schemaAggregateTypes).map(type => [type, 'one of its own declarations']),
+            ...Object.keys(enums).map(name => [tsIdentifier(name, 'type'), `enum "${schema}"."${name}"`]),
+            ...typedUnions.map(({ name }) => [tsIdentifier(name, 'type'), `domain "${schema}"."${name}"`])] as [string, string][]),
+          leftOut = keyOnUnions.filter(union => union.schema === schema && !typedUnions.includes(union))
+            .map(union => [union, declared.get(tsIdentifier(union.name, 'type')) ?? 'no type'] as const),
           none = '/* (none) */',
           schemaDef = `/* === schema: ${jsdocText(schema)} === */\n` +
             (schemaIsUnprefixed ? '' : `\nexport namespace ${tsIdentifier(schema, 'namespace')} {\n`) +
@@ -352,25 +363,28 @@ const tsForQueries = async (config: CompleteConfig, queryFn: (q: pg.QueryConfig)
             ...schemaIsUnprefixed ? [] : [{ as: 'namespace' as const, names: relationNames }]],
           topLevelNames = schemaIsUnprefixed ? relationNames : [],
           topLevelTypes = schemaIsUnprefixed ? identifierGroups[0].names.map(({ name }) => tsIdentifier(name, 'type')) : [];
-        return { schemaDef, tables, unmatched, identifierGroups, topLevelNames, topLevelTypes, typedUnions };
+        return { schemaDef, tables, unmatched, identifierGroups, topLevelNames, topLevelTypes, typedUnions, leftOut };
       }))
     ),
     schemaDefs = schemaData.map(r => r.schemaDef),
     schemaTables = schemaData.map(r => r.tables),
     allTables = ([] as Relation[]).concat(...schemaTables),
     typedUnions = new Set(schemaData.flatMap(r => r.typedUnions)),
-    // a placeholder names a union while that domain is the only type of the run that takes its name (#42)
-    namingUnions = unions.flatMap(domainUnion => {
+    leftOutNow = new Map(schemaData.flatMap(r => r.leftOut)),
+    // a placeholder names a union while that domain is the only type of the run that takes its name (#42); 7.x named it
+    // so for each domain it typed, which this run may leave out, its placeholder shared since
+    namingUnions = keyOnUnions.flatMap(domainUnion => {
       const
         { schema, name } = domainUnion,
-        placeholder = Object.keys(customTypeOrigins).find(custom =>
-          Object.keys(customTypeOrigins[custom]).includes(`"${schema}"."${name}"`));
-      if (placeholder === undefined || Object.keys(customTypeOrigins[placeholder]).length > 1) return [];
+        label = `"${schema}"."${name}"`,
+        typed = typedUnions.has(domainUnion),
+        placeholder = Object.keys(customTypeOrigins).find(custom => Object.keys(customTypeOrigins[custom]).includes(label));
+      if (placeholder === undefined || typed && Object.keys(customTypeOrigins[placeholder]).length > 1) return [];
       const
         type = tsIdentifier(name, 'type'), namespace = tsIdentifier(schema, 'namespace'),
         union = schema === config.unprefixedSchema ? type : `${namespace}.${type}`,
         imported = schema === config.unprefixedSchema ? type : namespace;
-      return [{ placeholder, domain: `${schema}.${name}`, union, imported, typed: typedUnions.has(domainUnion) }];
+      return [{ placeholder, label, domain: `${schema}.${name}`, union, imported, typed, now: leftOutNow.get(domainUnion)! }];
     }),
     unionPlaceholders = namingUnions.filter(({ typed }) => typed).map(({ placeholder, domain, union, imported }) => {
       customTypeImports[placeholder] = imported;
@@ -389,21 +403,24 @@ const tsForQueries = async (config: CompleteConfig, queryFn: (q: pg.QueryConfig)
       crossSchemaTypesForAllTables(allTables, config.unprefixedSchema)
     ) + (names === 'pgcast' ? zapatosSchemaShim : ''),
     topLevelTypes = new Set([...fixedTopLevelTypes, ...schemaData.flatMap(r => r.topLevelTypes)]),
-    customTypeSourceFiles = sourceFilesForCustomTypes(customTypes, names, customTypeImports, topLevelTypes);
+    customTypeSourceFiles = sourceFilesForCustomTypes(customTypes, names, customTypeImports, topLevelTypes),
+    // a domain left out now, its placeholder as a run that typed it wrote it, which names another type or none
+    leftOutOnDisk = leftOutPlaceholdersOnDisk(namingUnions.filter(({ typed }) => !typed)
+      .map(({ placeholder, label, domain, union, imported, now }) => ({ name: placeholder, label, domain, union, now,
+        fresh: customTypes[placeholder], texts: [topLevelTypes, new Set<string>()].map(types =>
+          sourceFilesForCustomTypes({ [placeholder]: union }, names, { [placeholder]: imported }, types)[placeholder]) })),
+    config);
 
   warnAboutUnmatchedIncludes(schemaData.flatMap(r => r.unmatched), config);
   warnAboutSharedIdentifiers([...schemaData.flatMap(r => r.identifierGroups), { as: 'namespace', names: [
     ...schemaNames.map(schema => ({ kind: 'schema' as const, name: schema, label: `"${schema}"` })),
-    ...schemaData.flatMap(r => r.topLevelNames)] }], config, customTypes, customTypeOrigins);
+    ...schemaData.flatMap(r => r.topLevelNames)] }], config, customTypes, customTypeOrigins, new Map(leftOutOnDisk.map(
+    ({ name, label, union, now }) => [label, `${name}, written before as its union, still names ${union}, now ${now}, until deleted`])));
   warnAboutSharedCustomTypeNames(customTypeOrigins, config);
   // as 6.10.0 wrote them: with the import of a placeholder's own name, which a type of zapatos/schema may take too
   warnAboutPlaceholdersOnDisk(unionPlaceholders, customTypeSourceFiles, config,
     sourceFilesForCustomTypes(customTypes, names, customTypeImports, new Set()));
-  // a domain left out now, its placeholder as a run that typed it wrote it, which names another type or none
-  warnAboutLeftOutPlaceholdersOnDisk(namingUnions.filter(({ typed }) => !typed).map(({ placeholder, domain, union, imported }) =>
-    [placeholder, domain, union, [topLevelTypes, new Set<string>()].map(types =>
-      sourceFilesForCustomTypes({ [placeholder]: union }, names, { [placeholder]: imported }, types)[placeholder])] as const),
-  config);
+  warnAboutLeftOutPlaceholdersOnDisk(leftOutOnDisk, config);
 
   return { ts, customTypeSourceFiles };
 };

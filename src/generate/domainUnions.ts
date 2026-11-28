@@ -14,8 +14,11 @@ import { jsdocText } from './quote';
 
 // kept out of zapatos/generate's exports, like domainRoots.ts
 
-/** A domain typed by the values of its `CHECK`, in its order, with its `COMMENT ON DOMAIN`. */
-export interface DomainUnion { schema: string; name: string; values: string[]; comment: string | null }
+/**
+ * A domain typed by the values of its `CHECK`, in its order, with its `COMMENT ON DOMAIN`, unless its `=` is not
+ * `pg_catalog`'s (`otherEquality`).
+ */
+export interface DomainUnion { schema: string; name: string; values: string[]; comment: string | null; otherEquality: boolean }
 
 const
   literal = `'(?:[^']|'')*'::text`,
@@ -24,10 +27,11 @@ const
   valuesCheck = new RegExp(`^CHECK \\(\\(VALUE = (?:ANY \\(ARRAY\\[${literal}(?:, ${literal})*\\]\\)|${literal})\\)\\)$`);
 
 /**
- * Read in one query the domains of `schemas` over text with one `CHECK` of that form, valid, whose `=` is
- * `pg_catalog`'s: another, of a schema first in the `search_path`, may let other values through (`'pg'` for `'PG'`),
- * and Postgres records its `pg_depend` row, never that of a built-in operator. Another `CHECK` only narrows its
- * values. From Postgres 17, a domain's `NOT NULL` is a `pg_constraint` row too, `contype = 'n'`.
+ * Read in one query the domains of `schemas` over text with one `CHECK` of that form, valid, as 7.x with
+ * `domainsTypedAsUnions` did, each marked when its `=` is not `pg_catalog`'s: another, of a schema first in the
+ * `search_path`, may let other values through (`'pg'` for `'PG'`), and Postgres records its `pg_depend` row, never that
+ * of a built-in operator. Another `CHECK` only narrows its values. From Postgres 17, a domain's `NOT NULL` is a
+ * `pg_constraint` row too, `contype = 'n'`.
  */
 export const domainUnionsInDatabase = async (schemas: string[], queryFn: (q: pg.QueryConfig) => Promise<pg.QueryResult<any>>) => {
   const
@@ -58,13 +62,13 @@ export const domainUnionsInDatabase = async (schemas: string[], queryFn: (q: pg.
   }
   return [...checks.values()].flatMap((domainChecks): DomainUnion[] => {
     const forms = domainChecks.filter(check => valuesCheck.test(check.def));
-    if (forms.length !== 1 || !forms[0].valid || forms[0].otherEquality) return [];
+    if (forms.length !== 1 || !forms[0].valid) return [];
     const
-      { schema, name, def, comment, standardStrings } = forms[0],
+      { schema, name, def, comment, standardStrings, otherEquality } = forms[0],
       values: string[] = def.match(/'(?:[^']|'')*'::text/g).map((value: string) => value.slice(1, -7).replace(/''/g, `'`));
     // with standard_conforming_strings off, pg_get_constraintdef() doubles a backslash, and writes no E before the quote
     if (standardStrings === 'off' && values.some(value => value.includes('\\'))) return [];
-    return [{ schema, name, values: [...new Set(values)], comment }];
+    return [{ schema, name, values: [...new Set(values)], comment, otherEquality }];
   });
 };
 
@@ -102,22 +106,30 @@ export const warnAboutPlaceholdersOnDisk = (placeholders: (readonly [name: strin
   }
 };
 
+/** A domain left out of the unions, its placeholder `name`, what its union's name is now, and what a run writes. */
+export interface LeftOutDomain { name: string; label: string; domain: string; union: string; now: string; fresh: string;
+  texts: string[] }
+
 /**
- * Note each placeholder on disk of a domain left out of the unions that holds what a run typing that domain wrote,
- * naming its union (`texts`, with and without the import of its own name): the name it imports from `zapatos/schema`
- * is now another type, or none. An edited one is the user's, and gets no note.
+ * The placeholders on disk of `domains` that hold what a run typing the domain wrote, naming its union (`texts`, with
+ * and without the import of its own name): the name it imports from `zapatos/schema` is now another type, or none. An
+ * edited one is the user's.
  */
-export const warnAboutLeftOutPlaceholdersOnDisk = (
-  placeholders: (readonly [name: string, domain: string, union: string, texts: string[]])[], config: CompleteConfig) => {
+export const leftOutPlaceholdersOnDisk = (domains: LeftOutDomain[], config: CompleteConfig) =>
+  domains.filter(({ name, texts }) => {
+    const file = path.join(config.outDir, moduleNamesOf(config), 'custom', name + config.outExt);
+    return fs.existsSync(file) && texts.includes(fs.readFileSync(file, 'utf8'));
+  });
+
+/** Note each of those placeholders: what it names now, and what the next run writes once it is deleted. */
+export const warnAboutLeftOutPlaceholdersOnDisk = (domains: LeftOutDomain[], config: CompleteConfig) => {
   const
     warn = config.warningListener === true ? console.log : config.warningListener || (() => void 0),
     names = moduleNamesOf(config);
 
-  for (const [name, domain, union, texts] of placeholders) {
+  for (const { name, domain, union, now, fresh } of domains) {
     const file = path.join(config.outDir, names, 'custom', name + config.outExt);
-    if (!fs.existsSync(file) || !texts.includes(fs.readFileSync(file, 'utf8'))) continue;
     warn(`Note: ${domain} is not typed by the values of its CHECK, but its placeholder ${file}, written before as its ` +
-      `union, still names ${union} in ${names}/schema, now another type or none. To type its columns as a string, ` +
-      `delete it: the next run writes it holding string.`);
+      `union, still names ${union} in ${names}/schema, now ${now}. Delete it: the next run writes it holding ${fresh}.`);
   }
 };
