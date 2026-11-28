@@ -165,9 +165,17 @@ describe('distinct: true over a passed-through lateral', () => {
       const names = (await over.run(t.client)).map((u: any) => (name === 'select' ? u[0] : u).display_name).sort();
       expect([name, names]).toEqual([name, ['Ada', 'Bob']]);
     }
-    // its copy() with its literals overridden is compared as jsonb too: 7, not '7'
-    const copied = replaced(owner()).copy({ literals: ['SELECT 7::bigint AS result'], expressions: [] });
-    expect(await db.selectOne('accounts', { owner_id: 1 }, { distinct: true, lateral: copied }).run(t.client)).toBe(7);
+    // its copy() with its literals overridden is compared as jsonb too, 7, where every 7.x setting compared its bigint
+    // as written, '7'; a sql fragment around it is compared as written
+    const
+      copied = () => replaced(owner()).copy({ literals: ['SELECT 7::bigint AS result'], expressions: [] }),
+      overCopy = (lateral: db.SQLFragment<any>) => db.selectOne('accounts', { owner_id: 1 }, { distinct: true, lateral }),
+      projected = async (q: db.SQLFragment<any>) => {
+        const { text, values } = q.compile();
+        return (await t.client.query({ text: `SELECT pg_typeof(result)::text AS type FROM (${text}) AS q`, values })).rows[0].type;
+      };
+    expect([await projected(overCopy(copied())), await overCopy(copied()).run(t.client)]).toEqual(['jsonb', 7]);
+    expect([await projected(overCopy(sql`${copied()}`)), await overCopy(sql`${copied()}`).run(t.client)]).toEqual(['bigint', '7']);
   });
 
   it('a json read\'s transform given to a count() or a distinct read leaves it compared as written (#1003)', async () => {
@@ -202,13 +210,17 @@ describe('distinct: true over a passed-through lateral', () => {
       wrapped = (q: db.SQLFragment<any>) => sql`SELECT to_jsonb((${q})) AS result`,
       // a max() of an interval, '1 mon' for Ada's two accounts and '30 days' for Bob's: equal as intervals, two jsonb
       // strings
-      durations = () => borrowed(db.max('users', { id: parent('owner_id') }, { columns: ['id'] }))
-        .copy({ literals: [`SELECT CASE "accounts"."owner_id" WHEN 1 THEN '1 mon'::interval ELSE '30 days'::interval END AS result`], expressions: [] }),
+      durations = () => borrowed(db.max('extra.type_zoo', { c_int4: parent('owner_id') }, { columns: ['c_interval'] })),
       passedJson = () => borrowed(db.selectOne('users', { id: parent('owner_id') }, { lateral: sql`SELECT json_build_object('id', 1) AS result` })),
-      over = (lateral: db.SQLFragment<any>) => db.select('accounts', all, { distinct: true, lateral });
+      over = (lateral: db.SQLFragment<any>) => db.select('accounts', all, { distinct: true, lateral }),
+      sent: string[] = [],
+      /** The query run, the text it sends kept in sent. */
+      ran = (q: db.SQLFragment<any, any>) => q.run({ query: (query: db.SQLQuery) => (sent.push(query.text), t.client.query(query)) });
+    await t.client.query(`INSERT INTO extra.type_zoo (c_int4, c_interval) VALUES (1, '1 mon'), (2, '30 days')`);
     expect(over(durations()).compile().text).toContain('SELECT DISTINCT "lateral_passthru".result AS result');
-    expect(await over(durations()).run(t.client)).toHaveLength(1);
-    expect((await over(wrapped(durations())).run(t.client)).sort()).toEqual(['1 mon', '30 days']);
+    expect(await ran(over(durations()))).toHaveLength(1);
+    expect((await ran(over(wrapped(durations())))).sort()).toEqual(['1 mon', '30 days']);
+    expect(sent).toEqual([expect.stringContaining('SELECT max("c_interval")'), expect.stringContaining('SELECT max("c_interval")')]);
     expect(await pgError(t.client, () => over(passedJson()).run(t.client))).toEqual({ code: '42883', message: 'could not identify an equality operator for type json' });
     expect(await over(wrapped(passedJson())).run(t.client)).toEqual([{ id: 1 }]);
   });
