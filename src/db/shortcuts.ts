@@ -1442,6 +1442,17 @@ const inWith = <F>(fragment: F) =>
     fragment.noop ? sql`SELECT NULL::json AS result WHERE false` :
       Object.assign(fragment.copy(), { preparedName: undefined });
 
+// around another withCTEs(), one WITH: Postgres refuses a WITH after a WITH (42601), and a WITH in parentheses there
+// too. The WITH clause of a result carries its list, its CTE names as written, and its main query; a copy of the
+// result shares the clause, so it is read through withCTEs({}, …) and a copy; a copy whose SQL the caller changed,
+// or a sql template around the result, is the caller's SQL, written as given
+const withList = Symbol('withList');
+type WithList = { names: string[]; parts: SQLFragment<any, any>[]; main: SQLFragment<any, any> };
+const withListOf = (query: SQLFragment<any, any>): WithList | undefined => {
+  const literals = query['literals'], clause = query['expressions'][0] as { [withList]?: WithList } | undefined;
+  return literals.length === 2 && literals[0] === '' && literals[1] === '' ? clause?.[withList] : undefined;
+};
+
 /**
  * Put CTEs before a query, keeping its result:
  * `WITH "recent" AS (…), "rich" AS (…) <query>`, the CTEs in the object's
@@ -1465,8 +1476,18 @@ const inWith = <F>(fragment: F) =>
 export const withCTEs = <Q extends SQLFragment<any, any>>(ctes: { [name: string]: SQLFragment<any, any> }, query: Q): Q => {
   const
     entries = Object.entries(ctes),
-    withClause = (main: SQLFragment<any, any>) =>
-      sql`WITH ${mapWithSeparator(entries, sql`, `, ([name, cte]) => sql`${SQLForAlias('', name)} AS (${inWith(cte)})`)} ${inWith(main)}`,
+    names = entries.map(([name]) => SQLForAlias('', name).value),
+    parts = entries.map(([name, cte]) => sql`${SQLForAlias('', name)} AS (${inWith(cte)})`),
+    withClause = (main: SQLFragment<any, any>) => {
+      const
+        inner = withListOf(main),
+        list: WithList = inner ?
+          { names: [...names, ...inner.names], parts: [...parts, ...inner.parts], main: inner.main } :
+          { names, parts, main: inWith(main) },
+        twice = inner?.names.find(name => names.includes(name));
+      return twice !== undefined ? refusedSQL(`This \`withCTEs()\` and the \`withCTEs()\` of its query both name a CTE ${twice}, and pgcast writes their CTEs in one \`WITH\`, where Postgres refuses a name twice (42712): rename one of them.`) :
+        Object.assign(sql`WITH ${mapWithSeparator(list.parts, sql`, `, part => part)} ${list.main}`, { [withList]: list });
+    },
     result = Object.assign(entries.length === 0 ? query.copy() as Q :
       query.copy({ literals: ['', ''], expressions: [withClause(query)], noop: false }) as Q, { preparedName: undefined }),
     topLevelQuery = (query as TopLevelFormed)[topLevelForm],
@@ -1478,7 +1499,7 @@ export const withCTEs = <Q extends SQLFragment<any, any>>(ctes: { [name: string]
     // it; nested, its aggregate
     const
       nestedCompile = result.compile,
-      topLevel = () => Object.assign(entries.length === 0 ? topLevelQuery.copy() : withClause(topLevelQuery),
+      topLevel = () => Object.assign(entries.length === 0 ? topLevelQuery.copy() : sql`${withClause(topLevelQuery)}`,
         { noop: result.noop, parentTable: result.parentTable, preparedName: result.preparedName });
     result.compile = (compiled, parentTable, currentColumn) => compiled ? nestedCompile(compiled, parentTable, currentColumn) :
       topLevel().compile(undefined, parentTable, currentColumn);
