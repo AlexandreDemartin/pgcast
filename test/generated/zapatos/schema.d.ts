@@ -25,6 +25,17 @@ declare module 'zapatos/schema' {
     export type mood = ['sad', 'ok', 'happy'];
   }
 
+  /* --- domains --- */
+
+  /**
+   * **transfer_channel**
+   * - Domain in database
+   */
+  export type transfer_channel = 'online' | 'branch';
+  export namespace every {
+    export type transfer_channel = ['online', 'branch'];
+  }
+
   /* --- tables --- */
 
   /**
@@ -2038,6 +2049,12 @@ declare module 'zapatos/schema' {
       */
       batch_sizes: db.NumberRangeString | null;
       /**
+      * **transfers.channel**
+      * - `transfer_channel` (base type: `text`) in database
+      * - Nullable, no default
+      */
+      channel: c.PgTransfer_channel | null;
+      /**
       * **transfers.fee_band**
       * - `numrange` in database
       * - Nullable, no default
@@ -2093,6 +2110,12 @@ declare module 'zapatos/schema' {
       * - Nullable, no default
       */
       batch_sizes: db.NumberRangeString | null;
+      /**
+      * **transfers.channel**
+      * - `transfer_channel` (base type: `text`) in database
+      * - Nullable, no default
+      */
+      channel: c.PgTransfer_channel | null;
       /**
       * **transfers.fee_band**
       * - `numrange` in database
@@ -2150,6 +2173,12 @@ declare module 'zapatos/schema' {
       */
       batch_sizes?: db.WhereableValue<db.NumberRangeString>;
       /**
+      * **transfers.channel**
+      * - `transfer_channel` (base type: `text`) in database
+      * - Nullable, no default
+      */
+      channel?: db.WhereableValue<c.PgTransfer_channel>;
+      /**
       * **transfers.fee_band**
       * - `numrange` in database
       * - Nullable, no default
@@ -2206,6 +2235,12 @@ declare module 'zapatos/schema' {
       */
       batch_sizes?: db.InsertableValue<db.NumberRangeString, null | db.DefaultType>;
       /**
+      * **transfers.channel**
+      * - `transfer_channel` (base type: `text`) in database
+      * - Nullable, no default
+      */
+      channel?: db.InsertableValue<c.PgTransfer_channel, null | db.DefaultType>;
+      /**
       * **transfers.fee_band**
       * - `numrange` in database
       * - Nullable, no default
@@ -2261,6 +2296,12 @@ declare module 'zapatos/schema' {
       * - Nullable, no default
       */
       batch_sizes?: db.UpdatableValue<db.NumberRangeString, null | db.DefaultType>;
+      /**
+      * **transfers.channel**
+      * - `transfer_channel` (base type: `text`) in database
+      * - Nullable, no default
+      */
+      channel?: db.UpdatableValue<c.PgTransfer_channel, null | db.DefaultType>;
       /**
       * **transfers.fee_band**
       * - `numrange` in database
@@ -2638,6 +2679,9 @@ declare module 'zapatos/schema' {
     export namespace every {
       export type status = ['draft', 'published', 'archived'];
     }
+  
+    /* --- domains --- */
+    /* (none) */
   
     /* --- tables --- */
   

@@ -35,6 +35,7 @@ CREATE DOMAIN public.positive_int AS integer CHECK (VALUE > 0);
 CREATE DOMAIN public.tag_list AS text[] DEFAULT '{}';
 CREATE DOMAIN public.ticket_no AS bigint;  -- typed by context
 CREATE DOMAIN public.preferences AS jsonb;  -- its placeholder narrowed in test/types
+CREATE DOMAIN public.transfer_channel AS text CHECK (VALUE IN ('online', 'branch'));  -- typed as its union
 
 CREATE TYPE public.address AS (street text, city text, zip varchar(10));
 CREATE TYPE public.price AS (amount numeric(12, 2), currency char(3));
@@ -107,6 +108,7 @@ CREATE TABLE public.transfers (
   batch_sizes int4range,
   fee_band numrange,
   note text,
+  channel public.transfer_channel,
   CHECK (from_account <> to_account)
 );
 

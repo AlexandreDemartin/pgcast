@@ -14,6 +14,7 @@ const removedOptions: { [key: string]: unknown } = {
   domainsTypedByContext: true,
   rejectOnQueryError: true,
   valuesTypedAsAliases: true,
+  domainsTypedAsUnions: true,
 };
 
 /**

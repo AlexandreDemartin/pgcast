@@ -26,7 +26,15 @@ declare module 'zapatos/schema' {
   }
 
   /* --- domains --- */
-  /* (none) */
+
+  /**
+   * **transfer_channel**
+   * - Domain in database
+   */
+  export type transfer_channel = 'online' | 'branch';
+  export namespace every {
+    export type transfer_channel = ['online', 'branch'];
+  }
 
   /* --- tables --- */
 

@@ -25,6 +25,17 @@ declare module 'zapatos/schema' {
     export type mood = ['sad', 'ok', 'happy'];
   }
 
+  /* --- domains --- */
+
+  /**
+   * **transfer_channel**
+   * - Domain in database
+   */
+  export type transfer_channel = 'online' | 'branch';
+  export namespace every {
+    export type transfer_channel = ['online', 'branch'];
+  }
+
   /* --- tables --- */
 
   /**
@@ -677,6 +688,9 @@ declare module 'zapatos/schema' {
     export namespace every {
       export type status = ['draft', 'published', 'archived'];
     }
+  
+    /* --- domains --- */
+    /* (none) */
   
     /* --- tables --- */
   

@@ -84,7 +84,7 @@ export const warnAboutPlaceholdersOnDisk = (placeholders: (readonly [name: strin
     if (!fs.existsSync(file)) continue;
     const text = fs.readFileSync(file, 'utf8');
     if (text === files[name]) continue;
-    warn(`Note: ${domain} is typed by the values of its CHECK as ${union} in ${names}/schema (domainsTypedAsUnions), ` +
+    warn(`Note: ${domain} is typed by the values of its CHECK as ${union} in ${names}/schema, ` +
       (text === importing[name] ?
         `and its placeholder ${file}, written before, names it too, but imports ${name} from ${names}/schema, which ` +
         `also declares a type of that name, the placeholder's own: it fails to compile (TS2440). Delete it: ` +

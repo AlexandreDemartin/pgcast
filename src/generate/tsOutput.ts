@@ -177,7 +177,8 @@ interface IdentifierGroup { as: 'namespace' | 'type'; names: NamedInTS[] }
 
 /**
  * Warn about each TypeScript name that two schemas, relations, enums or unions of one scope take (`odd table` and
- * `odd_table`): their declarations clash. The schemas share the top level with the relations of `unprefixedSchema`.
+ * `odd_table`): their declarations clash, but a domain's, which is left out of the unions. The schemas share the top
+ * level with the relations of `unprefixedSchema`.
  */
 const warnAboutSharedIdentifiers = (groups: IdentifierGroup[], config: CompleteConfig) => {
   const warn = config.warningListener === true ? console.log : config.warningListener || (() => void 0);
@@ -190,11 +191,16 @@ const warnAboutSharedIdentifiers = (groups: IdentifierGroup[], config: CompleteC
         shared = byIdentifier[identifier],
         // `relations "a" and "b"`, but `relation "a" and schema "b"`
         oneKind = shared.every(named => named.kind === shared[0].kind),
-        labels = shared.map(named => oneKind ? named.label : `${named.kind} ${named.label}`).sort();
+        labels = shared.map(named => oneKind ? named.label : `${named.kind} ${named.label}`).sort(),
+        domains = shared.filter(named => named.kind === 'domain').length;
       if (labels.length < 2) continue;
       warn(`Note: ${oneKind ? `${shared[0].kind}s ` : ''}${labels.slice(0, -1).join(', ')} and ` +
-        `${labels[labels.length - 1]} are ${labels.length === 2 ? 'both' : 'all'} named ${identifier} in TypeScript, ` +
-        `so their declarations clash. To type them apart, rename one of them in the database.`);
+        `${labels[labels.length - 1]} are ${labels.length === 2 ? 'both' : 'all'} named ${identifier} in TypeScript, so ` +
+        (domains === 0 ? `their declarations clash` :
+          (domains === 1 ? `the domain is not typed by its CHECK: its placeholder types its columns as a string` :
+            `the domains are not typed by their CHECK: their placeholders type their columns as a string`) +
+          (shared.length - domains > 1 ? `, and the other declarations clash` : '')) +
+        `. To type them apart, rename one of them in the database.`);
     }
   }
 };
@@ -256,7 +262,7 @@ const tsForQueries = async (config: CompleteConfig, queryFn: (q: pg.QueryConfig)
     domainRootsOnce: Promise<DomainRoots>[] = [],
     domainRoots = () => domainRootsOnce[0] ??= domainRootsInDatabase(queryFn),
     schemaNames = Object.keys(schemas),
-    unions = config.domainsTypedAsUnions ?? false ? await domainUnionsInDatabase(schemaNames, queryFn) : [],
+    unions = await domainUnionsInDatabase(schemaNames, queryFn),
     schemaData = (await Promise.all(
       schemaNames.map(async schema => {
         const
@@ -277,14 +283,19 @@ const tsForQueries = async (config: CompleteConfig, queryFn: (q: pg.QueryConfig)
               domainRoots, undefined, undefined, undefined, customTypeHolders))),
           schemaIsUnprefixed = schema === config.unprefixedSchema,
           schemaUnions = unions.filter(union => union.schema === schema),
+          // a union whose TypeScript name another type of its scope takes is left out, its placeholder kept as without
+          // it: the type it would name may be the other's (warnAboutSharedIdentifiers() notes it)
+          typeNames = [...Object.keys(enums), ...schemaUnions.map(union => union.name)].map(name => tsIdentifier(name, 'type')),
+          typedUnions = schemaUnions.filter(union =>
+            typeNames.filter(name => name === tsIdentifier(union.name, 'type')).length === 1),
           none = '/* (none) */',
           schemaDef = `/* === schema: ${jsdocText(schema)} === */\n` +
             (schemaIsUnprefixed ? '' : `\nexport namespace ${tsIdentifier(schema, 'namespace')} {\n`) +
             indentAll(schemaIsUnprefixed ? 0 : 2,
               `\n/* --- enums --- */\n` +
               (enumTypesForEnumData(enums) || none) +
-              (config.domainsTypedAsUnions ?? false ? `\n\n/* --- domains --- */\n` +
-                (unionTypesForDomains(schemaUnions, schemaIsUnprefixed ? '' : `${schema}.`, config.schemaJSDoc) || none) : '') +
+              `\n\n/* --- domains --- */\n` +
+              (unionTypesForDomains(typedUnions, schemaIsUnprefixed ? '' : `${schema}.`, config.schemaJSDoc) || none) +
               `\n\n/* --- tables --- */\n` +
               (tableDefs.join('\n') || none) +
               `\n\n/* --- aggregate types --- */\n` +
@@ -303,14 +314,15 @@ const tsForQueries = async (config: CompleteConfig, queryFn: (q: pg.QueryConfig)
             ...schemaIsUnprefixed ? [] : [{ as: 'namespace' as const, names: relationNames }]],
           topLevelNames = schemaIsUnprefixed ? relationNames : [],
           topLevelTypes = schemaIsUnprefixed ? identifierGroups[0].names.map(({ name }) => tsIdentifier(name, 'type')) : [];
-        return { schemaDef, tables, unmatched, identifierGroups, topLevelNames, topLevelTypes };
+        return { schemaDef, tables, unmatched, identifierGroups, topLevelNames, topLevelTypes, typedUnions };
       }))
     ),
     schemaDefs = schemaData.map(r => r.schemaDef),
     schemaTables = schemaData.map(r => r.tables),
     allTables = ([] as Relation[]).concat(...schemaTables),
+    typedUnions = new Set(schemaData.flatMap(r => r.typedUnions)),
     // a placeholder names a union while that domain is the only type of the run that takes its name (#42)
-    unionPlaceholders = unions.flatMap(({ schema, name }) => {
+    unionPlaceholders = unions.filter(union => typedUnions.has(union)).flatMap(({ schema, name }) => {
       const placeholder = Object.keys(customTypeOrigins).find(custom =>
         Object.keys(customTypeOrigins[custom]).includes(`"${schema}"."${name}"`));
       if (placeholder === undefined || Object.keys(customTypeOrigins[placeholder]).length > 1) return [];
