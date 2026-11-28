@@ -1,5 +1,5 @@
 ---
-english: f2b007b48e7d
+english: 585d87da7888
 ---
 
 # Lectures {#select-and-the-aggregates}
