@@ -40,7 +40,6 @@ import {
 } from './core';
 
 import {
-  aggregateCopy,
   aggregateResultTransform,
   callerValue,
   completeKeysWithDefaultValue,
@@ -48,6 +47,7 @@ import {
   isBuiltin,
   isPrimitive,
   isRefusedBuffer,
+  jsonResult,
   mapWithSeparator,
   space,
 } from './utils';
@@ -175,15 +175,11 @@ const isQuery = (x: unknown) => x instanceof SQLFragment && x['parenthesisedInEx
 const topLevelForm = Symbol('topLevelForm');
 type TopLevelFormed = { [topLevelForm]?: SQLFragment<any, any> };
 const rowsResult = (qr: { rows: any[] }) => qr.rows.map(r => r.result);
-// A plain DISTINCT over a passed-through json child needs to_jsonb() (json has no equality, 42883). The json mark is
-// set at the end of select(): jsonResult on the query's transform and, for a select(), its aggregate transform, which
-// an unchanged copy() flags with aggregateCopy. copy() and withCTEs() carry it at any depth, a copy() with its literals
-// or expressions overridden too, so it is compared as its source is. A sql fragment is never read as marked, whatever
-// its transform (isQuery): a json read inside one, compared as written, needs the caller's to_jsonb(). The mark lives
-// on the transform, so a runResultTransform the caller sets may drop it or borrow another query's (#1003).
+// A plain DISTINCT over a passed-through json child needs to_jsonb() (json has no equality, 42883). The json mark,
+// jsonResult, is the query's, set at the end of select() and carried by copy() and withCTEs() at any depth, a copy()
+// with its literals or expressions overridden too, whatever runResultTransform the query runs (#1003). A sql fragment
+// is never read as marked (isQuery): a json read inside one, compared as written, needs the caller's to_jsonb().
 // website/select.md defines the set.
-const jsonResult = Symbol('jsonResult');
-type JSONResult = { [jsonResult]?: boolean };
 const asScalar = <X>(x: X) => isQuery(x) ? sql`(${x as SQLFragment<any>})` : x;
 // a row of entries, a query among its values in parentheses
 const withScalarQueries = (entries: [string, unknown][]) => Object.fromEntries(entries.map(([k, v]) => [k, asScalar(v)]));
@@ -1007,7 +1003,7 @@ function selectQuery(
     lock = callerValue(allOptions, 'lock') == null || Array.isArray(callerValue(allOptions, 'lock')) ? callerValue(allOptions, 'lock') : [callerValue(allOptions, 'lock')],
     order = callerValue(allOptions, 'order') == null || Array.isArray(callerValue(allOptions, 'order')) ? callerValue(allOptions, 'order') : [callerValue(allOptions, 'order')],
     passthrough = lateral instanceof SQLFragment,
-    jsonChild = passthrough && isQuery(lateral) && (lateral[aggregateCopy] || !!lateral[aggregateResultTransform] || !!(lateral.runResultTransform as JSONResult)[jsonResult]),
+    jsonChild = passthrough && isQuery(lateral) && !!lateral[jsonResult],
     plainDistinct = !!distinct && !(distinct instanceof SQLFragment || typeof distinct === 'string' || Array.isArray(distinct)),
     // the JSON of a row is built with json functions (decision 018 § 2), but under a plain DISTINCT, which compares
     // jsonb rows, json having no equality operator (42883)
@@ -1109,9 +1105,8 @@ function selectQuery(
 
   query.runResultTransform =
 
-    // selectRows(): one result per row, as insert() of an array gives its rows; a transform of its own, which
-    // jsonResult marks, never the shared rowsResult
-    rows ? (qr) => rowsResult(qr) :
+    // selectRows(): one result per row, as insert() of an array gives its rows
+    rows ? rowsResult :
 
     mode === SelectResultMode.Numeric ?
       // note: pg deliberately returns strings for int8 in case 64-bit numbers overflow
@@ -1129,7 +1124,7 @@ function selectQuery(
         (qr) => qr.rows[0]?.result;
 
   // select()'s json_agg, a row built with json functions, or a passed-through json result kept as it is
-  (query.runResultTransform as JSONResult)[jsonResult] = mode !== SelectResultMode.Numeric &&
+  query[jsonResult] = mode !== SelectResultMode.Numeric &&
     ((mode === SelectResultMode.Many && !rows) || asJson || (jsonChild && !plainDistinct));
   if (asRows) {
     query[aggregateResultTransform] = query.runResultTransform;
@@ -1496,7 +1491,6 @@ export const withCTEs = <Q extends SQLFragment<any, any>>(ctes: { [name: string]
     topLevelQuery = (query as TopLevelFormed)[topLevelForm],
     aggregateTransform = query[aggregateResultTransform];
 
-  if (query[aggregateCopy]) result[aggregateCopy] = true;
   if (topLevelQuery && aggregateTransform) {
     // a select(), the only query with a top-level form: compiled on its own, its rows form, as select() compiles
     // it; nested, its aggregate

@@ -6,8 +6,9 @@ Released under the MIT licence: see LICENCE file
 
 import type { Parameter, ParentColumn, SQLFragment } from './core';
 
-// An unchanged copy of a select still produces json_agg, whatever its JS transform.
-export const aggregateCopy = Symbol('aggregateCopy');
+// A query whose result is json, which a plain DISTINCT over it compares as jsonb (shortcuts.ts): set by select(),
+// carried by copy(), whatever runResultTransform the query runs.
+export const jsonResult = Symbol('jsonResult');
 export const aggregateResultTransform = Symbol('aggregateResultTransform');
 
 // no longer used in src/db (core.ts and shortcuts.ts declare their own), and kept: the declarations a package emitted
