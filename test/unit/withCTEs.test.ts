@@ -275,6 +275,22 @@ describe('withCTEs', () => {
         .toBe('WITH "one" AS (SELECT 3) SELECT NULL::json AS result WHERE false');
     });
 
+    it('keeps the parentTable of the inner result, nested and at the top level; never its prepared() name', () => {
+      const ofParent = { one: sql`SELECT ${parent('id')}` }, text = `${recentSQL}, "one" AS (SELECT "users"."id") SELECT 4`;
+      expect(db.withCTEs({ recent }, db.withCTEs(ofParent, sql`SELECT 4`).copy({ parentTable: 'users' })).compile().text).toBe(text);
+      const ids = db.withCTEs(ofParent, db.select('accounts', all, { columns: ['id'] }));
+      ids.parentTable = 'users';
+      expect(db.withCTEs({ recent }, ids).compile().text)
+        .toBe(`${recentSQL}, "one" AS (SELECT "users"."id") SELECT json_build_object($2::text, "id") AS result FROM "accounts"`);
+      // in a lateral, the parent of the lateral, at each level
+      const lateral = db.withCTEs({ recent: sql`SELECT ${parent('id')}` }, db.withCTEs(ofParent, db.count('accounts', { owner_id: parent('id') })));
+      expect(db.selectOne('users', all, { lateral: { n: lateral } }).compile().text).toContain(
+        'LEFT JOIN LATERAL (WITH "recent" AS (SELECT "users"."id"), "one" AS (SELECT "users"."id") SELECT count(*) AS result FROM "accounts" WHERE ("owner_id" = "users"."id")) AS "lateral_n" ON true');
+      const inner = db.withCTEs({ one }, sql`SELECT 4`).prepared('inner_before'), result = db.withCTEs({ recent }, inner);
+      inner.prepared('inner_after');
+      expect(result.compile()).toEqual({ text: `${recentSQL}, "one" AS (SELECT $2) SELECT 4`, values: [1, 2] });
+    });
+
     it('in parentheses as an extras value, one WITH', () => {
       expect(db.select('users', all, { extras: { n: db.withCTEs({ recent }, db.withCTEs({ one }, db.count('accounts', all))) } }).compile()).toEqual({
         text: `SELECT to_json("row_users".*) AS result FROM (SELECT "users".*, (${recentSQL}, "one" AS (SELECT $2) SELECT count(*) AS result FROM "accounts") AS "n" FROM "users") AS "row_users"`,
