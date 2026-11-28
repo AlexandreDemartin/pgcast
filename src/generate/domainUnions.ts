@@ -107,8 +107,9 @@ export const warnAboutPlaceholdersOnDisk = (placeholders: (readonly [name: strin
 };
 
 /** A domain left out of the unions, its placeholder `name`, what its union's name is now, and what a run writes. */
-export interface LeftOutDomain { name: string; label: string; domain: string; union: string; now: string; fresh: string;
-  texts: string[] }
+export interface LeftOutDomain {
+  name: string; label: string; domain: string; union: string; now: string; fresh: string; texts: string[];
+}
 
 /**
  * The placeholders on disk of `domains` that hold what a run typing the domain wrote, naming its union (`texts`, with
