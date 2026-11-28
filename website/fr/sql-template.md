@@ -1,5 +1,5 @@
 ---
-english: 03d82b1d4af2
+english: 6b9cf58ce027
 ---
 
 # Template SQL
@@ -617,7 +617,7 @@ withCTEs<Q extends SQLFragment<any, any>>(ctes: { [name: string]: SQLFragment<an
 - **Sans effet** : un `insert()` ou un `upsert()` sans ligne, comme requête ou comme CTE, s’écrit `SELECT NULL::json AS result WHERE false`<!-- probe: db.withCTEs({ a: db.sql`SELECT 1` }, db.insert('films', [])) --> (`NULL::jsonb` pendant toute la 7.x), une requête sans ligne sur n’importe quelle table, et le résultat n’est pas sans effet : ses CTE s’exécutent donc ; comme requête, il se résout en `[]`.
 - **`selectExactlyOne()`** : le résultat demande une ligne, `LIMIT $1`<!-- probe: db.withCTEs({ a: db.sql`SELECT 1` }, db.selectExactlyOne('films', db.all)) --> avec `1`, et, avec `withTies: true`, les éventuelles lignes ex æquo ; sa promesse est rejetée s’il n’en trouve aucune, comme pour le raccourci exécuté seul. Pendant toute la 7.x, avec [`selectExactlyOneChecksForSecondRow`](/fr/runtime-config#Config.selectExactlyOneChecksForSecondRow), il demandait une deuxième ligne au premier niveau, et sa promesse était rejetée s’il en trouvait une.
 - **`select()`** : le résultat reste sa requête des lignes, `SELECT to_json("films".*) AS result FROM "films"`<!-- probe: db.withCTEs({ a: db.sql`SELECT 1` }, db.select('films', db.all)) --> après le `WITH`, et donne le même tableau. Comme CTE ou imbriqué, il garde son `json_agg`.
-- **Un seul `WITH`** : la requête ne peut pas commencer par son propre `WITH`, un résultat de `withCTEs()` ou un fragment `sql`, ni être un [`truncate()`](/fr/insert#truncate) : Postgres refuse le texte (42601). Mettez toutes les CTE dans un seul appel.
+- **Un seul `WITH`** : à partir de la 8.0.0, autour d’un autre résultat de `withCTEs()`, ou d’une copie d’un tel résultat, ses CTE viennent après celles-ci dans la même liste, `WITH "a" AS (SELECT 1), "b" AS (SELECT 2) SELECT 3`<!-- probe: db.withCTEs({ a: db.sql`SELECT 1` }, db.withCTEs({ b: db.sql`SELECT 2` }, db.sql`SELECT 3`)) -->, et un nom donné aux deux niveaux lève une erreur à la compilation de la requête ; pendant toute la 7.x, deux `WITH`, refusés (42601). Postgres refuse un fragment `sql` qui commence par son propre `WITH`, ou un [`truncate()`](/fr/insert#truncate) (42601).
 - **Requête préparée** : jamais, pas plus que les CTE et la requête qu’il imbrique, `{}` compris, car un [nom](#prepared) désigne un seul texte. Appelez `prepared()` sur le résultat. Sur une liste construite à l’exécution, un même nom couvrirait un texte par liste : donnez à chaque texte son propre nom, ou ne préparez pas la requête.
 
 Pas à pas, avec un `insert()` comme CTE : [Placer une CTE avant un raccourci](/fr/raw-sql#put-a-cte-before-a-shortcut).

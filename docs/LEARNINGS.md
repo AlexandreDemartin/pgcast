@@ -62,6 +62,13 @@ Candidates for a check, a rule or a skill line.
 - #1000 — A cut to "what holds" needs its own probe of the kept zone, wide enough to back a 0-mismatch claim (#1000 round 5).
 - #1000 — A probe that gives a nested fragment a preparedName uses a fresh name per build: a nested preparedName names the outer compiled query, so one name with two SQL texts fails on one connection (#1000 verify 5).
 - #1000 — When a docs rule says "at any depth" for one case, the exception that scopes it says it too, or a reader takes the contrast as one level (#1000 verify 5).
+- #1004 — Postgres refuses `WITH … (WITH … SELECT …)` with "multiple WITH clauses not allowed": an issue's candidate SQL shape is run before it is offered (#951).
+- #1004 — A mark that must survive copy() but not copy({ literals }) goes on a fragment shared through expressions, read only when the literals are ['', '']; on runResultTransform it would survive a copy whose SQL changed (#951).
+- #1004 — website/ in a fresh worktree needs its own npm ci before docs:translated (ERR_MODULE_NOT_FOUND) (#951).
+- #1004 — A helper that looks through a fragment to read a mark skips that fragment's own noop, parentTable and preparedName: each is checked against what the old path honoured (#1004 review, a data-modifying CTE ran).
+- #1004 — Names compared as JS strings miss what Postgres sees as one name (cut to 63 bytes): compare as Postgres resolves them, or document the gap (#1004 review).
+- #1004 — When a merge reads through a fragment that copy() carries, each field copy() keeps (noop, parentTable, preparedName) is checked one by one, by a run (#1004 fix 1: only noop was dropped).
+- #1004 — To keep a red-test commit to failing tests only, set the passing pins aside in a scratch file and put them back after the fix, rather than splitting hunks of one file (#1004 fix 1).
 
 ## Minors kept
 
@@ -107,3 +114,4 @@ Minor review defects, each tagged `form` or `defect` (skill `review-comments`), 
 - `form` `docs/decisions/019-one-behaviour.md:59` (#1000): the `topLevelSelectAsRows` row's Find column still gives the `runResultTransform`/`compile` workaround #998 made moot; the same "(fixed by #998, 2026-11-28 …)" mark.
 - `form` `src/db/shortcuts.ts:212` (#1000): `pairs.push([columns[i], columns[i]])` reads each index twice, where 6.6.1 and master read once; `const c = columns[i]`.
 - `form` `CHANGELOG.md:25` (#1000): the `TypeError` line lists six functions; `selectExactlyOne()` and a `select()` nested as a `lateral` threw too; "`select()` and its kin".
+- `defect` `src/db/shortcuts.ts:1481` (#1004): `withCTEs()` compares CTE names as JS strings, so two keys equal in their first 63 bytes get Postgres's 42712 at run time, not pgcast's refusal (a single `withCTEs()` on master does the same); compare as Postgres resolves names, or document it.

@@ -1312,6 +1312,42 @@ describe('shortcut options', () => {
     `);
   });
 
+  it('withCTEs() keys at two levels, in one WITH: each one identifier, neither closing the other\'s quotes', () => {
+    const outer = 'x" AS (SELECT 1); DROP TABLE users; --', inner = `c" AS (SELECT 2), "d/*\0`;
+    expect(db.withCTEs({ [outer]: sql`SELECT 1` }, db.withCTEs({ [inner]: sql`SELECT 3`, [`a'b`]: sql`SELECT 4` }, sql`SELECT 5`)).compile())
+      .toEqual({ text: `WITH "x"" AS (SELECT 1); DROP TABLE users; --" AS (SELECT 1), "c"" AS (SELECT 2), ""d/*\0" AS (SELECT 3), "a'b" AS (SELECT 4) SELECT 5`, values: [] });
+    expect(matrix(v => db.withCTEs({ [v]: sql`SELECT 1` }, db.withCTEs({ [`${v}2`]: sql`SELECT 2` }, sql`SELECT 3`)))).toMatchInlineSnapshot(`
+      {
+        "backslash": "WITH "a\\b" AS (SELECT 1), "a\\b2" AS (SELECT 2) SELECT 3",
+        "comment": "WITH "a/*b" AS (SELECT 1), "a/*b2" AS (SELECT 2) SELECT 3",
+        "dashes": "WITH "a--b" AS (SELECT 1), "a--b2" AS (SELECT 2) SELECT 3",
+        "dollar": "WITH "a$1b" AS (SELECT 1), "a$1b2" AS (SELECT 2) SELECT 3",
+        "dot": "WITH "a.b" AS (SELECT 1), "a.b2" AS (SELECT 2) SELECT 3",
+        "dquote": "WITH "a""b" AS (SELECT 1), "a""b2" AS (SELECT 2) SELECT 3",
+        "escapedCloses": "WITH "a"" OR TRUE OR ""b" AS (SELECT 1), "a"" OR TRUE OR ""b2" AS (SELECT 2) SELECT 3",
+        "escapedDot": "WITH "a"".""b" AS (SELECT 1), "a"".""b2" AS (SELECT 2) SELECT 3",
+        "escapedNul": "WITH "a""""<NUL>""""b" AS (SELECT 1), "a""""<NUL>""""b2" AS (SELECT 2) SELECT 3",
+        "escapedOdd": "WITH "a""""""b" AS (SELECT 1), "a""""""b2" AS (SELECT 2) SELECT 3",
+        "lone": "WITH """" AS (SELECT 1), """2" AS (SELECT 2) SELECT 3",
+        "mixedEscaped": "WITH """s"".a$1.""b"""" OR TRUE OR """"c""" AS (SELECT 1), """s"".a$1.""b"""" OR TRUE OR """"c""2" AS (SELECT 2) SELECT 3",
+        "nul": "WITH "a<NUL>b" AS (SELECT 1), "a<NUL>b2" AS (SELECT 2) SELECT 3",
+        "prequoted": "WITH """a""" AS (SELECT 1), """a""2" AS (SELECT 2) SELECT 3",
+        "prequotedCloses": "WITH """a"" OR TRUE OR ""b""" AS (SELECT 1), """a"" OR TRUE OR ""b""2" AS (SELECT 2) SELECT 3",
+        "prequotedEmpty": "WITH """" AS (SELECT 1), """2" AS (SELECT 2) SELECT 3",
+        "prequotedEscaped": "WITH """a"""" OR TRUE OR """"b""" AS (SELECT 1), """a"""" OR TRUE OR """"b""2" AS (SELECT 2) SELECT 3",
+        "qualifiedEscaped": "WITH "s.a"" OR TRUE OR ""b" AS (SELECT 1), "s.a"" OR TRUE OR ""b2" AS (SELECT 2) SELECT 3",
+        "semicolon": "WITH "a;b" AS (SELECT 1), "a;b2" AS (SELECT 2) SELECT 3",
+        "squote": "WITH "a'b" AS (SELECT 1), "a'b2" AS (SELECT 2) SELECT 3",
+        "uescape": "WITH """s"".U&""a"" UESCAPE '!' || ""b""" AS (SELECT 1), """s"".U&""a"" UESCAPE '!' || ""b""2" AS (SELECT 2) SELECT 3",
+        "unicodeCloses": "WITH """s"".U&""a\\"" OR TRUE OR \\""b""" AS (SELECT 1), """s"".U&""a\\"" OR TRUE OR \\""b""2" AS (SELECT 2) SELECT 3",
+        "unicodeEscaped": "WITH """s"".U&""a\\0022"""" OR TRUE OR """"\\0022b""" AS (SELECT 1), """s"".U&""a\\0022"""" OR TRUE OR """"\\0022b""2" AS (SELECT 2) SELECT 3",
+      }
+    `);
+    // a hostile name at both levels is refused, compared as written
+    expect(() => db.withCTEs({ [outer]: sql`SELECT 1` }, db.withCTEs({ [outer]: sql`SELECT 2` }, sql`SELECT 3`)).compile())
+      .toThrow('both name a CTE "x"" AS (SELECT 1); DROP TABLE users; --"');
+  });
+
   describe('the alias is converted to a string once, so "sq_<alias>" is written from the string checked', () => {
     // SQLForAlias() checked `"sq_${alias}"`, then wrote alias.replace(…): on anything but a string, the caller's own
     // method, or a TypeError without one (#608). The alias's other places are compiled as given, a fragment as its SQL

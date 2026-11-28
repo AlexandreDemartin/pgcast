@@ -205,6 +205,116 @@ describe('withCTEs', () => {
     expect(query.compile().name).toBe('accounts_count');
   });
 
+  describe('around another withCTEs(): one WITH, its own CTEs first', () => {
+    const
+      one = sql`SELECT ${param(2)}`, two = sql`SELECT 3`,
+      oneTwo = `${recentSQL}, "one" AS (SELECT $2), "two" AS (SELECT 3)`;
+
+    it('two and three levels, an inner CTE reading an outer one, the values in order', () => {
+      expect(db.withCTEs({ recent }, db.withCTEs({ one }, sql`SELECT * FROM one, recent`)).compile())
+        .toEqual({ text: `${recentSQL}, "one" AS (SELECT $2) SELECT * FROM one, recent`, values: [1, 2] });
+      expect(db.withCTEs({ recent }, db.withCTEs({ one }, db.withCTEs({ two }, sql`SELECT * FROM two`))).compile())
+        .toEqual({ text: `${oneTwo} SELECT * FROM two`, values: [1, 2] });
+      expect(db.withCTEs({ recent }, db.withCTEs({ one: sql`SELECT id FROM recent` }, sql`SELECT * FROM one`)).compile().text)
+        .toBe(`${recentSQL}, "one" AS (SELECT id FROM recent) SELECT * FROM one`);
+    });
+
+    it('with no CTE at any level, and a copy of the result', () => {
+      const inner = db.withCTEs({ one, two }, sql`SELECT * FROM two`), text = `${oneTwo} SELECT * FROM two`;
+      expect(db.withCTEs({}, inner).compile().text).toBe('WITH "one" AS (SELECT $1), "two" AS (SELECT 3) SELECT * FROM two');
+      expect(db.withCTEs({ recent }, db.withCTEs({}, inner)).compile().text).toBe(text);
+      expect(db.withCTEs({ recent }, db.withCTEs({}, db.withCTEs({}, inner))).compile().text).toBe(text);
+      expect(db.withCTEs({ recent }, inner.copy()).compile().text).toBe(text);
+      expect(db.withCTEs({ recent }, db.withCTEs({ one }, db.withCTEs({}, sql`SELECT 4`))).compile().text)
+        .toBe(`${recentSQL}, "one" AS (SELECT $2) SELECT 4`);
+      // the inner result is left as it was
+      expect(inner.compile().text).toBe('WITH "one" AS (SELECT $1), "two" AS (SELECT 3) SELECT * FROM two');
+    });
+
+    it('each shortcut as the innermost query, an empty insert() included', () => {
+      const around = (query: db.SQLFragment<any, any>) => db.withCTEs({ recent }, db.withCTEs({ one }, query));
+      expect({
+        select: around(db.select('users', all, { columns: ['id'] })).compile(),
+        selectOne: around(db.selectOne('users', all)).compile(),
+        count: around(db.count('users', all)).compile(),
+        insert: around(db.insert('users', { email: 'eve@example.com', display_name: 'Eve' }, { returning: ['id'] })).compile(),
+        update: around(db.update('users', { display_name: 'Eve' }, { id: 2 }, { returning: ['id'] })).compile(),
+        emptyInsert: around(db.insert('users', [])).compile(),
+      }).toEqual({
+        select: { text: `${recentSQL}, "one" AS (SELECT $2) SELECT json_build_object($3::text, "id") AS result FROM "users"`, values: [1, 2, 'id'] },
+        selectOne: { text: `${recentSQL}, "one" AS (SELECT $2) SELECT to_json("users".*) AS result FROM "users" LIMIT $3`, values: [1, 2, 1] },
+        count: { text: `${recentSQL}, "one" AS (SELECT $2) SELECT count(*) AS result FROM "users"`, values: [1, 2] },
+        insert: { text: `${recentSQL}, "one" AS (SELECT $2) INSERT INTO "users" ("display_name", "email") VALUES ($3, $4) RETURNING json_build_object($5::text, "id") AS result`, values: [1, 2, 'Eve', 'eve@example.com', 'id'] },
+        update: { text: `${recentSQL}, "one" AS (SELECT $2) UPDATE "users" SET ("display_name") = ROW($3) WHERE ("id" = $4) RETURNING json_build_object($5::text, "id") AS result`, values: [1, 2, 'Eve', 2, 'id'] },
+        emptyInsert: { text: `${recentSQL}, "one" AS (SELECT $2) SELECT NULL::json AS result WHERE false`, values: [1, 2] },
+      });
+      expect(around(db.insert('users', [])).noop).toBe(false);
+    });
+
+    it('select(): its rows form at the top level, its aggregate nested and copied, its transforms kept', () => {
+      const ids = db.select('users', all, { columns: ['id'] }), result = db.withCTEs({ recent }, db.withCTEs({ one }, ids));
+      const rows = 'SELECT json_build_object($3::text, "id") AS result FROM "users"';
+      expect(result.compile().text).toBe(`${recentSQL}, "one" AS (SELECT $2) ${rows}`);
+      expect(result.runResultTransform).toBe(ids.runResultTransform);
+      expect(result.copy().compile().text).toBe(`${recentSQL}, "one" AS (SELECT $2) SELECT coalesce(json_agg(result), '[]') AS result FROM (${rows}) AS "sq_users"`);
+      expect(db.withCTEs({ recent }, db.withCTEs({}, db.withCTEs({ one }, ids))).compile().text).toBe(`${recentSQL}, "one" AS (SELECT $2) ${rows}`);
+      const lateral = db.selectOne('accounts', all, { lateral: { ids: result } }).compile().text;
+      expect(lateral).toContain(`LEFT JOIN LATERAL (WITH "recent" AS (SELECT "id" FROM "users" WHERE "manager_id" = $1), "one" AS (SELECT $2) SELECT coalesce(json_agg(result), '[]') AS result FROM (`);
+      expect(lateral.match(/WITH/g)).toHaveLength(1);
+    });
+
+    it('a no-op result is written as a no-op query, nested and at the top level, its CTEs and names left out', () => {
+      const none = `${recentSQL} SELECT NULL::json AS result WHERE false`;
+      expect(db.withCTEs({ recent }, db.withCTEs({ one }, sql`SELECT 4`).copy({ noop: true })).compile()).toEqual({ text: none, values: [1] });
+      const ids = db.withCTEs({ one }, db.select('users', all, { columns: ['id'] }));
+      ids.noop = true;
+      const result = db.withCTEs({ recent }, ids);
+      expect(result.compile()).toEqual({ text: none, values: [1] });
+      expect(result.copy().compile()).toEqual({ text: none, values: [1] });
+      expect(db.withCTEs({ one: two }, db.withCTEs({ one }, sql`SELECT 4`).copy({ noop: true })).compile().text)
+        .toBe('WITH "one" AS (SELECT 3) SELECT NULL::json AS result WHERE false');
+    });
+
+    it('keeps the parentTable of the inner result, nested and at the top level; never its prepared() name', () => {
+      const ofParent = { one: sql`SELECT ${parent('id')}` }, text = `${recentSQL}, "one" AS (SELECT "users"."id") SELECT 4`;
+      expect(db.withCTEs({ recent }, db.withCTEs(ofParent, sql`SELECT 4`).copy({ parentTable: 'users' })).compile().text).toBe(text);
+      const ids = db.withCTEs(ofParent, db.select('accounts', all, { columns: ['id'] }));
+      ids.parentTable = 'users';
+      expect(db.withCTEs({ recent }, ids).compile().text)
+        .toBe(`${recentSQL}, "one" AS (SELECT "users"."id") SELECT json_build_object($2::text, "id") AS result FROM "accounts"`);
+      // in a lateral, the parent of the lateral, at each level
+      const lateral = db.withCTEs({ recent: sql`SELECT ${parent('id')}` }, db.withCTEs(ofParent, db.count('accounts', { owner_id: parent('id') })));
+      expect(db.selectOne('users', all, { lateral: { n: lateral } }).compile().text).toContain(
+        'LEFT JOIN LATERAL (WITH "recent" AS (SELECT "users"."id"), "one" AS (SELECT "users"."id") SELECT count(*) AS result FROM "accounts" WHERE ("owner_id" = "users"."id")) AS "lateral_n" ON true');
+      const inner = db.withCTEs({ one }, sql`SELECT 4`).prepared('inner_before'), result = db.withCTEs({ recent }, inner);
+      inner.prepared('inner_after');
+      expect(result.compile()).toEqual({ text: `${recentSQL}, "one" AS (SELECT $2) SELECT 4`, values: [1, 2] });
+    });
+
+    it('in parentheses as an extras value, one WITH', () => {
+      expect(db.select('users', all, { extras: { n: db.withCTEs({ recent }, db.withCTEs({ one }, db.count('accounts', all))) } }).compile()).toEqual({
+        text: `SELECT to_json("row_users".*) AS result FROM (SELECT "users".*, (${recentSQL}, "one" AS (SELECT $2) SELECT count(*) AS result FROM "accounts") AS "n" FROM "users") AS "row_users"`,
+        values: [1, 2],
+      });
+    });
+
+    it('a sql template or a copy with its SQL changed is the caller\'s SQL, written as given', () => {
+      const inner = db.withCTEs({ two }, sql`SELECT 4`);
+      expect(db.withCTEs({ recent }, sql`${inner}`).compile().text).toBe(`${recentSQL} WITH "two" AS (SELECT 3) SELECT 4`);
+      expect(db.withCTEs({ recent }, inner.copy({ literals: ['(', ')'] })).compile().text).toBe(`${recentSQL} (WITH "two" AS (SELECT 3) SELECT 4)`);
+    });
+
+    it('a name at two levels is refused as the query compiles, before any query, as written', () => {
+      const message = 'This `withCTEs()` and the `withCTEs()` of its query both name a CTE "two", and pgcast writes their CTEs in one `WITH`, where Postgres refuses a name twice (42712): rename one of them.';
+      expect(() => db.withCTEs({ two: one }, db.withCTEs({ two }, sql`SELECT 4`)).compile()).toThrow(message);
+      expect(() => db.withCTEs({ two: one }, db.withCTEs({ recent }, db.withCTEs({ two }, db.select('users', all)))).compile()).toThrow(message);
+      expect(() => db.withCTEs({ 'a"b': one }, db.withCTEs({ 'a""b': two }, sql`SELECT 4`)).compile()).toThrow('name a CTE "a""b"');
+      expect(() => db.select('users', all, { lateral: { n: db.withCTEs({ two: one }, db.withCTEs({ two }, db.count('accounts', all))) } }).compile()).toThrow(message);
+      // a name differing in case is another name
+      expect(db.withCTEs({ Two: one }, db.withCTEs({ two }, sql`SELECT 4`)).compile().text).toBe('WITH "Two" AS (SELECT $1), "two" AS (SELECT 3) SELECT 4');
+    });
+  });
+
   it('is not prepared by a prepared() called on the query or a CTE after the call', () => {
     const query = db.count('accounts', all), cte = sql`SELECT 1`;
     const result = db.withCTEs({ recent: cte }, query), none = db.withCTEs({}, query);
