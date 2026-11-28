@@ -1896,3 +1896,26 @@ describe('a hostile string as columns or returning, past the type', () => {
     expect(await adaName()).toBe('Ada');
   });
 });
+
+describe('a json read with its runResultTransform replaced, passed through under distinct: true (#1003)', () => {
+  it('is one statement with a hostile alias, filter value or CTE name: each runs, compared as jsonb, and nothing else ran', async () => {
+    // the json mark is the query's and adds no input; a single lateral adds parameters (LIMIT), so pg sends one statement
+    const
+      input = `x"; ${update}; --`,
+      replaced = <Q extends db.SQLFragment<any, any>>(q: Q) => Object.assign(q, { runResultTransform: (qr: any) => qr.rows }),
+      children: Record<string, () => db.SQLFragment<any>> = {
+        alias: () => replaced(db.selectOne('users', { id: db.parent('owner_id') }, { alias: input })),
+        value: () => replaced(db.selectOne('users', { display_name: input, id: db.parent('owner_id') })),
+        copy: () => replaced(db.selectOne('users', { display_name: input, id: db.parent('owner_id') })).copy(),
+        cteName: () => db.withCTEs({ [input]: sql`SELECT 1` }, replaced(db.selectOne('users', { id: db.parent('owner_id') }))),
+      },
+      outcomes: Record<string, unknown> = {};
+    for (const [name, child] of Object.entries(children)) {
+      const q = db.select('accounts', all, { distinct: true, lateral: child() });
+      expect(q.compile().text, name).toContain('SELECT DISTINCT to_jsonb("lateral_passthru".result) AS result');
+      outcomes[name] = (await q.run(t.client)).map((u: any) => u?.display_name ?? null).sort();
+      expect(await adaName(), name).toBe('Ada');
+    }
+    expect(outcomes).toEqual({ alias: ['Ada', 'Bob'], value: [null], copy: [null], cteName: ['Ada', 'Bob'] });
+  });
+});
