@@ -128,7 +128,7 @@ describe('domain over text whose CHECK lists its values (transfers.channel)', ()
     db.update('transfers', { channel: 'branch' }, { channel: db.conditions.isIn(['online']) });
     // @ts-expect-error TS2769: 'post' is not a value of its CHECK, which Postgres refuses (23514)
     db.insert('transfers', { ...transfer, channel: 'post' });
-    // @ts-expect-error TS2769: nor in a Whereable
+    // @ts-expect-error TS2322: nor in a Whereable
     db.select('transfers', { channel: 'post' });
     // @ts-expect-error TS2322: nor in an Updatable
     const u: s.transfers.Updatable = { channel: 'post' };
