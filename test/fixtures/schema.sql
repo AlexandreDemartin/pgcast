@@ -290,8 +290,8 @@ COMMENT ON COLUMN edge."odd table".light IS 'Column comment with */ inside';
 
 -- ---------------------------------------------------------------- unions: domains typed by their values
 
--- Each form of decision note 008 § 1, read by domainsTypedAsUnions or left out. No configuration of main reads
--- this schema, so the default snapshots stay as they are.
+-- Each form of decision note 008 § 1, typed as its union or left out. The main configuration doesn't read
+-- this schema: its domain of values is public.transfer_channel.
 CREATE SCHEMA unions;
 
 -- read: stored as CHECK ((VALUE = ANY (ARRAY['hardback'::text, …]))), whether written IN or = ANY
