@@ -1,5 +1,5 @@
 ---
-english: e2b8c6b6b51f
+english: 21dbe35c788e
 ---
 
 # Nouveautés
@@ -46,7 +46,7 @@ Ce que pgcast ajoute à Zapatos 6.6.1, une ligne par ajout : la version qui l�
 | [`--check`](/fr/generator#check), et [`check()`](/fr/generator#export-check) depuis le code : quitte avec le code 1 quand les fichiers générés ne correspondent plus à la base, et n’écrit rien | 6.8.0 |
 | [`--help`](/fr/generator#cli) : l’usage, les fichiers de config et les flags | 6.12.0 |
 | [`constraintNames`](/fr/generator#generate.constraintNames) : les noms des contraintes de chaque relation dans un type `Constraint`, pour vérifier la contrainte d’une erreur | 7.1.0 |
-| [`domainsTypedAsUnions`](/fr/generator#generate.domainsTypedAsUnions) : un domaine sur `text` dont le `CHECK` liste les valeurs, typé comme leur union, en opt-in | 6.10.0 |
+| [`domainsTypedAsUnions`](/fr/generator#generate.domainsTypedAsUnions) : un domaine sur `text` dont le `CHECK` liste les valeurs, typé comme leur union, en opt-in jusqu’à la 7.x, toujours à partir de la 8.0.0 | 6.10.0 |
 | [`moduleNames`](/fr/generator#generate.moduleNames) et `pgcastconfig.json` : des imports depuis `pgcast/db`, et aucun fichier au nom de Zapatos | 6.7.0 |
 | [`SchemaRules`](/fr/generator#SchemaRules) et [`ColumnOptions`](/fr/generator#ColumnOptions), exportés depuis `zapatos/generate`, pour que les déclarations d’un paquet puissent les nommer | 6.9.0 |
 | [`valuesTypedAsAliases`](/fr/generator#generate.valuesTypedAsAliases) : le type de la valeur de chaque colonne dans `Whereable`, `Insertable` et `Updatable` nommé par un alias de `zapatos/db`, les mêmes types dans un fichier plus petit, en opt-in jusqu’à la 7.x, toujours à partir de la 8.0.0 | 7.2.0 |

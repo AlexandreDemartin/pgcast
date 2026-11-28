@@ -1,5 +1,5 @@
 ---
-english: 1386791bd525
+english: d71e6dded66a
 description: "Pourquoi pgcast prolonge les versions de Zapatos, quand une correction peut changer ce que reçoit votre code, et ce que demande un avertissement PGCAST_DEP00n."
 ---
 
@@ -108,7 +108,7 @@ Depuis la 7.0, les colonnes de type domaine sont typées selon le contexte. Dans
 
 De la 6.7 à la fin de la 6.x, si l’option `rejectOnQueryError` était omise ou valait `null` en JSON, `generate()` et `tsForConfig()` transmettaient `PGCAST_DEP006` à l’écouteur `warningListener` s’il était activé, avant d’arrêter le processus en cas d’échec de connexion ou de requête. À partir de la 7.0, si vous omettez l’option ou indiquez `null` en JSON, la promesse de chacune des deux fonctions est rejetée avec l’erreur d’origine, comme celle de [`check()`](/fr/generator#export-check). La note disparaît. En 7.x, `rejectOnQueryError: false` permettait de quitter immédiatement avec le code 1 en cas d’échec de connexion ou de requête, comme la CLI. À partir de la 8.0.0, l’option est retirée : la promesse de `generate()` est toujours rejetée, et la CLI affiche elle-même l’erreur et se termine avec le code 1 ([migration vers la 8.0](/fr/switching#from-8-0-rejectOnQueryError)).
 
-[`domainsTypedAsUnions`](/fr/generator#generate.domainsTypedAsUnions), à partir de la 6.10, type un domaine sur `text` par les valeurs que liste son `CHECK`. Il n’a pas de note et reste désactivé en 7.0 : un placeholder qui contient le type de base du domaine est la façon dont Zapatos type un domaine, plus large que les valeurs mais pas faux, puisque Postgres refuse le reste. La 8.0 ne garde que ce comportement : l’union de chaque domaine de ce type est déclarée, et un nouveau placeholder la nomme, tandis qu’un placeholder déjà sur le disque garde son `string`.
+[`domainsTypedAsUnions`](/fr/generator#generate.domainsTypedAsUnions), à partir de la 6.10, type un domaine sur `text` par les valeurs que liste son `CHECK`. Il n’a pas de note et reste désactivé en 7.0 : un placeholder qui contient le type de base du domaine est la façon dont Zapatos type un domaine, plus large que les valeurs mais pas faux, puisque Postgres refuse le reste. À partir de la 8.0.0, l’option est retirée et le générateur le fait toujours : l’union de chaque domaine de ce type est déclarée, et un nouveau placeholder la nomme, tandis qu’un placeholder déjà sur le disque garde son `string` ([migration vers la 8.0](/fr/switching#from-8-0-domainsTypedAsUnions)).
 
 [`valuesTypedAsAliases`](/fr/generator#generate.valuesTypedAsAliases), à partir de la 7.2.0, écrit le type de la valeur de chaque colonne dans `Whereable`, `Insertable` et `Updatable` comme un alias de `zapatos/db`, avec les mêmes types. L’option n’a pas de note, puisqu’il n’y a rien à migrer, et reste désactivée pendant toute la série 7.x. À partir de la 8.0.0, l’option est retirée et le générateur écrit toujours les alias ([migration vers la 8.0](/fr/switching#from-8-0-valuesTypedAsAliases)).
 

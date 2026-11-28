@@ -169,7 +169,7 @@ COMMENT ON DOMAIN certificate IS 'Who may see the film';
 ALTER TABLE films ADD COLUMN certificate certificate;
 ```
 
-Turn on [`domainsTypedAsUnions`](/generator#generate.domainsTypedAsUnions), and the generator reads the values on every run, declares their union in `zapatos/schema` as an enum's labels are, and writes the placeholder naming it:
+From 8.0.0, the generator reads the values on every run, declares their union in `zapatos/schema` as an enum's labels are, and writes the placeholder naming it; through 7.x, it does so with [`domainsTypedAsUnions`](/generator#generate.domainsTypedAsUnions) on:
 
 ::: code-group
 
@@ -206,7 +206,7 @@ await db.insert('films', {
 
 - The SQL doesn't change: `'12'` is still sent as a parameter, and Postgres still checks it.
 - Add a value to the `CHECK`, run the generator, and the union has it: the placeholder only names it.
-- A placeholder already on disk, written before the option or edited, keeps typing the column: the generator never rewrites it, and notes it on each run. Delete it, and the next run writes it naming the union. A narrower or branded type stays yours to write there: `certificate & { readonly __brand: 'Certificate' }`.
+- A placeholder already on disk, written by 7.x or edited, keeps typing the column: the generator never rewrites it, and notes it on each run. Delete it, and the next run writes it naming the union. A narrower or branded type stays yours to write there: `certificate & { readonly __brand: 'Certificate' }`.
 - What it reads, and what it leaves out, such as `varchar`, `NULL` among the values or a `CHECK` added `NOT VALID`: [`domainsTypedAsUnions`](/generator#generate.domainsTypedAsUnions).
 
 ### A `jsonb` domain

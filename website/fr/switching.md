@@ -1,5 +1,5 @@
 ---
-english: ba4f529430b0
+english: b76e87ad06e3
 description: "Passez de Zapatos 6.6.1 à pgcast 6.x, puis à la 7.0. Vérifiez les valeurs par défaut, les types et les dépendances à installer."
 ---
 
@@ -508,6 +508,18 @@ La 8.0 fait toujours ce que faisait `valuesTypedAsAliases: true`, un opt-in de l
 - **Trouver les appels** : `grep -rn valuesTypedAsAliases` dans vos fichiers de configuration et vos scripts. Pour un outil ou un test qui lit `schema.d.ts` comme du texte, `grep -rnF 'db.Parameter<' zapatos/schema.d.ts` trouve les lignes écrites par la 7.x, aucune une fois le schéma régénéré. Un test qui fige le message d’une erreur TypeScript sur la valeur d’une colonne : le texte attendu nomme désormais l’alias.
 - **Avant → après** : dans `schema.d.ts`, `release_year?: number | db.Parameter<number> | db.SQLFragment | db.ParentColumn | db.SQLFragment<any, …>;` devient `release_year?: db.WhereableValue<number>;`. Un type à vous qui écrivait cette union en entier peut la nommer : `db.WhereableValue<number>`. Dans un fichier de configuration, retirez `"valuesTypedAsAliases": false`.
 
+### `domainsTypedAsUnions` {#from-8-0-domainsTypedAsUnions}
+
+**Tout programme voit ce changement.**
+
+La 8.0 fait toujours ce que faisait `domainsTypedAsUnions: true`, un opt-in de la 6.10.0 : un domaine sur `text` dont le `CHECK` liste les valeurs est déclaré dans `zapatos/schema` comme leur union, avec le tuple `every.<name>`, et un nouveau placeholder la nomme, là où la 7.x le laissait par défaut à un placeholder qui contient `string` ([Un domaine de valeurs](/fr/custom-types#a-domain-of-values)). Le SQL des requêtes ne change pas, et Postgres vérifie toujours chaque valeur.
+
+- **Ce que vous voyez** : avec `false`, ou toute valeur autre que `true`, `null` et `undefined`, le générateur lève `domainsTypedAsUnions was removed in 8.0, which always does what domainsTypedAsUnions: true did; delete it from the generator's config: https://pgcast.dev/switching#from-8-0-domainsTypedAsUnions`. Sans la clé, la prochaine génération écrit une section `/* --- domains --- */` dans chaque schéma de `schema.d.ts`, `/* (none) */` quand il n’a aucun domaine de ce genre, et envoie une requête de plus au catalogue. Un placeholder qu’elle écrit nomme l’union, si bien qu’une valeur que le `CHECK` refuse ne compile plus : `certificate: '12A'` dans `insert()`, TS2769, ou TS2322 dans une ligne typée `s.films.Insertable`.
+- **Un placeholder sur le disque** reste le vôtre : celui qu’a écrit la 7.x, qui contient `string`, continue de typer ses colonnes, et chaque génération le nomme : `Note: public.certificate is typed by the values of its CHECK as certificate in zapatos/schema, but its placeholder src/zapatos/custom/PgCertificate.d.ts, written before, still types its columns. To type them by the database, delete it: the next run writes it naming the union.`
+- **Un nom partagé** garde `string` : un domaine dont un enum ou un autre domaine de ce genre de son schéma prend le nom TypeScript reste hors des unions, et son placeholder contient `string`, là où la 7.x avec `true` déclarait les deux noms, qui entraient en conflit (TS2300). Une note le dit : `Note: domain "public"."age_rating" and enum "public"."age rating" are both named age_rating in TypeScript, so the domain is not typed by its CHECK: its placeholder types its columns as a string. To type them apart, rename one of them in the database.`
+- **Trouver les appels** : `grep -rn domainsTypedAsUnions` dans vos fichiers de configuration et vos scripts. Régénérez : les notes listent chaque placeholder sur le disque ; supprimez-les, régénérez encore et lancez `tsc`, qui signale chaque écriture d’une valeur hors du `CHECK`. De retour sur la 7.x sans la clé, un placeholder qui nomme une union ne compile plus (TS2305), et sous `skipLibCheck` ses colonnes sont `any` : écrivez-y `string`, ou supprimez-le.
+- **Avant → après** : dans un fichier de configuration, retirez `"domainsTypedAsUnions": false`. Dans `src/zapatos/custom/PgCertificate.d.ts`, `export type PgCertificate = string;` devient, une fois le fichier supprimé et régénéré, `import type { certificate } from 'zapatos/schema';` et `export type PgCertificate = certificate;`.
+
 ## Passer de pgcast 6.x à la 7.0 {#from-7-0}
 
 En 6.x, commencez par [repérer les avertissements](#read-the-warnings) et [activer les corrections](#turn-on-the-opt-ins). Pour installer la 7.x, conservez l’alias du paquet. Choisissez la commande qui correspond à vos imports.
@@ -592,7 +604,7 @@ Par défaut, la promesse de `check()` est déjà rejetée en cas d’erreur de b
 
 La régénération conserve les placeholders existants dans `custom/`. Générez une seconde copie dans un `outDir` vide, hors de votre projet TypeScript. Comparez ses placeholders aux vôtres et intégrez les changements adaptés à vos parsers. Lancez ensuite `npx tsc` avec le schéma régénéré, puis vos tests.
 
-Trois réglages conservent leur valeur par défaut. `selectExactlyOneChecksForSecondRow` reste désactivé : si vous l’activez, la promesse d’une requête exécutée seule est rejetée si Postgres renvoie une deuxième ligne, et la 8.0 le retire ([migration vers la 8.0](#from-8-0-selectExactlyOneChecksForSecondRow)). Dans le générateur, [`domainsTypedAsUnions`](/fr/generator#generate.domainsTypedAsUnions) reste un opt-in et [`moduleNames`](/fr/generator#generate.moduleNames) vaut toujours `'zapatos'` par défaut.
+Trois réglages conservent leur valeur par défaut. `selectExactlyOneChecksForSecondRow` reste désactivé : si vous l’activez, la promesse d’une requête exécutée seule est rejetée si Postgres renvoie une deuxième ligne, et la 8.0 le retire ([migration vers la 8.0](#from-8-0-selectExactlyOneChecksForSecondRow)). Dans le générateur, [`domainsTypedAsUnions`](/fr/generator#generate.domainsTypedAsUnions) reste un opt-in pendant toute la série 7.x (la [8.0](#from-8-0-domainsTypedAsUnions) le retire, toujours actif), et [`moduleNames`](/fr/generator#generate.moduleNames) vaut toujours `'zapatos'` par défaut.
 
 ### Types des enums en 7.0 {#enum-types}
 
