@@ -189,6 +189,18 @@ describe('withCTEs', () => {
         .toEqual({ id: 1, ids: [{ id: 2 }, { id: 3 }], n: 3 });
     });
 
+    it('a no-op inner result runs no CTE of its own, a name at both levels included, nested and at the top level', async () => {
+      const
+        n = await db.count('users', all).run(t.client),
+        eve = db.insert('users', { email: 'eve@example.com', display_name: 'Eve' }),
+        ids = db.withCTEs({ eve }, db.select('users', all, { columns: ['id'] }));
+      ids.noop = true;
+      expect(await db.withCTEs({ reports }, db.withCTEs({ eve }, sql`SELECT 1 AS n`).copy({ noop: true })).run(t.client)).toEqual([]);
+      expect(await db.withCTEs({ reports }, ids).run(t.client)).toEqual([]);
+      expect(await db.withCTEs({ eve: reports }, db.withCTEs({ eve }, sql`SELECT 1 AS n`).copy({ noop: true })).run(t.client)).toEqual([]);
+      expect(await db.count('users', all).run(t.client)).toBe(n);
+    });
+
     it('a name at two levels is refused before any query', async () => {
       const n = await db.count('users', all).run(t.client);
       await expect(db.withCTEs({ managers: db.insert('users', { email: 'eve@example.com', display_name: 'Eve' }) }, db.withCTEs({ managers }, sql`SELECT 1`)).run(t.client))

@@ -263,6 +263,18 @@ describe('withCTEs', () => {
       expect(lateral.match(/WITH/g)).toHaveLength(1);
     });
 
+    it('a no-op result is written as a no-op query, nested and at the top level, its CTEs and names left out', () => {
+      const none = `${recentSQL} SELECT NULL::json AS result WHERE false`;
+      expect(db.withCTEs({ recent }, db.withCTEs({ one }, sql`SELECT 4`).copy({ noop: true })).compile()).toEqual({ text: none, values: [1] });
+      const ids = db.withCTEs({ one }, db.select('users', all, { columns: ['id'] }));
+      ids.noop = true;
+      const result = db.withCTEs({ recent }, ids);
+      expect(result.compile()).toEqual({ text: none, values: [1] });
+      expect(result.copy().compile()).toEqual({ text: none, values: [1] });
+      expect(db.withCTEs({ one: two }, db.withCTEs({ one }, sql`SELECT 4`).copy({ noop: true })).compile().text)
+        .toBe('WITH "one" AS (SELECT 3) SELECT NULL::json AS result WHERE false');
+    });
+
     it('in parentheses as an extras value, one WITH', () => {
       expect(db.select('users', all, { extras: { n: db.withCTEs({ recent }, db.withCTEs({ one }, db.count('accounts', all))) } }).compile()).toEqual({
         text: `SELECT to_json("row_users".*) AS result FROM (SELECT "users".*, (${recentSQL}, "one" AS (SELECT $2) SELECT count(*) AS result FROM "accounts") AS "n" FROM "users") AS "row_users"`,
