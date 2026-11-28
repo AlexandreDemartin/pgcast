@@ -1445,12 +1445,13 @@ const inWith = <F>(fragment: F) =>
 // around another withCTEs(), one WITH: Postgres refuses a WITH after a WITH (42601), and a WITH in parentheses there
 // too. The WITH clause of a result carries its list, its CTE names as written, and its main query; a copy of the
 // result shares the clause, so it is read through withCTEs({}, …) and a copy; a copy whose SQL the caller changed,
-// or a sql template around the result, is the caller's SQL, written as given
+// or a sql template around the result, is the caller's SQL, written as given; a no-op result is a no-op query, as
+// any no-op main query is, its CTEs left out
 const withList = Symbol('withList');
 type WithList = { names: string[]; parts: SQLFragment<any, any>[]; main: SQLFragment<any, any> };
 const withListOf = (query: SQLFragment<any, any>): WithList | undefined => {
   const literals = query['literals'], clause = query['expressions'][0] as { [withList]?: WithList } | undefined;
-  return literals.length === 2 && literals[0] === '' && literals[1] === '' ? clause?.[withList] : undefined;
+  return !query.noop && literals.length === 2 && literals[0] === '' && literals[1] === '' ? clause?.[withList] : undefined;
 };
 
 /**
