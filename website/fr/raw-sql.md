@@ -1,5 +1,5 @@
 ---
-english: 4a3d90aefbee
+english: 0de8efdbe18b
 description: "Quand aucun raccourci n’écrit la requête dont vous avez besoin, écrivez-la dans le template sql, et gardez hors de son texte toute valeur venue de l’extérieur."
 ---
 
@@ -353,7 +353,13 @@ Imbriqué, `withCTEs()` va là où irait sa requête : entre parenthèses comme
 
 Si la requête principale est un `selectExactlyOne()`, elle garde sa vérification. Au premier niveau comme imbriquée, elle demande une ligne, `LIMIT $1`<!-- probe: db.withCTEs({ r: db.sql`SELECT 1` }, db.selectExactlyOne('films', db.all)) --> avec `1`, et, avec `withTies: true`, les éventuelles lignes ex æquo, comme une [`copy()`](/fr/sql-template#copy). Si elle ne trouve aucune ligne, sa promesse est rejetée avec une `NotExactlyOneError` dont la propriété `.query` contient le raccourci sans le `WITH`.
 
-`withCTEs()` n’écrit ni `RECURSIVE` ni `MATERIALIZED` : écrivez un tel `WITH` en `sql`, avec sa requête principale. Mettez toutes les CTE dans un seul appel : une requête qui commence déjà par un `WITH`, un résultat de `withCTEs()` par exemple, est refusée (42601).
+`withCTEs()` n’écrit ni `RECURSIVE` ni `MATERIALIZED` : écrivez un tel `WITH` en `sql`, avec sa requête principale.
+
+À partir de la 8.0.0, `withCTEs()` autour d’un autre `withCTEs()` écrit un seul `WITH`, ses propres CTE d’abord, si bien qu’une fonction peut ajouter ses CTE à une requête qui en a déjà : `WITH "recent" AS (SELECT 1), "rich" AS (SELECT 2) SELECT * FROM rich`<!-- probe: db.withCTEs({ recent: db.sql`SELECT 1` }, db.withCTEs({ rich: db.sql`SELECT 2` }, db.sql`SELECT * FROM rich`)) -->. Pendant toute la 7.x, il en écrivait deux, que Postgres refusait (42601).
+
+- Une CTE intérieure peut lire une CTE extérieure, et un troisième niveau ou un `{}` entre les deux ne change rien.
+- Un nom donné aux deux niveaux lève l’erreur "This `withCTEs()` and the `withCTEs()` of its query both name a CTE …, and pgcast writes their CTEs in one `WITH`, where Postgres refuses a name twice (42712): rename one of them."<!-- message -->, avant toute requête.
+- Un fragment `sql` qui commence par son propre `WITH`, même autour d’un résultat de `withCTEs()`, est écrit tel quel, et refusé (42601).
 
 Le résultat n’est jamais une requête préparée, quelle que soit la requête d’origine, `{}` compris, pour qu’un même nom ne désigne jamais deux textes : appelez [`prepared()`](/fr/sql-template#prepared) sur le résultat. Une liste construite à l’exécution donne un texte par liste : donnez à chacun son propre nom.
 

@@ -1460,7 +1460,9 @@ const withListOf = (query: SQLFragment<any, any>): WithList | undefined => {
  * may read those before it. With no CTE, a copy of `query`, its own SQL, so a
  * list built at run time needs no branch. Each key is one name, as a
  * `lateral` key is: its `"` doubled, but a `""` escaped by hand kept as written
- * (`a""b` and `a"b` both give `"a""b"`), never split on `.`.
+ * (`a""b` and `a"b` both give `"a""b"`), never split on `.`. Around another
+ * `withCTEs()`, one `WITH`: these CTEs, then its own, then its main query; a
+ * name given at both levels throws as the query compiles.
  *
  * The result is a copy of `query`: it resolves to what `query` does, and is
  * written in parentheses as an `extras` or `insert()` value where `query` is.
