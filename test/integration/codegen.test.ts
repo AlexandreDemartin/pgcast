@@ -2300,7 +2300,7 @@ describe('domains typed by their CHECK', () => {
     CREATE DOMAIN union_fixed."Date" AS text CHECK (VALUE IN ('PG'));
     CREATE TABLE union_fixed.films (id int PRIMARY KEY, rating union_fixed."Table");
     CREATE SCHEMA union_ops;
-    CREATE FUNCTION union_ops.same_letters(text, text) RETURNS boolean LANGUAGE sql IMMUTABLE AS 'SELECT lower($1) = lower($2)';
+    CREATE FUNCTION union_ops.same_letters(text, text) RETURNS boolean LANGUAGE sql IMMUTABLE AS 'SELECT lower($1) OPERATOR(pg_catalog.=) lower($2)';
     CREATE OPERATOR union_ops.= (LEFTARG = text, RIGHTARG = text, FUNCTION = union_ops.same_letters);
     SET search_path = union_ops, pg_catalog;
     CREATE DOMAIN union_ops.one AS text CHECK (VALUE = 'PG');
