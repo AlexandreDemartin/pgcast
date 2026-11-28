@@ -3395,6 +3395,7 @@ describe('removed options', () => {
     ['typeEnumsAcrossSchemas', false, true, 'true'], ['enumOrder', 'alphabetical', 'declared', '"declared"'],
     ['uniqueIndexConstraintsOnly', false, true, 'true'], ['domainsTypedByContext', false, true, 'true'],
     ['rejectOnQueryError', false, true, 'true'], ['valuesTypedAsAliases', false, true, 'true'],
+    ['domainsTypedAsUnions', false, true, 'true'],
   ] as const;
   const messageOf = (key: string, kept: string) => `${key} was removed in 8.0, which always does what ${key}: ${kept} did; ` +
     `delete it from the generator's config: https://pgcast.dev/switching#from-8-0-${key}`;
