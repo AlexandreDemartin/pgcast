@@ -225,6 +225,14 @@ describe('with parameters (extended protocol)', () => {
     }
   });
 
+  it('withCTEs() keys that close their quotes at two levels name one CTE each, and the query stays one statement', async () => {
+    const outer = 'x" AS (SELECT 1); DROP TABLE users; --', inner = `y" AS (SELECT 1); ${update}; --`;
+    const q = db.withCTEs({ [outer]: sql`SELECT 7 AS n` }, db.withCTEs({ [inner]: sql`SELECT n + 1 AS n FROM ${outer}` }, sql`SELECT n FROM ${inner}`));
+    expect(q.compile().values).toEqual([]);
+    expect(await q.run(t.client)).toEqual([{ n: 8 }]);
+    expect(await adaName()).toBe('Ada');
+  });
+
   it('a lateral key that closes its quotes stays one alias, and is still the key of the result', async () => {
     // 6.6.1: `"lateral_x" ON true) AS "sq_users"; …; --".result` in the select list, a syntax error
     const key = `x" ON true) AS "sq_users"; ${update}; --`;
