@@ -2576,7 +2576,7 @@ declare module 'zapatos/custom' {
     const leftOutNote = (domain: string, file: string, union: string, now: string, fresh = 'string') => `Note: ${domain} ` +
       `is not typed by the values of its CHECK, but its placeholder ${file}, written before as its union, still names ` +
       `${union} in zapatos/schema, now ${now}. Delete it: the next run writes it holding ${fresh}.`;
-    const isNote = (w: string) => w.includes('written before as its union');
+    const isNote = (w: string) => w.includes('is not typed by the values of its CHECK');
 
     // 7.x with the key on wrote it before the enum "odd format" took its name: it now names the enum's 'wide'
     it.each([
