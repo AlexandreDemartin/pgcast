@@ -147,6 +147,56 @@ describe('withCTEs', () => {
       .toEqual({ code: '0A000', message: 'WITH clause containing a data-modifying statement must be at the top level' });
   });
 
+  describe('around another withCTEs(): one WITH, its own CTEs first', () => {
+    // the managers of Bob and Cyd, read by an inner CTE
+    const managers = sql`SELECT DISTINCT ${'manager_id'} AS id FROM ${'users'} WHERE ${'id'} IN (SELECT id FROM reports)`;
+    const around = <Q extends db.SQLFragment<any, any>>(query: Q) => db.withCTEs({ reports }, db.withCTEs({ managers }, query));
+
+    it('keeps the result of each shortcut, an inner CTE reading an outer one', async () => {
+      const ofManagers = { id: sql`${self} IN (SELECT id FROM managers)` };
+      expect(await around(sql`SELECT id FROM managers`).run(t.client)).toEqual([{ id: 1 }]);
+      expect(await around(db.select('users', ofManagers, { columns: ['display_name'] })).run(t.client)).toEqual([{ display_name: 'Ada' }]);
+      expect(await around(db.selectOne('users', ofManagers, { columns: ['display_name'] })).run(t.client)).toEqual({ display_name: 'Ada' });
+      expect(await around(db.count('users', ofManagers)).run(t.client)).toBe(1);
+      expect(await around(db.update('users', { display_name: 'Ada L.' }, ofManagers, { returning: ['display_name'] })).run(t.client)).toEqual([{ display_name: 'Ada L.' }]);
+      expect(await around(db.insert('users', { email: 'eve@example.com', display_name: 'Eve', manager_id: sql`(SELECT id FROM managers)` as any }, { returning: ['manager_id'] })).run(t.client))
+        .toEqual({ manager_id: 1 });
+    });
+
+    it('an empty insert() as the innermost query runs a data-modifying CTE of each level', async () => {
+      const
+        eve = db.insert('users', { email: 'eve@example.com', display_name: 'Eve' }, { returning: ['id'] }),
+        fay = db.insert('users', { email: 'fay@example.com', display_name: 'Fay' }, { returning: ['id'] });
+      expect(await db.withCTEs({ eve }, db.withCTEs({ fay }, db.insert('users', []))).run(t.client)).toEqual([]);
+      expect(await db.count('users', { email: db.conditions.isIn(['eve@example.com', 'fay@example.com']) }).run(t.client)).toBe(2);
+    });
+
+    it('three levels, and with no CTE at one level', async () => {
+      const ada = sql`SELECT ${'display_name'} FROM ${'users'} WHERE ${'id'} IN (SELECT id FROM managers)`, main = sql`SELECT * FROM ada`;
+      expect(await db.withCTEs({ reports }, db.withCTEs({ managers }, db.withCTEs({ ada }, main))).run(t.client)).toEqual([{ display_name: 'Ada' }]);
+      expect(await db.withCTEs({ reports }, db.withCTEs({}, db.withCTEs({ managers, ada }, main))).run(t.client)).toEqual([{ display_name: 'Ada' }]);
+      expect(await db.withCTEs({}, db.withCTEs({ reports, managers }, db.withCTEs({ ada }, main))).run(t.client)).toEqual([{ display_name: 'Ada' }]);
+    });
+
+    it('select(): its rows at the top level, a caller\'s transform kept; its aggregate in a lateral and in extras', async () => {
+      const q = db.select('users', { manager_id: 1 }, { columns: ['id'], order: { by: 'id', direction: 'ASC' } });
+      expect(await around(q).run(t.client)).toEqual([{ id: 2 }, { id: 3 }]);
+      expect(await around(q).copy().run(t.client)).toEqual([{ id: 2 }, { id: 3 }]);
+      const main = db.withCTEs({ managers }, q);
+      main.runResultTransform = qr => qr.rows.map(row => row.result.id);
+      expect(await db.withCTEs({ reports }, main).run(t.client)).toEqual([2, 3]);
+      expect(await db.selectOne('users', { id: 1 }, { columns: ['id'], lateral: { ids: around(q) }, extras: { n: around(db.count('users', all)) } }).run(t.client))
+        .toEqual({ id: 1, ids: [{ id: 2 }, { id: 3 }], n: 3 });
+    });
+
+    it('a name at two levels is refused before any query', async () => {
+      const n = await db.count('users', all).run(t.client);
+      await expect(db.withCTEs({ managers: db.insert('users', { email: 'eve@example.com', display_name: 'Eve' }) }, db.withCTEs({ managers }, sql`SELECT 1`)).run(t.client))
+        .rejects.toThrow('both name a CTE "managers"');
+      expect(await db.count('users', all).run(t.client)).toBe(n);
+    });
+  });
+
   it('a prepared main query and the result, each prepared under its own name, run on one connection', async () => {
     // a CTE named as the table makes the two texts give two counts: 3 accounts, 1 row of the CTE
     const
