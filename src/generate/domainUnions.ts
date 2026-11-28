@@ -24,8 +24,10 @@ const
   valuesCheck = new RegExp(`^CHECK \\(\\(VALUE = (?:ANY \\(ARRAY\\[${literal}(?:, ${literal})*\\]\\)|${literal})\\)\\)$`);
 
 /**
- * Read in one query the domains of `schemas` over text with one `CHECK` of that form, valid; another `CHECK` only
- * narrows its values. From Postgres 17, a domain's `NOT NULL` is a `pg_constraint` row too, `contype = 'n'`.
+ * Read in one query the domains of `schemas` over text with one `CHECK` of that form, valid, whose `=` is
+ * `pg_catalog`'s: another, of a schema first in the `search_path`, may let other values through (`'pg'` for `'PG'`),
+ * and Postgres records its `pg_depend` row, never that of a built-in operator. Another `CHECK` only narrows its
+ * values. From Postgres 17, a domain's `NOT NULL` is a `pg_constraint` row too, `contype = 'n'`.
  */
 export const domainUnionsInDatabase = async (schemas: string[], queryFn: (q: pg.QueryConfig) => Promise<pg.QueryResult<any>>) => {
   const
@@ -33,6 +35,12 @@ export const domainUnionsInDatabase = async (schemas: string[], queryFn: (q: pg.
       text: `
         SELECT n.nspname AS schema, t.typname AS name, c.convalidated AS valid, pg_catalog.pg_get_constraintdef(c.oid) AS def
         , d.description AS comment, current_setting('standard_conforming_strings') AS "standardStrings"
+        , EXISTS (
+          SELECT 1 FROM pg_catalog.pg_depend dep
+          WHERE dep.classid = 'pg_catalog.pg_constraint'::regclass AND dep.objid = c.oid
+            AND dep.refclassid = 'pg_catalog.pg_operator'::regclass
+            AND dep.refobjid <> 'pg_catalog.=(pg_catalog.text, pg_catalog.text)'::regoperator
+        ) AS "otherEquality"
         FROM pg_catalog.pg_type t
         JOIN pg_catalog.pg_namespace n ON n.oid = t.typnamespace
         JOIN pg_catalog.pg_constraint c ON c.contypid = t.oid AND c.contype = 'c'
@@ -50,7 +58,7 @@ export const domainUnionsInDatabase = async (schemas: string[], queryFn: (q: pg.
   }
   return [...checks.values()].flatMap((domainChecks): DomainUnion[] => {
     const forms = domainChecks.filter(check => valuesCheck.test(check.def));
-    if (forms.length !== 1 || !forms[0].valid) return [];
+    if (forms.length !== 1 || !forms[0].valid || forms[0].otherEquality) return [];
     const
       { schema, name, def, comment, standardStrings } = forms[0],
       values: string[] = def.match(/'(?:[^']|'')*'::text/g).map((value: string) => value.slice(1, -7).replace(/''/g, `'`));
