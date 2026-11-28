@@ -101,3 +101,23 @@ export const warnAboutPlaceholdersOnDisk = (placeholders: (readonly [name: strin
         `the next run writes it naming the union.`));
   }
 };
+
+/**
+ * Note each placeholder on disk of a domain left out of the unions that holds what a run typing that domain wrote,
+ * naming its union (`texts`, with and without the import of its own name): the name it imports from `zapatos/schema`
+ * is now another type, or none. An edited one is the user's, and gets no note.
+ */
+export const warnAboutLeftOutPlaceholdersOnDisk = (
+  placeholders: (readonly [name: string, domain: string, union: string, texts: string[]])[], config: CompleteConfig) => {
+  const
+    warn = config.warningListener === true ? console.log : config.warningListener || (() => void 0),
+    names = moduleNamesOf(config);
+
+  for (const [name, domain, union, texts] of placeholders) {
+    const file = path.join(config.outDir, names, 'custom', name + config.outExt);
+    if (!fs.existsSync(file) || !texts.includes(fs.readFileSync(file, 'utf8'))) continue;
+    warn(`Note: ${domain} is not typed by the values of its CHECK, but its placeholder ${file}, written before as its ` +
+      `union, still names ${union} in ${names}/schema, now another type or none. To type its columns as a string, ` +
+      `delete it: the next run writes it holding string.`);
+  }
+};

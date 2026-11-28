@@ -12,7 +12,9 @@ import type { EnumData } from './enums';
 import { enumOrdersForSchema } from './enumOrder';
 import { domainRootsInDatabase } from './domainRoots';
 import type { DomainRoots } from './domainRoots';
-import { domainUnionsInDatabase, unionTypesForDomains, warnAboutPlaceholdersOnDisk } from './domainUnions';
+import {
+  domainUnionsInDatabase, unionTypesForDomains, warnAboutLeftOutPlaceholdersOnDisk, warnAboutPlaceholdersOnDisk,
+} from './domainUnions';
 import { header } from './header';
 import { moduleNamesOf } from './moduleNames';
 import { onFailedQuery } from './queryErrors';
@@ -358,16 +360,22 @@ const tsForQueries = async (config: CompleteConfig, queryFn: (q: pg.QueryConfig)
     allTables = ([] as Relation[]).concat(...schemaTables),
     typedUnions = new Set(schemaData.flatMap(r => r.typedUnions)),
     // a placeholder names a union while that domain is the only type of the run that takes its name (#42)
-    unionPlaceholders = unions.filter(union => typedUnions.has(union)).flatMap(({ schema, name }) => {
-      const placeholder = Object.keys(customTypeOrigins).find(custom =>
-        Object.keys(customTypeOrigins[custom]).includes(`"${schema}"."${name}"`));
+    namingUnions = unions.flatMap(domainUnion => {
+      const
+        { schema, name } = domainUnion,
+        placeholder = Object.keys(customTypeOrigins).find(custom =>
+          Object.keys(customTypeOrigins[custom]).includes(`"${schema}"."${name}"`));
       if (placeholder === undefined || Object.keys(customTypeOrigins[placeholder]).length > 1) return [];
       const
         type = tsIdentifier(name, 'type'), namespace = tsIdentifier(schema, 'namespace'),
-        union = schema === config.unprefixedSchema ? type : `${namespace}.${type}`;
-      customTypeImports[placeholder] = schema === config.unprefixedSchema ? type : namespace;
+        union = schema === config.unprefixedSchema ? type : `${namespace}.${type}`,
+        imported = schema === config.unprefixedSchema ? type : namespace;
+      return [{ placeholder, domain: `${schema}.${name}`, union, imported, typed: typedUnions.has(domainUnion) }];
+    }),
+    unionPlaceholders = namingUnions.filter(({ typed }) => typed).map(({ placeholder, domain, union, imported }) => {
+      customTypeImports[placeholder] = imported;
       customTypes[placeholder] = union;
-      return [[placeholder, `${schema}.${name}`, union] as const];
+      return [placeholder, domain, union] as const;
     }),
     hasCustomTypes = Object.keys(customTypes).length > 0,
     ts = header() + declareModule(`${names}/schema`,
@@ -391,6 +399,11 @@ const tsForQueries = async (config: CompleteConfig, queryFn: (q: pg.QueryConfig)
   // as 6.10.0 wrote them: with the import of a placeholder's own name, which a type of zapatos/schema may take too
   warnAboutPlaceholdersOnDisk(unionPlaceholders, customTypeSourceFiles, config,
     sourceFilesForCustomTypes(customTypes, names, customTypeImports, new Set()));
+  // a domain left out now, its placeholder as a run that typed it wrote it, which names another type or none
+  warnAboutLeftOutPlaceholdersOnDisk(namingUnions.filter(({ typed }) => !typed).map(({ placeholder, domain, union, imported }) =>
+    [placeholder, domain, union, [topLevelTypes, new Set<string>()].map(types =>
+      sourceFilesForCustomTypes({ [placeholder]: union }, names, { [placeholder]: imported }, types)[placeholder])] as const),
+  config);
 
   return { ts, customTypeSourceFiles };
 };
