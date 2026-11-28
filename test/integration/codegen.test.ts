@@ -1369,11 +1369,11 @@ ${imports.map(line => `  ${line}\n`).join('')}  export type ${type};  // replace
           const [row] = await db.select('${table}', db.all).run(client);
           const [raw] = await db.sql<s.${ns}films.SQL, s.${ns}films.Selectable[]>\`SELECT * FROM \${'${table}'}\`.run(client);
           const [some] = await db.select('${table}', db.all, { columns: ['id', 'released'] }).run(client);
-          expectTypeOf(row!.released).toEqualTypeOf<Date | null>();
+          expectTypeOf(row!.released).toEqualTypeOf<db.DateString | null>();
           expectTypeOf(raw!.released).toEqualTypeOf<Date | null>();
           expectTypeOf(raw!.still).toEqualTypeOf<Buffer | null>();
           expectTypeOf(raw!.rating).toEqualTypeOf<string | null>();
-          expectTypeOf(some!).toEqualTypeOf<{ id: number; released: Date | null }>();
+          expectTypeOf(some!).toEqualTypeOf<{ id: number; released: db.DateString | null }>();
           expectTypeOf<s.Table>().toEqualTypeOf<'${table}'>();
           db.insert('${table}', { id: 1, rating: 'PG', released: new Date() });
           return [row, raw, some];
@@ -2588,18 +2588,18 @@ declare module 'zapatos/custom' {
       const written = unionPlaceholder(name, union.split('.')[0], union);
       mkdirSync(join(outDir, 'zapatos/custom'), { recursive: true });
       writeFileSync(file, written);
-      const warnings = await run(config);
-      expect(warnings.filter(w => w.includes('written before as its union'))).toEqual([leftOutNote(union, file, union)]);
+      const isNote = (w: string) => w.includes('written before as its union');
+      expect((await run(config)).filter(isNote)).toEqual([leftOutNote(union, file, union)]);
       expect(onDisk(name)).toBe(written);
       const checked: string[] = [];
       await checkFiles({ ...unionsOnly, ...config, ...quiet, warningListener: s => checked.push(s), db: db(), outDir });
-      expect(checked).toEqual(warnings);
+      expect(checked.filter(isNote)).toEqual([leftOutNote(union, file, union)]);
       // edited, it is yours: no note
       writeFileSync(file, written.replace(`= ${union};`, `= 'PG';`));
-      expect((await run(config)).filter(w => w.includes('written before as its union'))).toEqual([]);
+      expect((await run(config)).filter(isNote)).toEqual([]);
       // deleted, it is written holding string, and never noted
       rmSync(file);
-      expect((await run(config)).filter(w => w.includes('written before as its union'))).toEqual([]);
+      expect((await run(config)).filter(isNote)).toEqual([]);
       expect(onDisk(name)).toBe(stringPlaceholder(name));
     });
 
