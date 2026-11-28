@@ -1347,6 +1347,51 @@ ${imports.map(line => `  ${line}\n`).join('')}  export type ${type};  // replace
       });
     });
 
+    // declared, the union would take a name of the generator's own: an aggregate type (TS2300, and `Table` would be
+    // 'PG'), a global type the columns name (`Date`, `Buffer`), the generic of OnlyCols (`Pick`), or TypeScript's
+    // own (`string`, TS2457), in a schema's namespace or at the top level (#976)
+    describe('a domain named as a type the declarations take or name', () => {
+      const names = ['Table', 'Selectable', 'AllTablesAndViews', 'Date', 'Buffer', 'Pick', 'string', 'Schema', 'AllSchemas',
+        'SelectableForTable', 'schemaVersionCanary', 'db', 'c'];
+      beforeAll(() => t.pool.query(`
+        CREATE SCHEMA union_names;
+        ${names.map(name => `CREATE DOMAIN union_names."${name}" AS text CHECK (VALUE IN ('PG'));`).join('\n')}
+        CREATE TABLE union_names.films (id int PRIMARY KEY, released date, still bytea, rating union_names."Table");
+      `));
+      afterAll(() => t.pool.query('DROP SCHEMA union_names CASCADE'));
+
+      const probe = (table: string, ns: string) => `
+        import * as db from 'zapatos/db';
+        import type * as s from 'zapatos/schema';
+        import { expectTypeOf } from 'expect-type';
+        declare const client: db.Queryable;
+        export const probe = async () => {
+          const [row] = await db.select('${table}', db.all).run(client);
+          const [raw] = await db.sql<s.${ns}films.SQL, s.${ns}films.Selectable[]>\`SELECT * FROM \${'${table}'}\`.run(client);
+          const [some] = await db.select('${table}', db.all, { columns: ['id', 'released'] }).run(client);
+          expectTypeOf(row!.released).toEqualTypeOf<Date | null>();
+          expectTypeOf(raw!.released).toEqualTypeOf<Date | null>();
+          expectTypeOf(raw!.still).toEqualTypeOf<Buffer | null>();
+          expectTypeOf(raw!.rating).toEqualTypeOf<string | null>();
+          expectTypeOf(some!).toEqualTypeOf<{ id: number; released: Date | null }>();
+          expectTypeOf<s.Table>().toEqualTypeOf<'${table}'>();
+          db.insert('${table}', { id: 1, rating: 'PG', released: new Date() });
+          return [row, raw, some];
+        };`;
+
+      it.each([
+        ['in its namespace', {}, 'union_names.films', 'union_names.'],
+        ['at the top level', { unprefixedSchema: 'union_names' }, 'films', ''],
+      ])('types the columns as the database stores them %s, each such domain a string', async (_, scope, table, ns) => {
+        const config = { schemas: { union_names: all }, ...scope };
+        for (const skipLibCheck of [false, true]) {
+          expect.soft(await probeErrors(config, probe(table, ns), { skipLibCheck }), `skipLibCheck ${skipLibCheck}`).toEqual([]);
+        }
+        const { customTypeSourceFiles: files } = await codegen(config);
+        expect(files.PgTable).toBe(stringPlaceholder('PgTable'));
+      });
+    });
+
     // a placeholder that takes the union's name cannot import it by that name (TS2440); its namespace's name, it can
     describe('a placeholder named as what it would import', () => {
       beforeAll(() => t.pool.query(`
@@ -2243,8 +2288,28 @@ describe('domains typed by their CHECK', () => {
     CREATE SCHEMA union_mark;
     CREATE DOMAIN union_mark.union_mark AS text CHECK (VALUE IN ('stamp'));
     CREATE TABLE union_mark.stamps (id int PRIMARY KEY, mark union_mark.union_mark);
+    CREATE SCHEMA union_clash_b;
+    CREATE DOMAIN union_clash_b.odd_format AS integer CHECK (VALUE > 0);
+    CREATE TABLE union_clash_b.sizes (id int PRIMARY KEY, format union_clash_b.odd_format);
+    CREATE SCHEMA union_pair;
+    CREATE DOMAIN union_pair.age_rating AS text CHECK (VALUE IN ('PG'));
+    CREATE DOMAIN union_pair."age rating" AS text CHECK (VALUE IN ('U'));
+    CREATE TABLE union_pair.certs (id int PRIMARY KEY, rating union_pair.age_rating, label union_pair."age rating");
+    CREATE SCHEMA union_fixed;
+    CREATE DOMAIN union_fixed."Table" AS text CHECK (VALUE IN ('PG'));
+    CREATE DOMAIN union_fixed."Date" AS text CHECK (VALUE IN ('PG'));
+    CREATE TABLE union_fixed.films (id int PRIMARY KEY, rating union_fixed."Table");
+    CREATE SCHEMA union_ops;
+    CREATE FUNCTION union_ops.same_letters(text, text) RETURNS boolean LANGUAGE sql IMMUTABLE AS 'SELECT lower($1) = lower($2)';
+    CREATE OPERATOR union_ops.= (LEFTARG = text, RIGHTARG = text, FUNCTION = union_ops.same_letters);
+    SET search_path = union_ops, pg_catalog;
+    CREATE DOMAIN union_ops.one AS text CHECK (VALUE = 'PG');
+    CREATE DOMAIN union_ops.many AS text CHECK (VALUE IN ('DVD', 'BD'));
+    RESET search_path;
+    CREATE TABLE union_ops.discs (id int PRIMARY KEY, one union_ops.one, many union_ops.many);
   `));
-  afterAll(() => t.pool.query('DROP SCHEMA union_a, union_b, union_clash, union_user, union_top, union_mark CASCADE'));
+  afterAll(() => t.pool.query('DROP SCHEMA union_a, union_b, union_clash, union_user, union_top, union_mark, union_clash_b, ' +
+    'union_pair, union_fixed, union_ops CASCADE'));
 
   const unionsOnly = { schemas: { unions: all }, unprefixedSchema: 'unions' };
   const read = ['PgBook_format', 'PgCover', 'PgEdition', 'PgQuirk', 'PgShelf'];
@@ -2380,6 +2445,56 @@ export type cover = 'matt' | 'gloss';`);
     expect(files.PgOdd_format).toBe(stringPlaceholder('PgOdd_format'));
   });
 
+  // `Table` would clash with the schema's aggregate type (TS2300), `Date` take the type of its date columns
+  it('leaves out a domain named as a type the declarations take or name, in both scopes, and notes it', async () => {
+    for (const scope of [{}, { unprefixedSchema: 'union_fixed' }]) {
+      const config = { schemas: { union_fixed: all }, ...scope };
+      expect((await warningsOf(config)).filter(w => w.includes('not typed by')), JSON.stringify(scope)).toEqual(
+        ['Date', 'Table'].map(name => `Note: domain "union_fixed"."${name}" is named ${name} in TypeScript, which ` +
+          `zapatos/schema already declares or names there, so the domain is not typed by its CHECK: its placeholder ` +
+          `types its columns as a string. To type it by its CHECK, rename it in the database.`));
+      const { ts: schema, customTypeSourceFiles: files } = await codegen(config);
+      expect(domainsOf(schema)).toBe('/* --- domains --- */\n/* (none) */');
+      expect(files.PgTable).toBe(stringPlaceholder('PgTable'));
+    }
+  });
+
+  it('leaves out two domains of one TypeScript name, and notes them once', async () => {
+    const config = { schemas: { union_pair: all } };
+    expect((await warningsOf(config)).filter(w => w.includes('not typed by'))).toEqual([
+      'Note: domains "union_pair"."age rating" and "union_pair"."age_rating" are both named age_rating in TypeScript, ' +
+      'so the domains are not typed by their CHECK: their placeholders type their columns as a string. ' +
+      'To type them apart, rename one of them in the database.',
+    ]);
+    const { ts: schema, customTypeSourceFiles: files } = await codegen(config);
+    expect(domainsOf(schema)).toBe('/* --- domains --- */\n/* (none) */');
+    expect(files.PgAge_rating).toBe(stringPlaceholder('PgAge_rating'));
+  });
+
+  // union_clash_b, which sorts last, gives the placeholder its base type (#42): the note says which
+  it('notes the type of a placeholder that a domain left out shares with a type of another schema', async () => {
+    const config = { schemas: { union_clash: all, union_clash_b: all } };
+    const warnings = await warningsOf(config);
+    expect(warnings.filter(w => w.includes('not typed by'))).toEqual([
+      'Note: domain "union_clash"."odd_format" and enum "union_clash"."odd format" are both named odd_format in ' +
+      'TypeScript, so the domain is not typed by its CHECK: its placeholder PgOdd_format, which it shares with ' +
+      '"union_clash_b"."odd_format", types its columns as number. To type them apart, rename one of them in the database.',
+    ]);
+    expect(warnings.filter(w => w.startsWith('Note: custom types') && w.includes('PgOdd_format'))).toHaveLength(1);
+    expect((await codegen(config)).customTypeSourceFiles.PgOdd_format).toMatch(/ PgOdd_format = number; /);
+  });
+
+  // with search_path union_ops first, pg_get_constraintdef() writes its = as pg_catalog's, and Postgres stores 'pg'
+  it('leaves out a domain whose CHECK compares with an equality not pg_catalog\'s, by = or = ANY', async () => {
+    const config = { schemas: { union_ops: all }, ...quiet, db: { ...db(), options: '-c search_path=union_ops,pg_catalog' } };
+    const { ts: schema, customTypeSourceFiles: files } = await tsForConfig(finaliseConfig(config), noDebug);
+    expect(domainsOf(schema)).toBe('/* --- domains --- */\n/* (none) */');
+    expect(files.PgOne).toBe(stringPlaceholder('PgOne'));
+    expect(files.PgMany).toBe(stringPlaceholder('PgMany'));
+    expect((await t.pool.query(`SELECT 'pg'::union_ops.one AS one, 'dvd'::union_ops.many AS many`)).rows)
+      .toEqual([{ one: 'pg', many: 'dvd' }]);
+  });
+
   describe('a placeholder on disk', () => {
     let outDir: string;
     beforeEach(() => { outDir = mkdtempSync(join(tmpdir(), 'pgcast-unions-')); });
@@ -2453,6 +2568,39 @@ declare module 'zapatos/custom' {
         note('unions.cover', 'cover', 'PgCover'), note('unions.edition', 'edition', 'PgEdition'),
         note('unions.quirk', 'quirk', 'PgQuirk'), note('unions.shelf', 'shelf', 'PgShelf'),
       ]);
+    });
+
+    /** A placeholder as a run that typed its domain wrote it: naming the union. */
+    const unionPlaceholder = (name: string, imported: string, type: string) => stringPlaceholder(name)
+      .replace(`  export type ${name} = string;`, naming(name, imported, type));
+    const leftOutNote = (domain: string, file: string, union: string) => `Note: ${domain} is not typed by the values of ` +
+      `its CHECK, but its placeholder ${file}, written before as its union, still names ${union} in zapatos/schema, ` +
+      `now another type or none. To type its columns as a string, delete it: the next run writes it holding string.`;
+
+    // 7.x with the key on wrote it before the enum "odd format" took its name: it now names the enum's 'wide'
+    it.each([
+      ['an enum', { schemas: { union_clash: all } }, 'PgOdd_format', 'union_clash.odd_format'],
+      // 'age rating' and age_rating are both union_pair.age_rating, which zapatos/schema no longer declares (TS2694)
+      ['another domain, with customTypesTransform my_type', { schemas: { union_pair: all }, customTypesTransform: 'my_type' as const },
+        'age_rating', 'union_pair.age_rating'],
+    ])('is noted when its domain is left out for %s, and a run that typed it wrote it', async (_, schemas, name, union) => {
+      const config = { ...schemas, unprefixedSchema: null }, file = join(outDir, 'zapatos/custom', name + '.d.ts');
+      const written = unionPlaceholder(name, union.split('.')[0], union);
+      mkdirSync(join(outDir, 'zapatos/custom'), { recursive: true });
+      writeFileSync(file, written);
+      const warnings = await run(config);
+      expect(warnings.filter(w => w.includes('written before as its union'))).toEqual([leftOutNote(union, file, union)]);
+      expect(onDisk(name)).toBe(written);
+      const checked: string[] = [];
+      await checkFiles({ ...unionsOnly, ...config, ...quiet, warningListener: s => checked.push(s), db: db(), outDir });
+      expect(checked).toEqual(warnings);
+      // edited, it is yours: no note
+      writeFileSync(file, written.replace(`= ${union};`, `= 'PG';`));
+      expect((await run(config)).filter(w => w.includes('written before as its union'))).toEqual([]);
+      // deleted, it is written holding string, and never noted
+      rmSync(file);
+      expect((await run(config)).filter(w => w.includes('written before as its union'))).toEqual([]);
+      expect(onDisk(name)).toBe(stringPlaceholder(name));
     });
 
     it('gives no note when the placeholder is what the run writes', async () => {
