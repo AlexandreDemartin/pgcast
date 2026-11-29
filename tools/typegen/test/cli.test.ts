@@ -184,6 +184,33 @@ it('keeps the good file across scanner and Postgres failures and replaces it on 
   expect(result.stdout.trim()).toMatch(new RegExp(`generated/${names}/queries\\.ts.*1 query$`));
   expect(read().toString()).toContain('"display_name": string;');
 }, 30_000);
+it('stops on an ES module import of the queries that does not resolve, and keeps the file', () => {
+  put('app/package.json', { type: 'module' });
+  put(project, { files: ['app.ts'], compilerOptions: { module: 'nodenext', types: [] } });
+  const read = () => readFileSync(join(dir, output), 'utf8');
+  put('app/app.ts', source('SELECT id FROM public.users').replace("/queries'", "/queries.js'"));
+  expect(run('--project', project).status).toBe(0);
+  const first = read();
+  expect(first).toContain('"id": number;');
+  put('app/app.ts', source('SELECT id FROM public.users'));
+  const specifier = `'../generated/${names}/queries'`, line = join(realpathSync(dir), 'app/app.ts') + `:2:26 Import ${specifier} ` +
+    "of the generated queries does not resolve: TS2835: Relative import paths need explicit file extensions in ECMAScript imports " +
+    `when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean '../generated/${names}/queries.js'?\n`;
+  for (const args of [['--project', project], ['--check', '--project', project]]) {
+    const result = run(...args);
+    expect({ status: result.status, rows: read() }).toEqual({ status: 1, rows: first });
+    expect(result.stderr).toBe(line);
+  }
+}, 30_000);
+it.each([['commonjs', {}, ''], ['commonjs', {}, '.js'], ['nodenext CommonJS', { module: 'nodenext' }, ''], ['nodenext CommonJS', { module: 'nodenext' }, '.js']])(
+  'finds the query of a %s project importing queries%s', (_, compilerOptions, suffix) => {
+    put(project, { files: ['app.ts'], compilerOptions: { ...compilerOptions, types: [] } });
+    put('app/app.ts', source('SELECT id FROM public.users').replace("/queries'", `/queries${suffix}'`));
+    const result = run('--project', project);
+    expect(result.stderr).toBe('');
+    expect(result.status).toBe(0);
+    expect(readFileSync(join(dir, output), 'utf8')).toContain('"id": number;');
+  });
 it('writes an empty module using the default project', () => {
   put('tsconfig.json', { files: ['app/app.ts'] });
   put('app/app.ts', 'export {};');

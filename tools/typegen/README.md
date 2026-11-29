@@ -39,11 +39,11 @@ With pgcast 8, the generator writes `pgcast/*` by default, as the import paths b
 
 For a worked example, see [Typed SQL](https://pgcast.dev/typed-sql).
 
-Import `Row` from the file the command will write and give the query a name.
+Import `Row` from the file the command will write, with its `.js` suffix, and give the query a name. The suffix resolves under `moduleResolution` `node`, `node16`, `nodenext` and `bundler`; an ES module project (`"type": "module"` with `node16` or `nodenext`) needs it. From 0.2.2, an import of that file that does not resolve, relative or through `paths` or `rootDirs`, stops the tool with exit 1 and TypeScript's message when it gives one, and the file stays as it was, in `--check` and in a `--watch` round too. A side-effect import (`import './pgcast/queries';`) binds no name and is left alone.
 
 ```ts
 import * as db from 'pgcast/db';
-import type { Row } from './pgcast/queries';
+import type { Row } from './pgcast/queries.js';
 
 export const films = db.sql<never, Row<'films'>[]>`SELECT title FROM films`;
 ```
@@ -77,7 +77,7 @@ Use `NotNull` when you know the decoded field is never `null`. A SQL guarantee i
 ```ts
 import { param, sql } from 'pgcast/db';
 import type * as s from 'pgcast/schema';
-import type { NotNull, Row } from './pgcast/queries';
+import type { NotNull, Row } from './pgcast/queries.js';
 
 export const filmsByStudio = (studioId: number) =>
   sql<s.films.SQL, NotNull<Row<'films-by-studio'>, 'runtime_minutes'>[]>`

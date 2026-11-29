@@ -3,7 +3,8 @@
 import type * as TS from 'typescript';
 
 /** Collect lexical names in every scope before accepting an import as the file's sole declaration. */
-export function bindings(ts: typeof TS, file: TS.SourceFile, options: TS.CompilerOptions = {}, host: TS.ModuleResolutionHost = ts.sys) {
+export function bindings(ts: typeof TS, file: TS.SourceFile, options: TS.CompilerOptions = {}, host: TS.ModuleResolutionHost = ts.sys,
+  cache?: TS.ModuleResolutionCache) {
   const names = new Map<string, TS.Node | null>();
   function visit(node: TS.Node) {
     if (ts.isVariableDeclaration(node) || ts.isParameter(node) || ts.isBindingElement(node) ||
@@ -21,15 +22,17 @@ export function bindings(ts: typeof TS, file: TS.SourceFile, options: TS.Compile
   }
   visit(file);
 
+  /** Resolve an import's specifier, or another text in its place, as the compiler would at that import. */
+  const resolve = (specifier: TS.StringLiteral, text = specifier.text) => ts.resolveModuleName(text, file.fileName, options, host,
+    cache, undefined, ts.getModeForUsageLocation?.(file, specifier, options)).resolvedModule;
+
   function imported(local: string) {
     const node = names.get(local);
     if (!node || !(ts.isNamespaceImport(node) || ts.isImportSpecifier(node))) return;
     const clause = ts.isNamespaceImport(node) ? node.parent : node.parent.parent, declaration = clause.parent;
     if (!ts.isImportDeclaration(declaration) || declaration.parent !== file || !ts.isStringLiteral(declaration.moduleSpecifier)) return;
-    const specifier = declaration.moduleSpecifier, module = specifier.text;
-    const resolve = (text = module) => ts.resolveModuleName(text, file.fileName, options, host, undefined, undefined,
-      ts.getModeForUsageLocation?.(file, specifier, options)).resolvedModule;
-    return { node, module, resolve, typeOnly: clause.isTypeOnly || (ts.isImportSpecifier(node) && node.isTypeOnly) };
+    const specifier = declaration.moduleSpecifier;
+    return { node, specifier, module: specifier.text, typeOnly: clause.isTypeOnly || (ts.isImportSpecifier(node) && node.isTypeOnly) };
   }
   /** Return the db module supplying this value import. */
   function matches(expression: TS.Expression, name: string) {
@@ -37,10 +40,10 @@ export function bindings(ts: typeof TS, file: TS.SourceFile, options: TS.Compile
     if (!ts.isIdentifier(local)) return;
     const binding = imported(local.text);
     if (!binding || binding.typeOnly || !['zapatos/db', 'pgcast/db'].includes(binding.module) ||
-        !binding.resolve()?.isExternalLibraryImport) return;
+        !resolve(binding.specifier)?.isExternalLibraryImport) return;
     const valid = member ? !expression.questionDotToken && expression.name.text === name && ts.isNamespaceImport(binding.node) :
       local.text === name && ts.isImportSpecifier(binding.node) && (binding.node.propertyName?.text ?? name) === name;
     return valid ? binding.module : undefined;
   }
-  return { imported, matches };
+  return { imported, matches, resolve };
 }

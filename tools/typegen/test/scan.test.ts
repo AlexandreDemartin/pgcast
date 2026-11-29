@@ -267,6 +267,65 @@ it('drops a template when projects disagree about its Row import in either refer
   }
 });
 
+it.each(['.mjs', '.cjs'])('reports an import of the queries%s that does not resolve, and ignores one of another module', suffix => {
+  const file = put('a.ts', [row.replace('queries', 'queries' + suffix), named, query('films')].join('\n'));
+  put('b.ts', ["import type { Row } from './generated/other';", "import './missing';", named, query('other')].join('\n'));
+  expect(project(['a.ts', 'b.ts'])).toEqual({ queries: [], diagnostics: [{ file, line: 1, column: 26,
+    message: `Import './generated/queries${suffix}' of the generated queries does not resolve: TS2307: ` +
+      `Cannot find module './generated/queries${suffix}' or its corresponding type declarations.` }] });
+});
+
+it('skips an import of the queries that binds no name', () => {
+  put('a.ts', [row, "import './generated/queries.mjs';", named, query('films')].join('\n'));
+  expect(project(['a.ts'])).toMatchObject({ queries: [{ name: 'films' }], diagnostics: [] });
+  if (compiler.ModuleKind.NodeNext === undefined) return;  // node16 and nodenext came in TypeScript 4.7
+  put('package.json', { type: 'module' });
+  put('node_modules/zapatos/package.json', { exports: { './db': { types: './db.d.ts', default: './db.js' } } });
+  put('a.ts', [row.replace('queries', 'queries.js'), "import './generated/queries';", named, query('films')].join('\n'));
+  expect(project(['a.ts'], { module: 'nodenext' })).toMatchObject({ queries: [{ name: 'films' }], diagnostics: [] });
+});
+
+it('reports an extensionless import of the queries from an ES module', () => {
+  if (compiler.ModuleKind.NodeNext === undefined) return;  // node16 and nodenext came in TypeScript 4.7
+  put('package.json', { type: 'module' });
+  const file = put('a.ts', [row, named, query('films')].join('\n'));
+  expect(project(['a.ts'], { module: 'nodenext' }).diagnostics).toEqual([{ file, line: 1, column: 26,
+    message: expect.stringMatching(/^Import '\.\/generated\/queries' of the generated queries does not resolve: TS2835: .*'\.\/generated\/queries\.js'\?$/) }]);
+});
+
+it.each([
+  ['a paths alias', 'a.ts', "'@gen/queries'", { paths: { '@gen/*': ['./generated/*'] } }, /TS2307: /],
+  ['rootDirs', 'src/a.ts', "'./queries'", { rootDirs: ['src', 'generated'] }, /TS283[45]: /],
+])('reports an extensionless import of the queries through %s from an ES module', (_, name, specifier, options, code) => {
+  if (compiler.ModuleKind.NodeNext === undefined) return;  // node16 and nodenext came in TypeScript 4.7
+  put('package.json', { type: 'module' });
+  const file = put(name, [`import type { Row } from ${specifier};`, named, query('films')].join('\n'));
+  expect(project([name], { module: 'nodenext', ...options }).diagnostics).toEqual([{ file, line: 1, column: 26,
+    message: expect.stringMatching(new RegExp(`^Import ${specifier} of the generated queries does not resolve: ${code.source}`)) }]);
+});
+
+it('probes the file system as much for 20 files of a directory as for 2, when they import the same modules', () => {
+  put('node_modules/pkg/package.json', { name: 'pkg', types: 'index.d.ts' });
+  put('node_modules/pkg/index.d.ts', 'export declare const v: number;');
+  let depth = 0, probes = 0;
+  const count = (exists: (path: string) => boolean) => (path: string) => { if (depth) probes++; return exists(path); };
+  const counted: typeof ts = { ...compiler, sys: { ...compiler.sys, fileExists: count(compiler.sys.fileExists),
+    directoryExists: count(compiler.sys.directoryExists) }, resolveModuleName: (...args) => {
+    depth++;
+    try { return compiler.resolveModuleName(...args); } finally { depth--; }
+  } };
+  const probed = (files: number) => {
+    const names = Array.from({ length: files }, (_, i) => `src/f${i}.ts`);
+    names.forEach((name, i) => put(name, [row.replace('./', '../'), "import { v } from 'pkg';", "import { w } from 'absent';", named,
+      query('q' + i), 'void [v, w];'].join('\n')));
+    probes = 0;
+    const result = scan(counted, put('tsconfig.json', { files: names, compilerOptions: { types: [] } }), join(dir, 'generated/queries.ts'));
+    expect(result.queries).toHaveLength(files);
+    return probes;
+  };
+  expect(probed(20)).toBe(probed(2));
+});
+
 it('reports a missing reference and keeps scanning the root', () => {
   put('a.ts', [row, named, query('films')].join('\n'));
   const config = put('tsconfig.json', { files: ['a.ts'], references: [{ path: './absent' }] }),

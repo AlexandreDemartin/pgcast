@@ -151,6 +151,21 @@ it('prints a rejected query, keeps watching, and recovers once it is fixed', asy
   expect(seen.code).toBeUndefined();
 });
 
+it('prints an import of the queries that does not resolve, keeps the file and watching, and recovers', { timeout: 20_000 }, async () => {
+  const { child, seen } = start();
+  await until(() => rows().includes('"id": number;'), 'the first write');
+  await settle();
+  const first = rows();
+  put('app/app.ts', source('SELECT id, email FROM public.users').replace("/queries'", "/queries.mjs'"));
+  await until(() => seen.stderr.includes('does not resolve'), 'the error');
+  expect(seen.stderr).toMatch(new RegExp(`app\\.ts:2:26 Import '\\.\\./generated/${names}/queries\\.mjs' of the generated queries does not resolve: TS2307: `));
+  expect(rows()).toBe(first);
+  expect(child.exitCode).toBe(null);
+  put('app/app.ts', source('SELECT id, email FROM public.users'));
+  await until(() => rows().includes('"email"'), 'the recovery');
+  expect(seen.code).toBeUndefined();
+});
+
 it('keeps the rows of a plain run made after a migration', { timeout: 20_000 }, async () => {
   const admin = new Client({ connectionString: env().WATCH_DB });
   await admin.connect();
