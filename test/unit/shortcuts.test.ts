@@ -1897,6 +1897,19 @@ describe('selectRows', () => {
       expect(q.copy({ preparedName: undefined } as any).compile().name).toBeUndefined();
     });
 
+    it('gives the copies of a prepared select one name, drawn by prepared(), and a copy of another text its own', () => {
+      const q = db.select('accounts', { owner_id: 1 }).prepared('accounts_p'), name = q.copy().preparedName;
+      expect(name).toMatch(/^_zapatos_prepared_\d+$/);
+      expect([q.copy().preparedName, q.copy({ noop: false }).preparedName, q.copy().copy().preparedName]).toEqual([name, name, name]);
+      const { literals, expressions } = q as unknown as { literals: string[]; expressions: db.SQL[] };
+      for (const other of [q.copy({ literals: [...literals] }), q.copy({ expressions: [...expressions] }), q.copy({ parentTable: 'users' })]) {
+        expect(other.preparedName).toMatch(/^_zapatos_prepared_\d+$/);
+        expect([q.preparedName, name]).not.toContain(other.preparedName);
+      }
+      q.prepared('accounts_q');
+      expect(q.copy().preparedName).toBe(q.copy().preparedName);
+    });
+
     it('prepared(), noop and parentTable set on the query go with the rows form', () => {
       const text = 'SELECT to_json("accounts".*) AS result FROM "accounts" WHERE ("owner_id" = $1)';
       expect(db.select('accounts', { owner_id: 1 }).prepared('accounts_rows').compile()).toEqual({ text, values: [1], name: 'accounts_rows' });

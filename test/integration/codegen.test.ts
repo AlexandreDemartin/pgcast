@@ -3655,17 +3655,33 @@ describe('removed options', () => {
       expect(queries).toEqual([]);
     });
 
-    it.each(['pgcastconfig.json', 'zapatosconfig.json'])('rejects the CLI, with or without --check, on the key in %s', async file => {
-      writeFileSync(join(dir, file), JSON.stringify({ db: unreachable, outDir: join(dir, 'src'), [key]: old }));
-      await expect(runCli([], dir)).rejects.toThrow(message);
-      await expect(runCli(['--check'], dir)).rejects.toThrow(message);
-      expect(readdirSync(dir)).toEqual([file]);
-    });
+    // the message alone on stdout, as a failed query is printed, and exit code 1: no stack
+    const refusedCli = async (args: string[]) => {
+      const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      try {
+        expect(await runCli(args, dir)).toBe(1);
+        expect(log.mock.calls).toEqual([[message]]);
+        expect(error).not.toHaveBeenCalled();
+      } finally {
+        log.mockRestore();
+        error.mockRestore();
+      }
+    };
 
-    it('rejects the CLI on the key in its JSON argument, over a file that lacks it', async () => {
+    it.each([[['pgcastconfig.json']], [['zapatosconfig.json']], [['pgcastconfig.json', 'zapatosconfig.json']]])(
+      'refuses the CLI, with or without --check, on the key in %j: its message alone, exit code 1', async files => {
+        for (const file of files) writeFileSync(join(dir, file), JSON.stringify({ db: unreachable, outDir: join(dir, 'src'), [key]: old }));
+        await refusedCli([]);
+        await refusedCli(['--check']);
+        expect(readdirSync(dir).sort()).toEqual([...files].sort());
+      });
+
+    it('refuses the CLI on the key in its JSON argument, over a file that lacks it: its message alone, exit code 1', async () => {
       writeFileSync(join(dir, 'pgcastconfig.json'), JSON.stringify({ db: unreachable, outDir: join(dir, 'src') }));
-      await expect(runCli([JSON.stringify({ [key]: old })], dir)).rejects.toThrow(message);
-      await expect(runCli(['--check', JSON.stringify({ [key]: old })], dir)).rejects.toThrow(message);
+      await refusedCli([JSON.stringify({ [key]: old })]);
+      await refusedCli(['--check', JSON.stringify({ [key]: old })]);
+      await refusedCli([JSON.stringify({ [key]: old }), '--ignored']);
       expect(readdirSync(dir)).toEqual(['pgcastconfig.json']);
     });
 
