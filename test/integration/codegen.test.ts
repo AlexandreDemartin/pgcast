@@ -14,7 +14,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { constants, tmpdir } from 'node:os';
-import { dirname, join, relative } from 'node:path';
+import { delimiter, dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import * as pg from 'pg';
@@ -4945,6 +4945,40 @@ describe('the CLI with --check (#556)', () => {
         status: 0, stderr: '', stdout: 'rejectOnQueryError was removed in 8.0, which always does what rejectOnQueryError: true did; ' +
           'delete it from the generator\'s config: https://pgcast.dev/switching#from-8-0-rejectOnQueryError\n',
       });
+    });
+
+    // pnpm's bin shims set NODE_PATH to a folder where the workspace's other packages install their aliases, and
+    // TypeScript reads no NODE_PATH: the lookup walks node_modules up from the schema's folder alone
+    it('looks <moduleNames>/db up in node_modules from the schema\'s folder, never in NODE_PATH', () => {
+      const hoisted = mkdtempSync(join(tmpdir(), 'pgcast-hoisted-')), project = mkdtempSync(join(tmpdir(), 'pgcast-legacy-'));
+      try {
+        mkdirSync(join(hoisted, 'node_modules'));
+        symlinkSync(root, join(hoisted, 'node_modules/pgcast'), 'dir');
+        const env = { ...process.env, NODE_PATH: [join(root, 'node_modules'), join(hoisted, 'node_modules')].join(delimiter) };
+        const projectOut = join(project, 'src');
+        const first = (bin: string) => {
+          const { status, stdout } = spawnSync(process.execPath, [join(build, bin), JSON.stringify({ db: unreachable, outDir: projectOut, warningListener: true })], {
+            cwd: project, encoding: 'utf8', env,
+          });
+          return { status, first: stdout.split(projectOut).join('<out>').split('\n')[0] };
+        };
+        expect(first('pgcast')).toEqual({
+          status: 1, first: 'Note: pgcast/db does not resolve from <out>/pgcast, nor does zapatos/db, so the schema\'s import of ' +
+            'pgcast/db can fail to compile (TS2307). Install the package as pgcast@npm:@pgcast/pgcast, not as plain @pgcast/pgcast; ' +
+            'a tsconfig "paths" entry for pgcast/db also works, which this note cannot see.',
+        });
+        mkdirSync(join(project, 'node_modules'));
+        symlinkSync(root, join(project, 'node_modules/zapatos'), 'dir');
+        expect(first('zapatos')).toEqual({
+          status: 1, first: 'pgcast/db does not resolve from <out>/pgcast, but zapatos/db does: 8.0 writes pgcast/* when moduleNames ' +
+            'is not set. Add "moduleNames": "zapatos" to the generator\'s config (pgcastconfig.json or zapatosconfig.json), or ' +
+            'install the package as pgcast@npm:@pgcast/pgcast: https://pgcast.dev/switching#from-8-0-moduleNames',
+        });
+        expect(existsSync(projectOut)).toBe(false);
+      } finally {
+        rmSync(hoisted, { recursive: true, force: true });
+        rmSync(project, { recursive: true, force: true });
+      }
     });
 
     it.each(['pgcast', 'zapatos'])('%s exits on either database error, including with --check', name => {
