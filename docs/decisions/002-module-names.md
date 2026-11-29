@@ -125,6 +125,6 @@ Validated by the owner on 2026-11-13: the names `pgcast/*` and `moduleNames: 'za
 
 ## Update (2026-11-29)
 
-The owner, 2026-11-29: pgcast is branded on its own, so a new project never sees `zapatos` in its imports. From 8.0.0, `moduleNames` defaults to `'pgcast'`; `'zapatos'` keeps the 7.x output, for a project installed under the `zapatos` alias, which stays the route from Zapatos. The rows "Codegen option" and "Default" of § Update (2026-11-13) hold through 7.x.
+The owner, 2026-11-29: pgcast is branded on its own, so a new project never sees `zapatos` in its imports. From 8.0.0, `moduleNames` defaults to `'pgcast'`; `'zapatos'` keeps 7.x's `zapatos/*` names, for a project installed under the `zapatos` alias, which stays the route from Zapatos. The rows "Codegen option" and "Default" of § Update (2026-11-13) hold through 7.x.
 
 Before any query, the generator looks up `<moduleNames>/db` from the folder of the schema. When `moduleNames` is not set, `pgcast/db` does not resolve and `zapatos/db` does, it stops and writes nothing, naming the line to add. Any other failed lookup is a note, and the files are written: a tsconfig `paths` entry is out of its sight, and a project that set the key stated its name. `src/db`'s declarations still import `zapatos/schema`, which `'pgcast'` mode declares as a re-export.
