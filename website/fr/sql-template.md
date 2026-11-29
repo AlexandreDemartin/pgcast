@@ -1,5 +1,5 @@
 ---
-english: 4a29bee95f77
+english: b771744de7e1
 ---
 
 # Template SQL
@@ -588,7 +588,7 @@ Les valeurs sont des paramètres, pas une partie du texte : un seul nom sert do
 
 Un nom désigne un seul texte : sur une connexion qui a préparé `'p'`, `pg` rejette un fragment d’un autre texte nommé `'p'` avec « <span lang="en">Prepared statements must be unique - 'p' was used for a different statement</span> ».
 
-Une requête de sélection préparée peut transmettre son nom au template, au lateral ou à la requête d’extras qui l’imbrique. Pour exécuter les deux textes SQL sur la même connexion, donnez son propre nom à la requête englobante.
+À partir de la 8.1.0, seul le fragment que vous exécutez envoie son nom. Un template, un lateral ou une requête d’extras qui imbrique un fragment préparé, ou une copie de celui-ci, s’exécute sans nom, `` db.sql`${p}` `` compris, sauf si vous appelez aussi `prepared()` sur cette requête. Auparavant, cette requête partait sous le nom imbriqué, que `pg` rejetait dès que ce fragment avait été exécuté sur la connexion.
 
 ### `copy()` {#copy}
 
