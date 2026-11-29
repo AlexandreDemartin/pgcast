@@ -9,6 +9,7 @@ All notable changes to `@pgcast/typegen` are documented here. Format: [Keep a Ch
 - The README says `--help` prints the usage, and that `--check` with `--watch` prints it and exits 1.
 - The README's Development section says how to test a change to the root package.
 - The `@pgcast/pgcast` peer range is `>=7.1.0 <9`, so that the tool installs beside pgcast 8.0.
+- The README says that, with pgcast 8, the tool writes `<outDir>/pgcast/queries.ts` and imports `pgcast/db` by default, as it takes the installed generator's `moduleNames`; switching from Zapatos, `"moduleNames": "zapatos"` keeps `zapatos/queries.ts`. A test runs the installed tool without the key. [#1020](https://github.com/AlexandreDemartin/pgcast/issues/1020)
 
 ## [0.2.0] - 2026-11-22
 
