@@ -1063,7 +1063,8 @@ function selectQuery(
         ofClause = ofTables === undefined ? [] : sql` OF ${mapWithSeparator(ofTables as Table[], sql`, `, t => t)}`;  // `as` clause is required when TS not strict
       return sql` FOR ${raw(strength)}${ofClause}${wait ? sql` ${raw(wait)}` : []}`;
     }),
-    // A lateral embeds the child's prepared name, as a template interpolation does.
+    // A lateral copies the child with its own name, so that copy() draws no fresh one from the sequence for a prepared
+    // select; nested, the name is never sent (#1010).
     lateralCopy = (child: SQLFragment<any>) => child.copy(child.preparedName === undefined ?
       { parentTable: alias } : { parentTable: alias, preparedName: child.preparedName }),
     lateralSQL = lateral === undefined ? [] : lateral instanceof SQLFragment ?
@@ -1430,15 +1431,13 @@ export const max: ColumnAggregateSignatures = function (table, where, options?) 
 
 /* === withCTEs === */
 
-// a prepared fragment writes its name into whatever compiles it, so one name would cover two texts, the fragment
-// alone and with the WITH, which pg refuses ("Prepared statements must be unique"): nested, an unprepared copy,
-// made at the call, so that a prepared() on the fragment afterwards stays its own. A no-op (an insert() or upsert()
-// of no row) is a query of no row, from no table: its own text, which runs if forced, is refused on a GENERATED
-// ALWAYS column and on a view (428C9)
+// nested, a copy made at the call, which compiles as the fragment does nested (a select()'s aggregate); a prepared
+// fragment's name stays off the WITH, as off any query that nests it (#1010). A no-op (an insert() or upsert() of no
+// row) is a query of no row, from no table: its own text, which runs if forced, is refused on a GENERATED ALWAYS
+// column and on a view (428C9)
 const inWith = <F>(fragment: F) =>
   !(fragment instanceof SQLFragment) ? fragment :
-    fragment.noop ? sql`SELECT NULL::json AS result WHERE false` :
-      Object.assign(fragment.copy(), { preparedName: undefined });
+    fragment.noop ? sql`SELECT NULL::json AS result WHERE false` : fragment.copy();
 
 // around another withCTEs(), one WITH: Postgres refuses a WITH after a WITH (42601), and a WITH in parentheses there
 // too. The WITH clause of a result carries its list, its CTE names as written, and its main query; a copy of the
