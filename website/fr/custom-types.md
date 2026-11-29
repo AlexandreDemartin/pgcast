@@ -1,5 +1,5 @@
 ---
-english: 709897768b99
+english: 2586269b7fa8
 description: "Un type que le générateur ne sait pas traduire, comme point, et chaque domaine vous arrivent en placeholder dans pgcast/custom, que vous remplissez vous-même."
 ---
 
@@ -20,7 +20,7 @@ Ce fichier lui donne `any` :
 
 ::: code-group
 
-```ts [src/zapatos/custom/PgPoint.d.ts]
+```ts [src/pgcast/custom/PgPoint.d.ts]
 declare module 'pgcast/custom' {
   export type PgPoint = any;  // replace with your custom type or interface as desired
 }
@@ -133,7 +133,7 @@ Un type template literal peut reprendre une partie du `CHECK`, une majuscule pui
 
 ::: code-group
 
-```ts [src/zapatos/custom/PgSeat_label.d.ts]
+```ts [src/pgcast/custom/PgSeat_label.d.ts]
 declare module 'pgcast/custom' {
   type PgSeat_labelRow = 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G' | 'H' | 'I'
     | 'J' | 'K' | 'L' | 'M' | 'N' | 'O' | 'P' | 'Q' | 'R'
@@ -178,7 +178,7 @@ ALTER TABLE films ADD COLUMN certificate certificate;
 
 ::: code-group
 
-```ts [src/zapatos/schema.d.ts]
+```ts [src/pgcast/schema.d.ts]
 /**
  * **certificate**
  * - Domain in database
@@ -191,7 +191,7 @@ export namespace every {
 }
 ```
 
-```ts [src/zapatos/custom/PgCertificate.d.ts]
+```ts [src/pgcast/custom/PgCertificate.d.ts]
 declare module 'pgcast/custom' {
   import type { certificate } from 'pgcast/schema';
   export type PgCertificate = certificate;  // replace with your custom type or interface as desired
@@ -227,7 +227,7 @@ Le générateur écrit `PgProjection.d.ts` avec `db.JSONValue` et l’import don
 
 ::: code-group
 
-```ts [src/zapatos/custom/PgProjection.d.ts]
+```ts [src/pgcast/custom/PgProjection.d.ts]
 declare module 'pgcast/custom' {
   export interface PgProjection {
     format: '35mm' | '70mm' | 'digital';
@@ -276,7 +276,7 @@ Pour que les cinq interfaces utilisent plutôt le type du placeholder, comme ave
 
 ::: code-group
 
-```ts [src/zapatos/custom/PgTicket_no.d.ts]
+```ts [src/pgcast/custom/PgTicket_no.d.ts]
 declare module 'pgcast/custom' {
   import type * as db from 'pgcast/db';
   export type PgTicket_no = number | db.Int8String;  // pg returns a string, the shortcuts a number
