@@ -7,9 +7,14 @@ All notable changes to `@pgcast/typegen` are documented here. Format: [Keep a Ch
 ### Changed
 
 - The README says `--help` prints the usage, and that `--check` with `--watch` prints it and exits 1.
-- The README's Development section says how to test a change to the root package.
+- The README's Development section says how to test a change to the root package, and how to replay CI's TypeScript 4.1.6 and 6.0.3 runs locally.
+- The README says that on TypeScript 7, `--legacy-peer-deps`, which `ERESOLVE` suggests, stops the tool on the `@pgcast/pgcast` peer it skipped, and that the `npm install @pgcast/pgcast` it then suggests fails with `ERESOLVE` again.
 - The `@pgcast/pgcast` peer range is `>=7.1.0 <9`, so that the tool installs beside pgcast 8.0.
-- The README says that, with pgcast 8, the tool writes `<outDir>/pgcast/queries.ts` and imports `pgcast/db` by default, as it takes the installed generator's `moduleNames`; switching from Zapatos, `"moduleNames": "zapatos"` keeps `zapatos/queries.ts`. A test runs the installed tool without the key. [#1020](https://github.com/AlexandreDemartin/pgcast/issues/1020)
+- The README says that, with pgcast 8, the tool writes `<outDir>/pgcast/queries.ts` and imports `pgcast/db` by default, as it takes the installed generator's `moduleNames`; switching from Zapatos, `"moduleNames": "zapatos"` keeps `zapatos/queries.ts`. It says that the tool does not check that `<moduleNames>/db` resolves, as the generator does. A test runs the installed tool without the key. [#1020](https://github.com/AlexandreDemartin/pgcast/issues/1020)
+
+### Fixed
+
+- With `"moduleNames": null` in the config, the tool takes the installed generator's default, as the generator does: `pgcast/queries.ts` with pgcast 8, where it wrote `zapatos/queries.ts`.
 
 ## [0.2.0] - 2026-11-22
 

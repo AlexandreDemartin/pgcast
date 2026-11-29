@@ -48,7 +48,7 @@ npx pgcast-typegen
 
 The command scans `./tsconfig.json`, or the file given by `--project <tsconfig>`. From the working directory it reads `pgcastconfig.json`, falls back to `zapatosconfig.json`, then to the schema generator's defaults. String values expand `{{NAME}}` from the environment. Use `db` for pg connection settings or use pg's environment variables. Omit `query_timeout` so the describer can finish its rollback. `npx pgcast-typegen --help` prints the usage, `pgcast-typegen [--check | --watch] [--project <tsconfig>]`.
 
-The file is `<outDir>/pgcast/queries.ts` by default with pgcast 8. With `moduleNames: "zapatos"`, the default through pgcast 7.x, use `zapatos/db` and `<outDir>/zapatos/queries.ts`. A failed run preserves the previous file.
+The file is `<outDir>/pgcast/queries.ts` by default with pgcast 8. With `moduleNames: "zapatos"`, the default through pgcast 7.x, use `zapatos/db` and `<outDir>/zapatos/queries.ts`. Unlike the generator, the tool does not check that `<moduleNames>/db` resolves: on the `zapatos` alias, set `"moduleNames": "zapatos"`, or run `npx pgcast` first, which stops naming that line. A failed run preserves the previous file.
 
 Named templates can interpolate a string literal as an identifier, `param(value, 'int4')` as `CAST($n AS "int4")`, or `param(value, false)` as `$n`. An identifier or cast can also use a template literal without substitutions. Import `sql` and `param` by name or through a namespace from `pgcast/db` or `zapatos/db`. Both must resolve to the same db installation.
 

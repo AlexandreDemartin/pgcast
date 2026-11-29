@@ -10,7 +10,7 @@ import { isDeepStrictEqual } from 'node:util';
 import type { CompleteConfig } from '@pgcast/pgcast/generate';
 import { Client } from 'pg';
 import type * as TS from 'typescript';
-import { readConfig } from './config';
+import { defaultModuleNames, readConfig } from './config';
 import { describeQuery, RejectedParse } from './describe';
 import { fileKey, scan } from './scan';
 import { textTypes } from './values';
@@ -228,7 +228,7 @@ async function run(args: string[]) {
     throw new Error(usage);
   }
   const project = resolve(args[1] ?? './tsconfig.json'), { config, problem, note } = readConfig('.');
-  const db = config.db, moduleNames = config.moduleNames ?? 'zapatos';
+  const db = config.db, moduleNames = config.moduleNames ?? defaultModuleNames();  // null, as the generator reads it
   const offline = check && !('db' in config);
   if ((check && !offline && (!db || Array.isArray(db))) || (db != null && typeof db !== 'object')) {
     throw new Error(problem ?? 'db must be a Postgres connection config');
