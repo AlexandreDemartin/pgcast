@@ -100,5 +100,38 @@ export const warnAboutOtherModuleNames = (config: CompleteConfig) => {
       `Its import of 'pgcast/db' fails to compile without skipLibCheck.`;
 
   warn(`Note: ${otherSchemaPath} is here too, generated with moduleNames: '${other}'. ${effect} ` +
-    `Delete the folder ${otherFolderPath}, once any placeholder you edited there is moved to ${path.join(folderPath, 'custom')}.`);
+    `Delete the folder ${otherFolderPath}, once any placeholder you edited there is moved to ${path.join(folderPath, 'custom')}, ` +
+    `its declare module renamed '${names}/custom'.`);
+};
+
+/**
+ * Warn about each placeholder in `<moduleNames>/custom/` that declares the other name's `custom` module, as one moved
+ * from the other folder unchanged does: the schema reads none of its types, which fail to compile (TS2694), or are
+ * `any` under `skipLibCheck`. The generator never rewrites a placeholder on disk.
+ */
+export const warnAboutPlaceholdersOfOtherModuleNames = (config: CompleteConfig) => {
+  const
+    names = moduleNamesOf(config),
+    other = names === 'zapatos' ? 'pgcast' : 'zapatos',
+    customFolderPath = path.join(config.outDir, names, 'custom'),
+    otherDeclaration = new RegExp(`^[ \\t]*declare\\s+module\\s+(['"])${other}/custom\\1`, 'm');
+
+  if (!fs.existsSync(customFolderPath)) return;
+
+  const warn = config.warningListener === true ? console.log : config.warningListener || (() => void 0);
+  const fileNames = fs.readdirSync(customFolderPath, { withFileTypes: true })
+    .filter(entry => entry.isFile() && entry.name.endsWith('.ts'))  // .ts and .d.ts
+    .map(entry => entry.name).sort();
+
+  for (const fileName of fileNames) {
+    const
+      filePath = path.join(customFolderPath, fileName),
+      text = fs.readFileSync(filePath, 'utf8'),
+      match = otherDeclaration.exec(text);
+    if (!match) continue;
+    const line = text.slice(0, match.index).split('\n').length;
+    warn(`Note: ${filePath} declares '${other}/custom' on line ${line}, but the schema reads '${names}/custom': ` +
+      `the columns it types fail to compile (TS2694), and are any under skipLibCheck. ` +
+      `Rename it on that line: declare module '${names}/custom'.`);
+  }
 };
