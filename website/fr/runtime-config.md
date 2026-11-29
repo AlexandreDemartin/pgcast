@@ -1,11 +1,11 @@
 ---
-english: 0b136e6b45aa
-description: "Ce que zapatos/db vous laisse régler à l’exécution : setConfig() et chaque option de Config, les écouteurs, les opt-ins et leurs codes d’avertissement."
+english: 6835f744d908
+description: "Ce que zapatos/db vous laisse régler à l’exécution : setConfig(), chaque option de Config et les écouteurs. À partir de la 8.0.0, Config n’a plus d’opt-in : ceux de la 6.x et de la 7.x, et leurs codes d’avertissement, restent ici pour la migration."
 ---
 
 # Configuration
 
-Ce que `zapatos/db` vous laisse régler pendant que votre code tourne : `setConfig()` et chaque option de `Config`, les écouteurs, les opt-ins et leurs codes d’avertissement.
+Ce que `zapatos/db` vous laisse régler pendant que votre code tourne : `setConfig()`, chaque option de `Config` et les écouteurs. À partir de la 8.0.0, `Config` n’a plus d’opt-in : ceux de la 6.x et de la 7.x, et leurs codes d’avertissement, restent ici pour la migration.
 {.lede}
 
 ## `setConfig()` {#setConfig}
@@ -81,6 +81,8 @@ interface Config {
 ```
 
 La clé qu’ajoute pgcast, `transactionEventListener`, est facultative, donc un `Config` écrit pour Zapatos 6.6.1 compile toujours.
+
+À partir de la 8.0.0, ce sont toutes ses clés : les retries de l’application et la façon dont elle envoie tableaux et objets, que pgcast ne peut pas lire dans la base, et les écouteurs. Les clés ci-dessous, d’`upsertRequiresSameKeys` à `topLevelSelectAsRows`, choisissaient entre deux comportements jusqu’à la 7.x ; la 8.0 les retire toutes, chacune avec sa [migration](/fr/switching#from-8-0) ([Un comportement par option](/fr/versions#one-behaviour-per-option)).
 
 <div class="stack">
 
@@ -402,6 +404,8 @@ type TransactionEvent =
 - `type` affine le type de l’événement : `event.delayMs` ne compile qu’après `event.type === 'rollback'`.
 
 ## Opt-ins et avertissements {#opt-ins-and-warnings}
+
+À partir de la 8.0.0, ni `Config` ni le générateur n’ont d’opt-in, hormis l’ajout du générateur [`constraintNames`](/fr/generator#generate.constraintNames), désactivé par défaut. La 8.0 retire les opt-ins ci-dessous, sauf `enumArraysTypedAsText` et `intervalsTypedAsObjects`, qui disent comment votre `pg` parse, et ne garde que le meilleur comportement de chacun ([Un comportement par option](/fr/versions#one-behaviour-per-option)).
 
 En 6.x, [`undefinedMeansMissing`](#Config.undefinedMeansMissing), [`upsertRequiresSameKeys`](#Config.upsertRequiresSameKeys), [`transactionRequiresCommit`](#Config.transactionRequiresCommit), [`aggregatesTypedByColumn`](#Config.aggregatesTypedByColumn), [`transactionRequiresIdleClient`](#Config.transactionRequiresIdleClient) et [`transactionRequiresSatisfyingLevel`](#Config.transactionRequiresSatisfyingLevel) étaient des opt-ins dont l’ancien comportement déclenchait un avertissement. La 7.0 les active par défaut et aucun ne déclenche d’avertissement. Un `false` explicite conserve l’ancien comportement sans avertissement pendant toute la série 7.x ; la 8.0 les supprime tous les six et se comporte toujours comme avec `true` (voir [Versions](/fr/versions) et la [migration vers la 7.0](/fr/switching#from-7-0)).
 
