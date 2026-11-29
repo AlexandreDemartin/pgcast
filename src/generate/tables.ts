@@ -91,9 +91,6 @@ export const definitionForRelationInSchema = async (
   customTypeHolders: Record<string, {
     relation: string; index: number; type: string; byType: Record<string, { type: string; imports: string | null }>;
   }> = Object.create(null),
-  // the enums of this schema left out of its types, their names an aggregate's (tsOutput.ts): written out by their
-  // labels, as an enum of another schema is, a column of one typed by its placeholder
-  enumsLeftOut: string[] = [],
   // an 'out' parameter too: the global types, Date and Buffer, that the columns' types name, but as an enum of this schema
   globalsNamed?: Set<string>,
 ) => {
@@ -105,7 +102,6 @@ export const definitionForRelationInSchema = async (
       otherSchemas.map(async schema => [schema, await enumsForSchema(schema)]))),
     enumArraysAsText = config.enumArraysTypedAsText ?? true,
     inlineIn = (schema: string) => schema !== schemaName,
-    isLeftOut = (name: string) => enumsLeftOut.includes(name) || isEnumArray(name, enums) && enumsLeftOut.includes(name.slice(1)),
     // a domain over a domain, or an array of a domain, is `any` to tsTypeForPgType: the base type under its domains
     // types it, read once per run if a column is `any`; an enum of another schema by its labels, never by its name in
     // this one, which may be another enum's
@@ -135,9 +131,8 @@ export const definitionForRelationInSchema = async (
       { column, isGenerated, isNullable, hasDefault, udtName, domainName, udtSchema, domainSchema } = row,
       // an enum is looked up in the schema of its type, and one of another schema written out by its labels
       acrossSchemas = udtSchema !== schemaName,
-      leftOut = !acrossSchemas && isLeftOut(udtName),
-      inlineEnums = acrossSchemas || leftOut,
-      typeEnums = acrossSchemas ? otherEnums[udtSchema] : enums,
+      inlineEnums = acrossSchemas,
+      typeEnums = inlineEnums ? otherEnums[udtSchema] : enums,
       udtConfig = configIn(udtSchema);
     let
       // the column is typed by an enum of this schema, by its name, which may be a global type's: `Date`
@@ -193,7 +188,7 @@ export const definitionForRelationInSchema = async (
 
     // Note: arrays of domains or custom types are treated as their own custom types
 
-    if (selectableType === 'any' || domainName !== null || leftOut && hasOwn(enums, udtName)) {  // cases 2, 3, 4
+    if (selectableType === 'any' || domainName !== null) {  // cases 2, 3, 4
       const
         customType: string = domainName ?? udtName,
         prefixedCustomType = transformCustomType(customType, config),
@@ -250,9 +245,9 @@ export const definitionForRelationInSchema = async (
       const
         placeholder = 'c.' + prefixedCustomType,
         root = rootOf(row),
-        inlineRoot = root !== undefined && (root.schema !== schemaName || isLeftOut(root.name)),
+        inlineRoot = root !== undefined && root.schema !== schemaName,
         // root.isArray marks an array of domains. A domain over an enum array has the array's own name at its root.
-        enumsAtRoot = root !== undefined && root.schema !== schemaName ? rootEnums[root.schema] : enums,
+        enumsAtRoot = inlineRoot ? rootEnums[root.schema] : enums,
         rootTypes = root && contexts.map(context => context === 'Selectable' &&
           (root.isArray || enumArraysAsText && isEnumArray(root.name, enumsAtRoot)) ? 'string' :
           tsTypeForPgType((root.isArray ? '_' : '') + root.name, enumsAtRoot, context, configIn(root.schema), inlineRoot)),

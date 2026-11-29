@@ -1672,76 +1672,78 @@ ${imports.map(line => `  ${line}\n`).join('')}  export type ${type};  // replace
     });
   });
 
-  // declared, the enum would take an aggregate type's name, which its scope always declares: TS2300, and under
-  // skipLibCheck one of the two is lost (`Table` typed its columns as the relations' names). Left out, its columns are
-  // typed by a placeholder holding its labels (#1006)
-  describe('an enum named as an aggregate type of its scope', () => {
-    beforeAll(() => t.pool.query(`
-      CREATE SCHEMA enum_names;
-      CREATE TYPE enum_names."Table" AS ENUM ('U', 'PG');
-      CREATE TYPE enum_names."AllTablesAndViews" AS ENUM ('a');
-      CREATE TYPE enum_names."Schema" AS ENUM ('s');
-      CREATE TYPE enum_names."SelectableForTable" AS ENUM ('t');
-      CREATE DOMAIN enum_names.rating_d AS enum_names."Table";
-      CREATE DOMAIN enum_names.rating_dd AS enum_names.rating_d;
-      CREATE TABLE enum_names.films (id int PRIMARY KEY, rating enum_names."Table", ratings enum_names."Table"[],
-        graded enum_names.rating_d, regraded enum_names.rating_dd, everything enum_names."AllTablesAndViews", kind enum_names."Schema",
-        sort enum_names."SelectableForTable");
+  // an enum named as a type the declarations take in its scope clashes with it, as since Zapatos 6.6.1: TS2300, and
+  // under skipLibCheck one of the two is lost; or, named as a type each relation's namespace declares, has that type
+  // take its place in its columns. The output stays as it was, with a note (#1006)
+  describe('an enum named as a type the declarations take', () => {
+    const names = ['AllTablesAndViews', 'Constraint', 'OnlyCols', 'SQL', 'SQLExpression', 'Schema', 'SelectableForTable',
+      'Table'];
+    // the same enums under other names, whose output is the clashing one's but for those names
+    const schemaWith = (schema: string, prefix: string) => `
+      CREATE SCHEMA ${schema};
+      ${names.map(name => `CREATE TYPE ${schema}."${prefix}${name}" AS ENUM ('z');`).join('\n')}
+      CREATE DOMAIN ${schema}.rating_d AS ${schema}."${prefix}Table";
+      CREATE TABLE ${schema}.films (id int PRIMARY KEY, rating ${schema}."${prefix}Table", ratings ${schema}."${prefix}Table"[],
+        graded ${schema}.rating_d, everything ${schema}."${prefix}AllTablesAndViews", kind ${schema}."${prefix}Schema",
+        sort ${schema}."${prefix}SelectableForTable", q ${schema}."${prefix}SQL", e ${schema}."${prefix}SQLExpression",
+        o ${schema}."${prefix}OnlyCols", c ${schema}."${prefix}Constraint");`;
+    beforeAll(() => t.pool.query(`${schemaWith('enum_names', '')} ${schemaWith('enum_twin', 'X')}
+      CREATE SCHEMA enum_norel;
+      CREATE TYPE enum_norel."Table" AS ENUM ('z');
+      CREATE TYPE enum_norel."SQL" AS ENUM ('z');
+      CREATE TYPE enum_norel."OnlyCols" AS ENUM ('z');
     `));
-    afterAll(() => t.pool.query('DROP SCHEMA enum_names CASCADE'));
+    afterAll(() => t.pool.query('DROP SCHEMA enum_names, enum_twin, enum_norel CASCADE'));
 
-    const probe = (table: string, ns: string, kept: string) => `
-      import * as db from 'zapatos/db';
-      import type * as s from 'zapatos/schema';
-      import { expectTypeOf } from 'expect-type';
-      declare const client: db.Queryable;
-      export const probe = async () => {
-        const [row] = await db.select('${table}', db.all).run(client);
-        expectTypeOf(row!.rating).toEqualTypeOf<'U' | 'PG' | null>();
-        expectTypeOf(row!.ratings).toEqualTypeOf<('U' | 'PG')[] | null>();
-        expectTypeOf(row!.graded).toEqualTypeOf<'U' | 'PG' | null>();
-        expectTypeOf(row!.regraded).toEqualTypeOf<'U' | 'PG' | null>();
-        expectTypeOf(row!.everything).toEqualTypeOf<'a' | null>();
-        expectTypeOf(row!.kind).toEqualTypeOf<'s' | null>();
-        expectTypeOf(row!.sort).toEqualTypeOf<'t' | null>();
-        expectTypeOf<s.Table>().toEqualTypeOf<'${table}'>();
-        expectTypeOf<s.${ns}Table>().toEqualTypeOf<'${table}'>();
-        expectTypeOf<s.AllTablesAndViews>().toEqualTypeOf<['${table}']>();
-        expectTypeOf<s.Schema>().toEqualTypeOf<'enum_names'>();
-        ${kept}
-        const values: s.${ns}films.Insertable = { id: 1, rating: 'PG' };
-        db.insert('${table}', values);
-        db.insert('${table}', { id: 1, rating: 'PG', graded: 'U', everything: 'a', kind: 's', sort: 't' });
-        // @ts-expect-error not a label of enum_names."Table"
-        db.insert('${table}', { id: 1, rating: 'y' });
-        return row;
-      };`;
+    const
+      rename = (schema: string, name: string) =>
+        `. To type them apart, rename the enum in the database (ALTER TYPE "${schema}"."${name}" RENAME TO ...).`,
+      declared = (schema: string, name: string, module = 'zapatos/schema') => `Note: enum "${schema}"."${name}" is named ` +
+        `${name} in TypeScript, which ${module} already declares there, so the two clash: the declarations fail to ` +
+        `compile (TS2300), and under skipLibCheck one of the two is lost, which may type its columns wrongly` +
+        rename(schema, name),
+      inRelations = (schema: string, name: string, what: string, module = 'zapatos/schema') => `Note: enum ` +
+        `"${schema}"."${name}" is named ${name} in TypeScript, which ${module} declares in each relation's namespace ` +
+        `there, so the relation's type takes its place: ${what}` + rename(schema, name),
+      onlyCols = 'its columns fail to compile (TS2314), and under skipLibCheck are any',
+      typedBy = (name: string) => `its columns are typed by their relation's ${name}`,
+      inNamespace = (module?: string) => [declared('enum_names', 'AllTablesAndViews', module),
+        inRelations('enum_names', 'OnlyCols', onlyCols, module), inRelations('enum_names', 'SQL', typedBy('SQL'), module),
+        inRelations('enum_names', 'SQLExpression', typedBy('SQLExpression'), module), declared('enum_names', 'Table', module)],
+      atTopLevel = (module?: string) => [declared('enum_names', 'AllTablesAndViews', module),
+        inRelations('enum_names', 'OnlyCols', onlyCols, module), inRelations('enum_names', 'SQL', typedBy('SQL'), module),
+        inRelations('enum_names', 'SQLExpression', typedBy('SQLExpression'), module), declared('enum_names', 'Schema', module),
+        declared('enum_names', 'SelectableForTable', module), declared('enum_names', 'Table', module)];
 
     it.each([
-      ['in its namespace', {}, 'enum_names.films', 'enum_names.', `expectTypeOf<s.enum_names.Schema>().toEqualTypeOf<'s'>();`],
-      ['at the top level', { unprefixedSchema: 'enum_names' }, 'films', '', ''],
-    ])('types its columns by its labels %s', async (_, scope, table, ns, kept) => {
-      const config = { schemas: { enum_names: all }, ...scope };
-      for (const skipLibCheck of [false, true]) {
-        expect.soft(await probeErrors(config, probe(table, ns, kept), { skipLibCheck }), `skipLibCheck ${skipLibCheck}`)
-          .toEqual([]);
-      }
-      const { customTypeSourceFiles: files } = await codegen(config);
-      expect(files.PgTable).toContain(`  export type PgTable = ('U' | 'PG');  //`);
-      expect(files.PgRating_d).toContain(`  export type PgRating_d = ('U' | 'PG');  //`);
+      ['in its namespace', { schemas: { enum_names: all } }, inNamespace()],
+      ['in its namespace, under constraintNames', { schemas: { enum_names: all }, constraintNames: true }, inNamespace()],
+      ['in its namespace, under customTypesTransform my_type', { schemas: { enum_names: all },
+        customTypesTransform: 'my_type' as const }, inNamespace()],
+      ['at the top level', { schemas: { enum_names: all }, unprefixedSchema: 'enum_names' }, atTopLevel()],
+      ['at the top level, under moduleNames pgcast', { schemas: { enum_names: all }, unprefixedSchema: 'enum_names',
+        moduleNames: 'pgcast' as const }, atTopLevel('pgcast/schema')],
+      ['a schema with no relation', { schemas: { enum_norel: all } }, [declared('enum_norel', 'Table')]],
+      ['a schema with no relation, at the top level', { schemas: { enum_norel: all }, unprefixedSchema: 'enum_norel' },
+        [declared('enum_norel', 'Table')]],
+      ['a schema of other names', { schemas: { enum_twin: all } }, []],
+    ])('notes each one %s', async (_, config, notes) => {
+      expect(await warningsOf(config)).toEqual(notes);
     });
 
     it.each([
-      ['in its namespace', {}, ['AllTablesAndViews', 'Table'], 'zapatos/schema'],
-      ['at the top level', { unprefixedSchema: 'enum_names' }, ['AllTablesAndViews', 'Schema', 'SelectableForTable', 'Table'],
-        'zapatos/schema'],
-      ['at the top level, under moduleNames pgcast', { unprefixedSchema: 'enum_names', moduleNames: 'pgcast' as const },
-        ['AllTablesAndViews', 'Schema', 'SelectableForTable', 'Table'], 'pgcast/schema'],
-    ])('notes each one left out %s', async (_, scope, names, module) => {
-      expect((await warningsOf({ schemas: { enum_names: all }, ...scope })).filter(w => w.startsWith('Note: enum '))).toEqual(
-        names.map(name => `Note: enum "enum_names"."${name}" is named ${name} in TypeScript, which ${module} already ` +
-          `declares there, so the enum is left out and its labels type its columns, through its placeholder Pg${name}. ` +
-          `To declare it, rename it in the database.`));
+      ['in its namespace', {}],
+      ['at the top level', { unprefixedSchema: 'enum_names' }],
+    ])('keeps its output %s', async (_, scope) => {
+      const
+        clashing = await codegen({ schemas: { enum_names: all }, ...scope }),
+        twin = await codegen({ schemas: { enum_twin: all },
+          ...'unprefixedSchema' in scope ? { unprefixedSchema: 'enum_twin' } : {} }),
+        untwinned = (text: string) => text.replace(/enum_twin/g, 'enum_names').replace(/(?<![A-Za-z\d])X(?=[A-Z])/g, '');
+      expect(clashing.ts).toContain(`export type Table = 'z';`);
+      expect(clashing.ts).toEqual(untwinned(twin.ts));
+      expect(clashing.customTypeSourceFiles).toEqual(Object.fromEntries(Object.entries(twin.customTypeSourceFiles)
+        .map(([name, text]) => [name, untwinned(text)])));
     });
   });
 
@@ -1774,7 +1776,7 @@ ${imports.map(line => `  ${line}\n`).join('')}  export type ${type};  // replace
 
     const shadows = (schema: string, name: string, what: string) => `Note: enum "${schema}"."${name}" is named ${name} ` +
       `in TypeScript, which zapatos/schema names there for the global ${name}, so the enum takes its place: ${what}. ` +
-      `To type them apart, rename the enum in the database.`;
+      `To type them apart, rename the enum in the database (ALTER TYPE "${schema}"."${name}" RENAME TO ...).`;
     const dates = 'the columns of a date or timestamp type there are typed by its labels';
     const buffers = 'the bytea columns there are typed by its labels';
     const picks = `each relation's OnlyCols fails to compile (TS2315)`;
@@ -1793,7 +1795,7 @@ ${imports.map(line => `  ${line}\n`).join('')}  export type ${type};  // replace
         unprefixedSchema: 'enum_quiet' }, [shadows('enum_globals', 'Buffer', buffers), shadows('enum_globals', 'Date', dates),
         shadows('enum_globals', 'Pick', picks)]],
     ])('notes each one in %s', async (_, config, notes) => {
-      expect((await warningsOf(config)).filter(w => w.startsWith('Note: enum '))).toEqual(notes);
+      expect(await warningsOf(config)).toEqual(notes);
     });
 
     it('keeps their output', async () => {
