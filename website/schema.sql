@@ -1,5 +1,5 @@
 -- Copyright (C) 2026 Alexandre Demartin
--- The docs schema: pgcast's own example world, a film's cast. pgcast's own generator writes zapatos/ from it:
+-- The docs schema: pgcast's own example world, a film's cast. pgcast's own generator writes pgcast/ from it:
 -- `npm run docs:schema` (README.md). Plain Postgres only, loaded as it is on 14, 16 and 18.
 -- Every name is invented. Seeded rows have ids from 1000, so a row an example inserts gets a small id; the tables
 -- that examples fill themselves (seat_bookings, ratings, tags) start empty.
