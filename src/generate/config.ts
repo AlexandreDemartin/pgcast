@@ -28,7 +28,7 @@ export interface OptionalConfig {
   schemaJSDoc: boolean;
   unprefixedSchema: string | null;
   customJSONParsingForLargeNumbers: boolean;
-  // optional, so a CompleteConfig written for 6.6.1 still compiles; read it with ?? 'zapatos'
+  // optional, so a CompleteConfig written for 6.6.1 still compiles; 'pgcast' when absent, from 8.0.0
   moduleNames?: 'zapatos' | 'pgcast';  // the folder written, and the module names it declares and imports: pgcast/schema, pgcast/db…
   // optional for a CompleteConfig written for 6.6.1
   constraintNames?: boolean;  // true adds each relation's Constraint type, including all its unique indexes
@@ -73,6 +73,7 @@ const defaultConfig: Config = {
   schemaJSDoc: true,
   unprefixedSchema: 'public',
   customJSONParsingForLargeNumbers: false,
+  moduleNames: 'pgcast',
 };
 
 export const moduleRoot = () => {

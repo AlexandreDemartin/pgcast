@@ -12,11 +12,11 @@ import type { CompleteConfig } from './config';
 
 type ModuleNames = NonNullable<CompleteConfig['moduleNames']>;
 
-/** The `moduleNames` of a config, `'zapatos'` when absent. Any other value throws. */
+/** The `moduleNames` of a config, `'pgcast'` when absent. Any other value throws. */
 export const moduleNamesOf = (config: CompleteConfig): ModuleNames => {
-  const names = config.moduleNames ?? 'zapatos';
+  const names = config.moduleNames ?? 'pgcast';
   if (names !== 'zapatos' && names !== 'pgcast') {
-    throw new Error(`moduleNames must be 'zapatos' (the default) or 'pgcast', not '${names}'`);
+    throw new Error(`moduleNames must be 'pgcast' (the default) or 'zapatos', not '${names}'`);
   }
   return names;
 };
