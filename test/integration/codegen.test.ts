@@ -4408,11 +4408,12 @@ describe('the check that <moduleNames>/db resolves (#1020)', () => {
   const users = { schemas: { public: only('users') } };
 
   const stop = 'pgcast/db does not resolve from <out>/pgcast, but zapatos/db does: 8.0 writes pgcast/* when moduleNames ' +
-    'is not set. Add "moduleNames": "zapatos" to the generator\'s config (pgcastconfig.json or zapatosconfig.json), or ' +
-    'install the package as pgcast@npm:@pgcast/pgcast: https://pgcast.dev/switching#from-8-0-moduleNames';
+    'is not set. Add "moduleNames": "zapatos" to the generator\'s config (pgcastconfig.json, zapatosconfig.json, or the object ' +
+    'given to generate()), or install the package as pgcast@npm:@pgcast/pgcast: https://pgcast.dev/switching#from-8-0-moduleNames';
   const otherNote = (names: string, other: string) => `Note: ${names}/db does not resolve from <out>/${names}, but ` +
     `${other}/db does, so the schema's import of ${names}/db can fail to compile (TS2307). Set "moduleNames": "${other}" ` +
-    `in the generator's config (pgcastconfig.json or zapatosconfig.json), or install the package as ${names}@npm:@pgcast/pgcast: ` +
+    `in the generator's config (pgcastconfig.json, zapatosconfig.json, or the object given to generate()), or install the package ` +
+    `as ${names}@npm:@pgcast/pgcast: ` +
     'https://pgcast.dev/generator#generate.moduleNames';
   const neitherNote = (names: string, other: string) => `Note: ${names}/db does not resolve from <out>/${names}, nor ` +
     `does ${other}/db, so the schema's import of ${names}/db can fail to compile (TS2307). Install the package as ` +
@@ -4981,8 +4982,8 @@ describe('the CLI with --check (#556)', () => {
         symlinkSync(root, join(project, 'node_modules/zapatos'), 'dir');
         expect(first('zapatos')).toEqual({
           status: 1, first: 'pgcast/db does not resolve from <out>/pgcast, but zapatos/db does: 8.0 writes pgcast/* when moduleNames ' +
-            'is not set. Add "moduleNames": "zapatos" to the generator\'s config (pgcastconfig.json or zapatosconfig.json), or ' +
-            'install the package as pgcast@npm:@pgcast/pgcast: https://pgcast.dev/switching#from-8-0-moduleNames',
+            'is not set. Add "moduleNames": "zapatos" to the generator\'s config (pgcastconfig.json, zapatosconfig.json, or the object ' +
+            'given to generate()), or install the package as pgcast@npm:@pgcast/pgcast: https://pgcast.dev/switching#from-8-0-moduleNames',
         });
         expect(existsSync(projectOut)).toBe(false);
       } finally {

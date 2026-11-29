@@ -61,15 +61,16 @@ export const checkModuleNamesResolve = (suppliedConfig: Config | null | undefine
   const otherResolves = dbResolves(config.outDir, other);
   if (({ ...suppliedConfig }).moduleNames == null && otherResolves) {  // own keys, as finaliseConfig() reads them
     const error = new Error(`${names}/db does not resolve from ${folderPath}, but ${other}/db does: 8.0 writes ${names}/* ` +
-      `when moduleNames is not set. Add "moduleNames": "${other}" to the generator's config (pgcastconfig.json or ` +
-      `zapatosconfig.json), or install the package as ${names}@npm:@pgcast/pgcast: https://pgcast.dev/switching#from-8-0-moduleNames`);
+      `when moduleNames is not set. Add "moduleNames": "${other}" to the generator's config (pgcastconfig.json, zapatosconfig.json, ` +
+      `or the object given to generate()), or install the package as ${names}@npm:@pgcast/pgcast: https://pgcast.dev/switching#from-8-0-moduleNames`);
     throw Object.defineProperty(error, removedOptionRefused, { value: true });  // the CLI prints its message alone
   }
 
   const warn = config.warningListener === true ? console.log : config.warningListener || (() => void 0);
   warn(`Note: ${names}/db does not resolve from ${folderPath}, ` + (otherResolves ?
     `but ${other}/db does, so the schema's import of ${names}/db can fail to compile (TS2307). Set "moduleNames": ` +
-    `"${other}" in the generator's config (pgcastconfig.json or zapatosconfig.json), or install the package as ` +
+    `"${other}" in the generator's config (pgcastconfig.json, zapatosconfig.json, or the object given to ` +
+    `generate()), or install the package as ` +
     `${names}@npm:@pgcast/pgcast: https://pgcast.dev/generator#generate.moduleNames` :
     `nor does ${other}/db, so the schema's import of ${names}/db can fail to compile (TS2307). Install the package as ` +
     `${names}@npm:@pgcast/pgcast, not as plain @pgcast/pgcast; a tsconfig "paths" entry for ${names}/db also works, ` +
