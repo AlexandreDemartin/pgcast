@@ -111,9 +111,15 @@ export function scan(ts: typeof TS, project: string, rowsFile: string, programOf
   function readFile(source: TS.SourceFile, program: TS.Program, projectFile: string) {
     const file = source.fileName, options = program.getCompilerOptions(), syntax = program.getSyntacticDiagnostics(source)[0];
     const bound = bindings(ts, source, options, host), row = bound.imported('Row');
+    // A relative specifier names the output bare, with a JavaScript suffix or with .ts.
+    const named = (text: string) => {
+      const path = resolve(dirname(file), text);
+      return /^\.{1,2}\//.test(text) && [path, path + '.ts', path.replace(/\.[cm]?js$/, '.ts')].some(p => key(p) === rows);
+    };
     // On 4.1 an explicit relative .ts suffix needs a second resolution without the suffix.
-    const spec = row?.module, exact = spec && /^\.{1,2}\//.test(spec) && spec.endsWith('.ts') && key(resolve(dirname(file), spec)) === rows;
-    const resolved = row?.resolve() ?? (exact ? row.resolve(spec.slice(0, -3)) : undefined);
+    const target = (specifier: TS.StringLiteral) => bound.resolve(specifier) ??
+      (specifier.text.endsWith('.ts') && named(specifier.text) ? bound.resolve(specifier, specifier.text.slice(0, -3)) : undefined);
+    const resolved = row && target(row.specifier);
     const generated = row && ts.isImportSpecifier(row.node) && !row.node.propertyName && resolved && key(resolved.resolvedFileName) === rows;
     let syntaxQuery = '';
     function template(node: TS.TaggedTemplateExpression) {
@@ -146,7 +152,19 @@ export function scan(ts: typeof TS, project: string, rowsFile: string, programOf
       ts.forEachChild(node, visit);
     }
     visit(source);
-    if (syntax) report(syntax, file, syntaxQuery);
+    if (syntax) {
+      report(syntax, file, syntaxQuery);
+      return;
+    }
+    // An import of the output that does not resolve hides the file's queries, and the write would drop them.
+    let checked: readonly TS.Diagnostic[] | undefined;
+    for (const statement of source.statements) {
+      const specifier = ts.isImportDeclaration(statement) ? statement.moduleSpecifier : undefined;
+      if (!specifier || !ts.isStringLiteral(specifier) || !named(specifier.text) || target(specifier)) continue;
+      const start = specifier.getStart(source), error = (checked ??= program.getSemanticDiagnostics(source)).find(d => d.start === start);
+      diagnostics.push({ ...location(file, source, start), message: `Import ${specifier.getText(source)} of the generated queries does not resolve` +
+        (error ? `: TS${error.code}: ${ts.flattenDiagnosticMessageText(error.messageText, '\n')}` : '.') });
+    }
   }
 
   readProject(root);

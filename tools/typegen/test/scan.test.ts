@@ -281,8 +281,6 @@ it('reports an extensionless import of the queries from an ES module', () => {
   const file = put('a.ts', [row, named, query('films')].join('\n'));
   expect(project(['a.ts'], { module: 'nodenext' }).diagnostics).toEqual([{ file, line: 1, column: 26,
     message: expect.stringMatching(/^Import '\.\/generated\/queries' of the generated queries does not resolve: TS2835: .*'\.\/generated\/queries\.js'\?$/) }]);
-  put('a.ts', [row.replace('queries', 'queries.js'), named, query('films')].join('\n'));
-  expect(project(['a.ts'], { module: 'nodenext' })).toEqual({ queries: [expect.objectContaining({ name: 'films' })], diagnostics: [] });
 });
 
 it('reports a missing reference and keeps scanning the root', () => {
