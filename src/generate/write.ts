@@ -6,6 +6,7 @@ Released under the MIT licence: see LICENCE file
 
 import * as fs from 'fs';
 import { finaliseConfig, Config } from './config';
+import { checkModuleNamesResolve } from './moduleNames';
 import { outputFiles, staleFiles, upToDate, warnAfterOutput } from './outputFiles';
 
 
@@ -22,9 +23,10 @@ export const generate = async (suppliedConfig: Config) => {
     warn = config.warningListener === true ? console.log :
       config.warningListener || (() => void 0),
     debug = config.debugListener === true ? console.log :
-      config.debugListener || (() => void 0),
+      config.debugListener || (() => void 0);
 
-    { folderTargetPath, customFolderTargetPath, schema, customTypesIndex, placeholders } = await outputFiles(config, debug);
+  checkModuleNamesResolve(suppliedConfig, config);  // before any query
+  const { folderTargetPath, customFolderTargetPath, schema, customTypesIndex, placeholders } = await outputFiles(config, debug);
 
   log(`(Re)creating schema folder: ${schema.path}`);
   fs.mkdirSync(folderTargetPath, { recursive: true });

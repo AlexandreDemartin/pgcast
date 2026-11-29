@@ -159,6 +159,7 @@ try {
   for (const [name, library] of Object.entries(libraries)) {
     await require(library.generate).generate({
       db: {connectionString: urlFor(database)}, outDir: join(work, name), progressListener: false, warningListener: false,
+      moduleNames: 'zapatos',  // pgcast 8.0 writes pgcast/ by default; Zapatos ignores the key
     });
     console.log(`${name}: schema.d.ts ${statSync(join(work, name, 'zapatos/schema.d.ts')).size} bytes`);
   }
