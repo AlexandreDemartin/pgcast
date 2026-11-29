@@ -367,7 +367,7 @@ declare module 'zapatos/db' {
 ```
 
 - From 8.0.0, a declaration left from 7.x still compiles and changes no type: `sum()`, `avg()`, `min()` and `max()` are typed by column whatever it holds.
-- With no such declaration, naming `db.ConfigTypes` no longer compiles (TS2694).
+- With no such declaration, naming `db.ConfigTypes` no longer compiles (TS2694), nor importing it (TS2305).
 
 ## `SQLQuery` {#SQLQuery}
 

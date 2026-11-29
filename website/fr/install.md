@@ -1,5 +1,5 @@
 ---
-english: 12ae9c6a2360
+english: 3aea2e27c5cc
 ---
 
 # Installation
@@ -55,6 +55,8 @@ Les types de pgcast eux-mêmes remontent à TypeScript 4.1, le premier à avoir 
 ```sh
 npm install --save-dev --save-exact @types/node@ts4.1
 ```
+
+Les codes d’erreur que citent ces pages sont ceux de TypeScript 5.9 ; une version plus ancienne peut en donner d’autres.
 
 ::: warning Schéma périmé
 `skipLibCheck` ignore aussi votre `schema.d.ts` généré. Après une mise à jour de pgcast, un schéma que vous n’avez pas régénéré n’échoue plus sur `schemaVersionCanary` ([Quand le schéma change](/fr/first-query#when-the-schema-changes)) : lancez `npx pgcast` à chaque fois, et [`npx pgcast --check`](/fr/generator#check) en CI, qui échoue tant qu’un fichier généré est périmé.

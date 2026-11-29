@@ -1,5 +1,5 @@
 ---
-english: 983d6b6c11b3
+english: 4a52df54dc49
 description: "Ce que zapatos/db vous laisse régler à l’exécution : setConfig(), chaque option de Config et les écouteurs, puis les opt-ins que la 8.0 retire."
 ---
 
@@ -372,7 +372,7 @@ declare module 'zapatos/db' {
 ```
 
 - À partir de la 8.0.0, une déclaration restée de la 7.x compile toujours et ne change aucun type : `sum()`, `avg()`, `min()` et `max()` sont typés par colonne, quoi qu’elle contienne.
-- Sans une telle déclaration, nommer `db.ConfigTypes` ne compile plus (TS2694).
+- Sans une telle déclaration, nommer `db.ConfigTypes` ne compile plus (TS2694), ni l’importer (TS2305).
 
 ## `SQLQuery` {#SQLQuery}
 
