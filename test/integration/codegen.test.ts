@@ -4321,11 +4321,13 @@ declare module 'zapatos/schema' {
     `Note: <out>/zapatos/schema.d.ts is here too, generated with moduleNames: 'zapatos'. ` +
     `It declares 'zapatos/schema', as <out>/pgcast/schema.d.ts does, and TypeScript merges the two: ` +
     `types can loosen, silently under skipLibCheck. ` +
-    `Delete the folder <out>/zapatos, once any placeholder you edited there is moved to <out>/pgcast/custom.`;
+    `Delete the folder <out>/zapatos, once any placeholder you edited there is moved to <out>/pgcast/custom, ` +
+    `its declare module renamed 'pgcast/custom'.`;
   const stalePgcast =  // in 'zapatos' mode
     `Note: <out>/pgcast/schema.d.ts is here too, generated with moduleNames: 'pgcast'. ` +
     `Its import of 'pgcast/db' fails to compile without skipLibCheck. ` +
-    `Delete the folder <out>/pgcast, once any placeholder you edited there is moved to <out>/zapatos/custom.`;
+    `Delete the folder <out>/pgcast, once any placeholder you edited there is moved to <out>/zapatos/custom, ` +
+    `its declare module renamed 'zapatos/custom'.`;
 
   it("writes pgcast/: the files of 'zapatos', but for the module names, the CLI and the zapatos/schema shim", async () => {
     await generate({ ...main, ...quiet, db: db(), outDir, moduleNames: 'pgcast' });
@@ -4365,6 +4367,29 @@ declare module 'pgcast/custom' {
     mkdirSync(join(outDir, 'zapatos/custom'), { recursive: true });  // a folder with no schema: no warning
     expect(await generateWarnings({ ...scenes, moduleNames: 'pgcast' })).toEqual([]);
   });
+
+  // a placeholder moved from the other folder as it was: the generator never rewrites one on disk
+  const misnamed = (names: string, other: string) => `Note: <out>/${names}/custom/PgScene_notes.d.ts declares ` +
+    `'${other}/custom' on line 2, but the schema reads '${names}/custom': the columns it types fail to compile (TS2694), ` +
+    `and are any under skipLibCheck. Rename it on that line: declare module '${names}/custom'.`;
+  const movedPlaceholder = (declared: string) => `// moved from another custom folder\ndeclare module '${declared}/custom' {\n` +
+    '  export type PgScene_notes = { act: number };\n}\n';
+
+  it.each([['pgcast', 'zapatos'], ['zapatos', 'pgcast']] as const)(
+    "notes on each run a placeholder in %s/custom/ that declares the other name's custom module", async (names, other) => {
+      const config: Config = { ...scenes, moduleNames: names }, file = join(outDir, names, 'custom/PgScene_notes.d.ts');
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, movedPlaceholder(other));
+      expect(await generateWarnings(config)).toEqual([misnamed(names, other)]);
+      expect(await generateWarnings(config)).toEqual([misnamed(names, other)]);
+      const warnings: string[] = [];
+      expect(await checkDefault({ ...config, ...quiet, warningListener: s => warnings.push(s.split(outDir).join('<out>')), db: db(), outDir }))
+        .toBe(true);
+      expect(warnings.filter(w => !w.startsWith('Note: this database has bigint'))).toEqual([misnamed(names, other)]);
+      writeFileSync(file, movedPlaceholder(names));  // renamed: silent
+      expect(await generateWarnings(config)).toEqual([]);
+      expect(readFileSync(file, 'utf8')).toBe(movedPlaceholder(names));
+    });
 
   it("is optional in Config, 'pgcast' when absent from 8.0.0; another value rejects before any query", async () => {
     expect(finaliseConfig({}).moduleNames).toBe('pgcast');
