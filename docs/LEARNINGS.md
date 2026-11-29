@@ -88,6 +88,21 @@ Candidates for a check, a rule or a skill line.
 - #1005 — The checkout path holds a space: a harness that pulls a path out of a note with \S+ breaks (#976).
 - #1005 — A fix round's brief names the probe file that holds each still-open item (#976).
 - #1005 — On a high step, a second reviewer of another model at xhigh found four blockers the first missed; both found the other two (#976, owner's request).
+- #1007 — A sentence in a migration entry or CHANGELOG line about what "7.x did" is replayed on the last published tag, on its defaults and with each opt-in the behaviour depends on; master against the branch is not enough (review of #1007: the 7.x described was 7.3.0 with `shortcutsUseJson: true`).
+- #1007 — When a fix makes compiled SQL independent of some state, one comparison over a grid proves both halves: SQL with the state equals SQL without it, and SQL without it equals master's (review of #1007: branch 0 differences in 1,248,426 cases, master 217,016).
+- #1007 — `npm run lint ; npm run typecheck ; git commit` committed over a red typecheck: chain the checks with && before a commit.
+- #1007 — The `<!-- tsc: … -->` mark replaces `…` with the whole code span, key included, and check-prose.mjs exits 0 while listing TS errors: read its output, not only its exit code.
+- #1007 — With pg, a borrowed-transform count() compared as written returns "2"; PGlite parses int8 as a number and returns 2: a docs claim about a returned value names the driver.
+- #1007 — A Vitest setup file that records compile() kills its worker on the missing-globals test (Reflect is not defined): skip that test on both sides to keep a SQL-identity comparison symmetric.
+- #1007 — A SQL-identity diff normalises the prepared names tests derive from Date.now() or a random hash, beside _zapatos_prepared_N, and expects the cursor CLOSE test's race as noise.
+- #1007 — Test DISTINCT membership with native values that compare equal but have different JSON representations, such as intervals '1 mon' and '30 days' (Codex review of #1007).
+- #1007 — A test that injects through `pg` with no parameters asserts `values` is `[]`: only then does `pg` use the simple protocol, which runs every statement in the text (verify of #1007).
+- #1007 — To show a `<!-- tsc: … -->` mark tests its type arguments, drop them in a throwaway copy and expect the error; exit 0 alone does not show it (verify of #1007).
+- #1007 — Check the projected SQL type (`pg_typeof`) when a driver returns the same value for two types; a copy() with overridden literals keeps the mark, so its projection moved from bigint to jsonb (Codex verify of #1007).
+- #1007 — A regression test for an aggregate executes the SQL that aggregate generates, not a copy that replaces its text (Codex verify of #1007).
+- #1007 — A pin of a SQL type reads `SELECT pg_typeof(result)::text FROM (<compiled>) AS q` with the same values, beside the driver's value: the value alone cannot tell a bigint `"7"` from a jsonb string (fix 2 of #1007).
+- #1007 — A pin placed after other assertions in an integration test cannot show itself red against master: put the pin first, or freeze it in a scratch test (verify 2 of #1007).
+- #1007 — `npm run docs:translated -- <page>` runs from `website/`; from the root it fails with "Missing script" (fix 2 of #1007).
 
 ## Minors kept
 
@@ -137,3 +152,8 @@ Minor review defects, each tagged `form` or `defect` (skill `review-comments`), 
 - `defect` `test/integration/codegen.test.ts:2371` (#1005): the clash tests freeze the enum, taken-name and shared forms, but the "other declarations clash" note text only through the taken-name cases.
 - `defect` `src/generate/tsOutput.ts:290` (#1005): clash detection now normalises each domain identifier once more per unused domain than master with the key on (Codex verify 2).
 - `form` `website/switching.md` (#1005): the downgrade gives TS2305 for a named import and TS2694 for a qualified or inline one; both are now named, after one code was quoted (Codex 7).
+- `defect` src/db/shortcuts.ts: two selectRows() queries now share one runResultTransform function (a per-query closure before); identity of a transform is no public contract, kept (Codex review of #1007).
+- `defect` website/switching.md and FR: "a replaced read failed with 42883, and now runs" leaves out a replaced read whose copy() writes non-json literals: it ran on the opt-in and now returns `7` where others gave `"7"` (Claude verify of #1007).
+- `form` website/switching.md and FR: the `` db.sql`${copied}` `` remedy widens the call's type to `any[] | undefined`; give `db.sql` its type arguments and a `<!-- tsc: -->` mark, as the neighbouring remedy does (Claude verify 2 of #1007).
+- `defect` website/switching.md and FR: `grep -rn 'runResultTransform ='` misses `Object.assign(q, { runResultTransform: … })` and the form without spaces; `grep -rnE 'runResultTransform\s*[:=]'` finds all three (#1007 review).
+- `form` test/unit/jsonOutput.test.ts: one loop over shortcuts × copy(), copy({ expressions }), prepared(), withCTEs({}), nested withCTEs(), asserting compile() equal with and without a replaced transform, would freeze the property (#1007 review).

@@ -146,22 +146,125 @@ describe('distinct: true over a passed-through lateral', () => {
     expect((await inSql(db.selectRows('users', owners, { lateral: db.max('accounts', { owner_id: parent('id') }, { columns: ['id'] }) })).run(t.client)).sort()).toEqual([2, 3]);
   });
 
-  it('a runResultTransform the caller sets takes a selectOne() out of the json reads, compared as written: 42883 (#1003); a select() keeps its to_jsonb() and runs', async () => {
-    // the json mark lives on the transform, so the caller's own drops it; a select()'s aggregate keeps its mark
-    const one = owner();
-    one.runResultTransform = qr => qr.rows[0]?.result;
-    const overOne = db.select('accounts', all, { distinct: true, lateral: one });
-    expect(overOne.compile().text).toContain('SELECT DISTINCT "lateral_passthru".result AS result');
-    expect(await pgError(t.client, () => overOne.run(t.client))).toEqual({ code: '42883', message: 'could not identify an equality operator for type json' });
-    const many = db.select('users', { id: parent('owner_id') });
-    many.runResultTransform = qr => qr.rows;
-    const overMany = db.select('accounts', all, { distinct: true, lateral: many });
-    expect(overMany.compile().text).toContain('SELECT DISTINCT to_jsonb("lateral_passthru".result) AS result');
-    expect((await overMany.run(t.client)).map((us: any) => us[0].display_name).sort()).toEqual(['Ada', 'Bob']);
+  it('a runResultTransform the caller sets keeps a json read compared as jsonb, its copy() and withCTEs() too (#1003)', async () => {
+    // the json mark lives on the query, which copy() carries, never on its transform
+    const
+      replaced = <Q extends db.SQLFragment<any, any>>(q: Q) => Object.assign(q, { runResultTransform: (qr: any) => qr.rows }),
+      children: Record<string, () => db.SQLFragment<any>> = {
+        selectOne: () => replaced(owner()),
+        selectExactlyOne: () => replaced(db.selectExactlyOne('users', { id: parent('owner_id') })),
+        selectRows: () => replaced(db.selectRows('users', { id: parent('owner_id') })) as any,
+        copy: () => replaced(owner()).copy(),
+        replacedOnCopy: () => replaced(owner().copy()),
+        withCTEs: () => db.withCTEs({ one: sql`SELECT 1` }, replaced(owner())),
+        select: () => replaced(db.select('users', { id: parent('owner_id') })),
+      };
+    for (const [name, child] of Object.entries(children)) {
+      const over = db.select('accounts', all, { distinct: true, lateral: child() });
+      expect([name, over.compile().text]).toEqual([name, expect.stringContaining('SELECT DISTINCT to_jsonb("lateral_passthru".result) AS result')]);
+      const names = (await over.run(t.client)).map((u: any) => (name === 'select' ? u[0] : u).display_name).sort();
+      expect([name, names]).toEqual([name, ['Ada', 'Bob']]);
+    }
+    // its copy() with its literals overridden is compared as jsonb too, 7, where every 7.x setting compared its bigint
+    // as written, '7'; a sql fragment around it is compared as written
+    const
+      copied = () => replaced(owner()).copy({ literals: ['SELECT 7::bigint AS result'], expressions: [] }),
+      overCopy = (lateral: db.SQLFragment<any>) => db.selectOne('accounts', { owner_id: 1 }, { distinct: true, lateral }),
+      projected = async (q: db.SQLFragment<any>) => {
+        const { text, values } = q.compile();
+        return (await t.client.query({ text: `SELECT pg_typeof(result)::text AS type FROM (${text}) AS q`, values })).rows[0].type;
+      };
+    expect([await projected(overCopy(copied())), await overCopy(copied()).run(t.client)]).toEqual(['jsonb', 7]);
+    expect([await projected(overCopy(sql`${copied()}`)), await overCopy(sql`${copied()}`).run(t.client)]).toEqual(['bigint', '7']);
+  });
+
+  it('a json read\'s transform given to a count() or a distinct read leaves it compared as written (#1003)', async () => {
+    // the mark is the query's, so a borrowed transform carries none: '7' and a Date, as for any count()
+    const
+      borrowed = <Q extends db.SQLFragment<any, any>>(q: Q) => Object.assign(q, { runResultTransform: owner().runResultTransform }),
+      counted = (literal?: string) => {
+        const c = borrowed(db.count('users', { id: parent('owner_id') }));
+        return literal === undefined ? c : c.copy({ literals: [literal], expressions: [] });
+      },
+      run = (lateral: db.SQLFragment<any>) => db.selectOne('accounts', { owner_id: 1 }, { distinct: true, lateral }).run(t.client),
+      at = `SELECT '2020-01-02T03:04:05Z'::timestamptz AS result`;
+    expect(db.selectOne('accounts', all, { distinct: true, lateral: counted() }).compile().text).toContain('SELECT DISTINCT "lateral_passthru".result AS result');
+    expect(await run(counted())).toBe('1');
+    expect(await run(counted('SELECT 7::bigint AS result'))).toBe('7');
+    expect(await run(counted(at))).toEqual(new Date('2020-01-02T03:04:05Z'));
+    // one level down, a selectOne() over that count() is no json read either
+    const overCount = db.selectOne('users', { id: parent('owner_id') }, { lateral: borrowed(db.count('accounts', { owner_id: parent('id') })) });
+    expect(db.selectOne('accounts', all, { distinct: true, lateral: overCount }).compile().text).toContain('SELECT DISTINCT "lateral_passthru".result AS result');
+    // a select() over the count() gives the same values either way: to_json() of bigint and of jsonb agree
+    expect(await db.select('accounts', { owner_id: 1 }, { distinct: true, lateral: counted() }).run(t.client)).toEqual([1]);
+    // a distinct read keeps its jsonb rows, compared as written
+    const distinctOne = borrowed(db.selectOne('users', { id: parent('owner_id') }, { distinct: true }));
+    expect(db.selectOne('accounts', all, { distinct: true, lateral: distinctOne }).compile().text).toContain('SELECT DISTINCT "lateral_passthru".result AS result');
+    expect((await db.select('accounts', all, { distinct: true, lateral: distinctOne }).run(t.client)).map((u: any) => u.display_name).sort()).toEqual(['Ada', 'Bob']);
+  });
+
+  it('a json read\'s transform given to another query, compared as written: intervals equal natively are one row, a sql fragment\'s json fails with 42883, and to_jsonb() gives both back (#1003)', async () => {
+    // 7.3.0 with shortcutsUseJson: true compared both as jsonb: two rows, and a row
+    const
+      borrowed = <Q extends db.SQLFragment<any, any>>(q: Q) => Object.assign(q, { runResultTransform: owner().runResultTransform }),
+      wrapped = (q: db.SQLFragment<any>) => sql`SELECT to_jsonb((${q})) AS result`,
+      // a max() of an interval, '1 mon' for Ada's two accounts and '30 days' for Bob's: equal as intervals, two jsonb
+      // strings
+      durations = () => borrowed(db.max('extra.type_zoo', { c_int4: parent('owner_id') }, { columns: ['c_interval'] })),
+      passedJson = () => borrowed(db.selectOne('users', { id: parent('owner_id') }, { lateral: sql`SELECT json_build_object('id', 1) AS result` })),
+      over = (lateral: db.SQLFragment<any>) => db.select('accounts', all, { distinct: true, lateral }),
+      sent: string[] = [],
+      /** The query run, the text it sends kept in sent. */
+      ran = (q: db.SQLFragment<any, any>) => q.run({ query: (query: db.SQLQuery) => (sent.push(query.text), t.client.query(query)) });
+    await t.client.query(`INSERT INTO extra.type_zoo (c_int4, c_interval) VALUES (1, '1 mon'), (2, '30 days')`);
+    expect(over(durations()).compile().text).toContain('SELECT DISTINCT "lateral_passthru".result AS result');
+    expect(await ran(over(durations()))).toHaveLength(1);
+    expect((await ran(over(wrapped(durations())))).sort()).toEqual(['1 mon', '30 days']);
+    expect(sent).toEqual([expect.stringContaining('SELECT max("c_interval")'), expect.stringContaining('SELECT max("c_interval")')]);
+    expect(await pgError(t.client, () => over(passedJson()).run(t.client))).toEqual({ code: '42883', message: 'could not identify an equality operator for type json' });
+    expect(await over(wrapped(passedJson())).run(t.client)).toEqual([{ id: 1 }]);
+  });
+
+  it('an order or groupBy on to_jsonb() of a count() given a json read\'s transform fails, where result and the native column run; over a replaced json read, to_jsonb() and result run (#1003)', async () => {
+    // the caller's SQL is sent as written: a clause naming the old comparison's expression is no longer in the select
+    // list (42P10) or in the GROUP BY (42803)
+    const
+      borrowed = <Q extends db.SQLFragment<any, any>>(q: Q) => Object.assign(q, { runResultTransform: owner().runResultTransform }),
+      replaced = <Q extends db.SQLFragment<any, any>>(q: Q) => Object.assign(q, { runResultTransform: (qr: any) => qr.rows[0]?.result }),
+      clauses = {
+        orderJsonb: { order: { by: sql`to_jsonb("lateral_passthru".result)`, direction: 'ASC' } },
+        orderNative: { order: { by: sql`"lateral_passthru".result`, direction: 'ASC' } },
+        orderResult: { order: { by: sql`result`, direction: 'ASC' } },
+        groupJsonb: { groupBy: sql`to_jsonb("lateral_passthru".result)` },
+        groupNative: { groupBy: sql`"lateral_passthru".result` },
+      } as const,
+      outcome = async (q: db.SQLFragment<any[]>, read: (x: any) => unknown) => {
+        try {
+          await t.client.query('SAVEPOINT pgcast_clause');
+          const rows = (await q.run(t.client)).map(read);
+          await t.client.query('RELEASE SAVEPOINT pgcast_clause');
+          return rows.sort();
+        } catch (err) {
+          await t.client.query('ROLLBACK TO SAVEPOINT pgcast_clause');
+          return (err as { code: string }).code;
+        }
+      },
+      outcomes = async (build: (clause: object) => db.SQLFragment<any[]>, read: (x: any) => unknown) => {
+        const found: Record<string, unknown> = {};
+        for (const [name, clause] of Object.entries(clauses)) found[name] = await outcome(build(clause), read);
+        return found;
+      };
+    // a count() given a json read's transform: compared as written, a bigint, where the opt-in compared it as jsonb
+    expect(await outcomes(clause => db.select('users', all, { distinct: true, lateral: borrowed(count()), ...clause }), n => n))
+      .toEqual({ orderJsonb: '42P10', orderNative: [0, 1, 2], orderResult: [0, 1, 2], groupJsonb: '42803', groupNative: [0, 1, 2] });
+    // a json read whose transform was replaced: compared as jsonb, so it runs, where the opt-in compared it as written
+    // (42883 whatever the clause); a clause on the native json still fails, json having no order nor equality
+    expect(await outcomes(clause => db.select('accounts', all, { distinct: true, lateral: replaced(owner()), ...clause }), u => u.display_name))
+      .toEqual({ orderJsonb: ['Ada', 'Bob'], orderNative: '42883', orderResult: ['Ada', 'Bob'], groupJsonb: ['Ada', 'Bob'], groupNative: '42883' });
   });
 
   it('a copy() of a json read with its literals overridden is still compared as jsonb, of a count(), a selectOne() over a count() or a sql fragment of the same text as written', async () => {
-    // its runResultTransform still marks a json result, which copy() keeps, as it keeps it for withCTEs()
+    // copy() keeps the json mark, as withCTEs() does
     const
       bigint = 'SELECT 7::bigint AS result', copied = owner().copy({ literals: [bigint], expressions: [] }),
       run = (lateral: db.SQLFragment<any>, distinct: boolean) => db.selectOne('accounts', { owner_id: 1 }, { distinct, lateral }).run(t.client);
@@ -187,7 +290,7 @@ describe('distinct: true over a passed-through lateral', () => {
   });
 
   it('withCTEs() over a copy() of a copy() of a select() is a json read at any depth: compared as jsonb, and its copy() with its literals overridden gives 7', async () => {
-    // copy() and withCTEs() carry the mark however deep, where no caller set a runResultTransform
+    // copy() and withCTEs() carry the mark however deep
     const
       deep = () => db.withCTEs({ one: sql`SELECT 1` }, db.select('users', { id: parent('owner_id') }).copy().copy()),
       over = db.select('accounts', all, { distinct: true, lateral: deep() }),

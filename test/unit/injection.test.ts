@@ -3496,3 +3496,79 @@ it('keeps the same identifiers and parameters in both forms of a select', () => 
     expect(aggregateNames).toEqual(['aggregate', automatic.compile().name]);
   }
 });
+
+describe('a json read with its runResultTransform replaced, passed through under distinct: true (#1003)', () => {
+  it('writes a hostile alias, filter value and CTE name as the read without a transform writes them, quoted or a parameter', () => {
+    // the json mark is the query's: only the DISTINCT slot reads it, and it adds no input of its own
+    const
+      input = `x"';--/*$1\\\0`,
+      replaced = <Q extends db.SQLFragment<any, any>>(q: Q) => Object.assign(q, { runResultTransform: (qr: any) => qr.rows }),
+      child = (build: () => db.SQLFragment<any>) => ({ build, replaced: () => replaced(build()) }),
+      children = {
+        alias: child(() => db.selectOne('users', { id: db.parent('owner_id') }, { alias: input })),
+        value: child(() => db.selectOne('users', { display_name: input, id: db.parent('owner_id') })),
+        copy: child(() => db.selectOne('users', { display_name: input, id: db.parent('owner_id') }).copy()),
+        cteName: child(() => db.withCTEs({ [input]: sql`SELECT 1` }, db.selectOne('users', { id: db.parent('owner_id') }))),
+      },
+      over = (lateral: db.SQLFragment<any>) => db.select('accounts', all, { distinct: true, lateral }).compile();
+    const texts = Object.fromEntries(Object.entries(children).map(([name, c]) => {
+      const plain = over(c.build()), withTransform = over(c.replaced());
+      expect(withTransform, name).toEqual(plain);
+      return [name, [visible(withTransform.text), withTransform.values.length]];
+    }));
+    expect(texts).toMatchInlineSnapshot(`
+      {
+        "alias": [
+          "SELECT to_json(result) AS result FROM (SELECT DISTINCT to_jsonb("lateral_passthru".result) AS result FROM "accounts" LEFT JOIN LATERAL (SELECT to_json("x""';--/*$1\\<NUL>".*) AS result FROM "users" AS "x""';--/*$1\\<NUL>" WHERE ("id" = "accounts"."owner_id") LIMIT $1) AS "lateral_passthru" ON true) AS "sq_accounts"",
+          1,
+        ],
+        "copy": [
+          "SELECT to_json(result) AS result FROM (SELECT DISTINCT to_jsonb("lateral_passthru".result) AS result FROM "accounts" LEFT JOIN LATERAL (SELECT to_json("users".*) AS result FROM "users" WHERE ("display_name" = $1 AND "id" = "accounts"."owner_id") LIMIT $2) AS "lateral_passthru" ON true) AS "sq_accounts"",
+          2,
+        ],
+        "cteName": [
+          "SELECT to_json(result) AS result FROM (SELECT DISTINCT to_jsonb("lateral_passthru".result) AS result FROM "accounts" LEFT JOIN LATERAL (WITH "x""';--/*$1\\<NUL>" AS (SELECT 1) SELECT to_json("users".*) AS result FROM "users" WHERE ("id" = "accounts"."owner_id") LIMIT $1) AS "lateral_passthru" ON true) AS "sq_accounts"",
+          1,
+        ],
+        "value": [
+          "SELECT to_json(result) AS result FROM (SELECT DISTINCT to_jsonb("lateral_passthru".result) AS result FROM "accounts" LEFT JOIN LATERAL (SELECT to_json("users".*) AS result FROM "users" WHERE ("display_name" = $1 AND "id" = "accounts"."owner_id") LIMIT $2) AS "lateral_passthru" ON true) AS "sq_accounts"",
+          2,
+        ],
+      }
+    `);
+  });
+
+  it('writes a hostile alias, copy() expression and CTE name with no parameter at all, so the quoting alone keeps one statement', () => {
+    // a replaced json read copied with new literals, compared as jsonb; a count() given a json read's transform, and a
+    // CTE around it, compared as written
+    const
+      input = `x"';--/*$1\\\0`,
+      replaced = <Q extends db.SQLFragment<any, any>>(q: Q) => Object.assign(q, { runResultTransform: (qr: any) => qr.rows }),
+      borrowed = <Q extends db.SQLFragment<any, any>>(q: Q) => Object.assign(q, { runResultTransform: db.selectOne('users', all).runResultTransform }),
+      children = {
+        copy: () => replaced(db.selectOne('users', { id: db.parent('owner_id') })).copy({ literals: ['SELECT 7::bigint AS result, 1 AS ', ''], expressions: [input] }),
+        count: () => borrowed(db.count('users', all, { alias: input })),
+        cte: () => db.withCTEs({ [input]: sql`SELECT 1` }, borrowed(db.count('users', all))),
+      };
+    const compiled = Object.fromEntries(Object.entries(children).map(([name, child]) => {
+      const { text, values } = db.select('accounts', all, { distinct: true, lateral: child() }).compile();
+      return [name, [visible(text), values]];
+    }));
+    expect(compiled).toMatchInlineSnapshot(`
+      {
+        "copy": [
+          "SELECT to_json(result) AS result FROM (SELECT DISTINCT to_jsonb("lateral_passthru".result) AS result FROM "accounts" LEFT JOIN LATERAL (SELECT 7::bigint AS result, 1 AS "x""';--/*$1\\<NUL>") AS "lateral_passthru" ON true) AS "sq_accounts"",
+          [],
+        ],
+        "count": [
+          "SELECT to_json(result) AS result FROM (SELECT DISTINCT "lateral_passthru".result AS result FROM "accounts" LEFT JOIN LATERAL (SELECT count(*) AS result FROM "users" AS "x""';--/*$1\\<NUL>") AS "lateral_passthru" ON true) AS "sq_accounts"",
+          [],
+        ],
+        "cte": [
+          "SELECT to_json(result) AS result FROM (SELECT DISTINCT "lateral_passthru".result AS result FROM "accounts" LEFT JOIN LATERAL (WITH "x""';--/*$1\\<NUL>" AS (SELECT 1) SELECT count(*) AS result FROM "users") AS "lateral_passthru" ON true) AS "sq_accounts"",
+          [],
+        ],
+      }
+    `);
+  });
+});

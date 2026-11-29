@@ -132,6 +132,78 @@ describe('select() and its kin', () => {
     expect(text(db.select('accounts', all, { distinct: 'owner_id', lateral: owner() }))).toContain('SELECT DISTINCT ON ("owner_id") "lateral_passthru".result AS result');
   });
 
+  it('distinct: true over a passed-through lateral reads the query\'s json mark, whatever runResultTransform it runs (#1003)', () => {
+    const
+      owner = () => db.selectOne('users', { id: parent('owner_id') }),
+      withTransform = <Q extends db.SQLFragment<any, any>>(q: Q, f: (qr: any) => any = qr => qr.rows) => Object.assign(q, { runResultTransform: f }),
+      slot = (child: db.SQLFragment<any>) => /SELECT DISTINCT (\S+) AS result/.exec(text(db.selectOne('accounts', all, { distinct: true, lateral: child })))![1],
+      jsonb = 'to_jsonb("lateral_passthru".result)', asWritten = '"lateral_passthru".result';
+    expect(text(db.select('accounts', all, { distinct: true, lateral: withTransform(owner()) }))).toBe(`SELECT to_json(result) AS result FROM (SELECT DISTINCT to_jsonb("lateral_passthru".result) AS result FROM "accounts" LEFT JOIN LATERAL (SELECT to_json("users".*) AS result FROM "users" WHERE ("id" = "accounts"."owner_id") LIMIT $1) AS "lateral_passthru" ON true) AS "sq_accounts"`);
+    const slots = {
+      selectOne: slot(withTransform(owner())),
+      selectExactlyOne: slot(withTransform(db.selectExactlyOne('users', { id: parent('owner_id') }))),
+      selectRows: slot(withTransform(db.selectRows('users', { id: parent('owner_id') })) as any),
+      copy: slot(withTransform(owner()).copy()),
+      copyLiterals: slot(withTransform(owner()).copy({ literals: ['SELECT 7::bigint AS result'], expressions: [] })),
+      replacedOnCopy: slot(withTransform(owner().copy())),
+      withCTEs: slot(db.withCTEs({ one: sql`SELECT 1` }, withTransform(owner()))),
+      select: slot(withTransform(db.select('users', { id: parent('owner_id') }))),
+      borrowedByCount: slot(withTransform(count(), owner().runResultTransform)),
+      borrowedByDistinct: slot(withTransform(db.selectOne('users', { id: parent('owner_id') }, { distinct: true }), owner().runResultTransform)),
+      overBorrowed: slot(db.selectOne('users', { id: parent('owner_id') }, { lateral: withTransform(count(), owner().runResultTransform) })),
+    };
+    expect(slots).toEqual({
+      selectOne: jsonb, selectExactlyOne: jsonb, selectRows: jsonb, copy: jsonb, copyLiterals: jsonb, replacedOnCopy: jsonb,
+      withCTEs: jsonb, select: jsonb, borrowedByCount: asWritten, borrowedByDistinct: asWritten, overBorrowed: asWritten,
+    });
+  });
+
+  it('a runResultTransform the caller sets never changes the SQL: each read and aggregate, copied, prepared or in withCTEs(), alone and passed through under distinct: true (#1003)', () => {
+    const
+      // no parent(), so that each compiles alone too
+      users = { id: 1 },
+      queries: Record<string, () => db.SQLFragment<any>> = {
+        select: () => db.select('users', users),
+        selectOne: () => db.selectOne('users', users),
+        selectExactlyOne: () => db.selectExactlyOne('users', users),
+        selectRows: () => db.selectRows('users', users) as any,
+        distinctOne: () => db.selectOne('users', users, { distinct: true }),
+        overCount: () => db.selectOne('users', users, { lateral: db.count('accounts', { owner_id: 1 }) }),
+        count: () => db.count('users', users),
+        max: () => db.max('users', users, { columns: ['id'] }),
+      },
+      wrappers: Record<string, (q: db.SQLFragment<any>) => db.SQLFragment<any>> = {
+        itself: q => q,
+        copy: q => q.copy(),
+        copyExpressions: q => q.copy({ expressions: [...(q as any).expressions] }),
+        prepared: q => q.prepared('p'),
+        withNoCTE: q => db.withCTEs({}, q),
+        nestedWithCTEs: q => db.withCTEs({ a: sql`SELECT 1` }, db.withCTEs({ b: sql`SELECT 2` }, q)),
+      },
+      transforms: Record<string, () => (qr: any) => any> = {
+        own: () => qr => qr.rows,
+        jsonRead: () => db.selectOne('users', all).runResultTransform,
+        count: () => count().runResultTransform,
+      },
+      given = <Q extends db.SQLFragment<any, any>>(q: Q, f?: (qr: any) => any) => f ? Object.assign(q, { runResultTransform: f }) : q,
+      compiled = (build: () => db.SQLFragment<any>) => [
+        build().compile(),
+        db.select('accounts', all, { distinct: true, lateral: build() }).compile(),
+        db.selectOne('accounts', all, { distinct: true, lateral: build() }).compile(),
+      ];
+    let compared = 0;
+    for (const [query, build] of Object.entries(queries)) for (const [wrapper, wrap] of Object.entries(wrappers)) {
+      const expected = compiled(() => wrap(build()));
+      for (const [transform, f] of Object.entries(transforms)) {
+        // the transform set on the query, then on what wraps it
+        expect(compiled(() => wrap(given(build(), f()))), `${query} ${wrapper} ${transform}`).toEqual(expected);
+        expect(compiled(() => given(wrap(build()), f())), `${wrapper} of ${query}, ${transform}`).toEqual(expected);
+        compared += 2;
+      }
+    }
+    expect(compared).toBe(8 * 6 * 3 * 2);
+  });
+
   it('a key equal to a column is written twice, columns first, as || merges them', () => {
     expect(text(db.select('users', all, { extras: { email: sql`upper(${'email'})` }, order: { by: 'email', direction: 'ASC' } })))
       .toBe(`SELECT to_json("row_users".*) AS result FROM (SELECT "users".*, upper("email") AS "email" FROM "users" ORDER BY "users"."email" ASC) AS "row_users"`);
