@@ -54,7 +54,7 @@ user code ──► src/db/ (runtime: sql``, shortcuts, conditions, transactions
 - `db.{js,mjs,d.ts}` and `generate.{js,mjs,d.ts}`: root shims; the `.mjs` are **generated** at build time.
 - `adapters/<driver>/` and `tools/<name>/`: official extensions, each a package of its own (decision [013](docs/decisions/013-package-model.md)).
 
-**Module names**: the generator writes `pgcast/*` by default from 8.0, and `zapatos/*` under `moduleNames: 'zapatos'`, byte for byte as 7.x did. `src/db`'s declarations import the ambient `zapatos/schema` in both modes: **never rename it** (decision [002](docs/decisions/002-module-names.md)).
+**Module names**: the generator writes `pgcast/*` by default from 8.0, and `zapatos/*` under `moduleNames: 'zapatos'`, the names 7.x wrote by default. `src/db`'s declarations import the ambient `zapatos/schema` in both modes: **never rename it** (decision [002](docs/decisions/002-module-names.md)).
 
 ## Commands
 
