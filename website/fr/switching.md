@@ -1,5 +1,5 @@
 ---
-english: 25b46dd4bd18
+english: 3f9f95a8a133
 description: "Passez de Zapatos 6.6.1 à pgcast 6.x, puis à la 7.0. Vérifiez les valeurs par défaut, les types et les dépendances à installer."
 ---
 
