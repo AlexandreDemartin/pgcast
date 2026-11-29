@@ -23,13 +23,25 @@ export const moduleNamesOf = (config: CompleteConfig): ModuleNames => {
   return names;
 };
 
-/** Whether `<names>/db` resolves from the folder of `names` in `outDir`, where the schema imports it. */
+/**
+ * Whether `<names>/db` resolves from the folder of `names` in `outDir`, where the schema imports it: a
+ * `node_modules/<names>` in that folder or one above it. Node's own lookup also reads `NODE_PATH`, which pnpm's bin
+ * shims set to the workspace's hoisted packages, and the global folders, none of which TypeScript reads. Under Yarn
+ * PnP, which has no `node_modules`, Node's lookup asks PnP.
+ */
 const dbResolves = (outDir: string, names: ModuleNames) => {
-  try {
-    createRequire(path.resolve(outDir, names, 'schema.d.ts')).resolve(names + '/db');
-    return true;
-  } catch {
-    return false;
+  const from = path.resolve(outDir, names);
+  if (process.versions.pnp) {
+    try {
+      createRequire(path.join(from, 'schema.d.ts')).resolve(names + '/db');
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  for (let dir = from; ; dir = path.dirname(dir)) {
+    if (fs.existsSync(path.join(dir, 'node_modules', names, 'package.json'))) return true;
+    if (dir === path.dirname(dir)) return false;
   }
 };
 
