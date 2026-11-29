@@ -5017,8 +5017,9 @@ describe('the CLI with --check (#556)', () => {
         symlinkSync(root, join(project, 'node_modules/zapatos'), 'dir');
         expect(first('zapatos')).toEqual({
           status: 1, first: 'pgcast/db does not resolve from <out>/pgcast, but zapatos/db does: 8.0 writes pgcast/* when moduleNames ' +
-            'is not set. Add "moduleNames": "zapatos" to the generator\'s config (pgcastconfig.json, zapatosconfig.json, or the object ' +
-            'given to generate()), or install the package as pgcast@npm:@pgcast/pgcast: https://pgcast.dev/switching#from-8-0-moduleNames',
+            'is not set. Add "moduleNames": "zapatos" to the generator\'s config (pgcastconfig.json, zapatosconfig.json, the CLI\'s ' +
+            'argument, or the object given to generate() or check()), or install the package as pgcast@npm:@pgcast/pgcast: ' +
+            'https://pgcast.dev/switching#from-8-0-moduleNames',
         });
         expect(existsSync(projectOut)).toBe(false);
       } finally {
