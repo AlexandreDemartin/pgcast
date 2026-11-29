@@ -1,6 +1,6 @@
 # What's new
 
-What pgcast adds to Zapatos 6.6.1, one line each: the version it came in, and a link to the entry or guide that explains it. What changed in Zapatos's own behaviour is [at the end](#what-changed).
+What pgcast adds to Zapatos 6.6.1, one line each: the version it came in, and a link to the entry or guide that explains it. What 8.0 gains over 7.x is [measured near the end](#over-7), and what changed in Zapatos's own behaviour is [at the end](#what-changed).
 {.lede}
 
 ## Queries and shortcuts
@@ -76,6 +76,36 @@ The tool is `@pgcast/typegen`, a package of its own, with its own versions, and 
 | [AI assistants](/ai-assistant): the docs as `llms.txt`, each page to copy, and a rules file for your project | 6.7.0 |
 | Releases published from CI, each with an npm provenance attestation that ties it to its commit | 6.8.0 |
 | [A private report](/security#report-a-flaw) of a flaw, and a security policy | 6.7.0 |
+
+## 8.0 over 7.x {#over-7}
+
+What 8.0.0 gains over 7.3.0 run with its defaults, both measured on one machine in one session, on a local database: the times vary by machine, the ratios held over two runs.
+
+### Speed {#over-7-speed}
+
+<div class="stack">
+
+| Gain | 7.x (its defaults) | 8.0 | Measured by |
+|---|---|---|---|
+| A `select()` of 1000 studios, each with a `lateral` of its 20 films ([`json` functions](/switching#from-8-0-shortcutsUseJson), [rows at the top level](/switching#from-8-0-topLevelSelectAsRows)) | 84 ms | 21 ms, about 4× faster | [`bench:runtime`](https://github.com/AlexandreDemartin/pgcast/blob/master/scripts/bench-runtime.mjs), `lateral` |
+| 10,000 small rows, with `columns` ([`json` functions](/switching#from-8-0-shortcutsUseJson), [rows at the top level](/switching#from-8-0-topLevelSelectAsRows)) | 22 ms | 11 ms, 1.5 to 2× faster | `bench:runtime`, `columns` |
+| 10,000 rows of 4.6 KB ([`json` functions](/switching#from-8-0-shortcutsUseJson), [rows at the top level](/switching#from-8-0-topLevelSelectAsRows)) | 861 ms | 264 ms, about 3× faster | `bench:runtime`, `jsonb4k` |
+| 2000 rows of 115 KB ([`json` functions](/switching#from-8-0-shortcutsUseJson), [rows at the top level](/switching#from-8-0-topLevelSelectAsRows)) | fails past `jsonb_agg`'s 256 MB (54000) | its rows, in 1.3 s | `bench:runtime`, `jsonb115k` |
+
+</div>
+
+### Types {#over-7-types}
+
+<div class="stack">
+
+| Gain | 7.x (its defaults) | 8.0 | Checked by |
+|---|---|---|---|
+| [Value types named by an alias](/switching#from-8-0-valuesTypedAsAliases): a smaller `schema.d.ts` | 178 kB for the test fixture, 6.2 MB for 280 tables | 138 kB and 4.6 MB, a quarter less | the generated files; [`bench:types:large`](https://github.com/AlexandreDemartin/pgcast/blob/master/scripts/bench-types-large.mjs) |
+| The same: `tsc`'s memory on those 280 tables | 237 to 283 MB | 173 to 215 MB, about a quarter less, in the same check time | `bench:types:large` |
+| The same: an editor's hover of `release_year` in `s.films.Whereable` | `number \| db.Parameter<number> \| …`, five types spelled out | `db.WhereableValue<number>` ([Value types](/value-types#WhereableValue)) | `tsc` on the docs schema |
+| [A domain's values typed as their union](/switching#from-8-0-domainsTypedAsUnions): `certificate`, `CHECK (VALUE IN ('U', 'PG', '12', '15', '18'))` | `insert()` takes `certificate: '12A'` | refuses it (TS2769), takes `'PG'` | `tsc` on the [generator's example](/generator#generate.domainsTypedAsUnions) |
+
+</div>
 
 ## What changed {#what-changed}
 
