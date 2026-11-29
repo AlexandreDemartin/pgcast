@@ -83,29 +83,37 @@ What 8.0.0 gains over 7.3.0 run with its defaults, both measured on one machine 
 
 ### Speed {#over-7-speed}
 
+These gains come from two 8.0 changes together: [`json` functions](/switching#from-8-0-shortcutsUseJson) and [rows at the top level](/switching#from-8-0-topLevelSelectAsRows).
+
 <div class="stack">
 
-| Gain | 7.x (its defaults) | 8.0 | Measured by |
-|---|---|---|---|
-| A `select()` of 1000 studios, each with a `lateral` of its 20 films ([`json` functions](/switching#from-8-0-shortcutsUseJson), [rows at the top level](/switching#from-8-0-topLevelSelectAsRows)) | 84 ms | 21 ms, about 4× faster | [`bench:runtime`](https://github.com/AlexandreDemartin/pgcast/blob/master/scripts/bench-runtime.mjs), `lateral` |
-| 10,000 small rows, with `columns` ([`json` functions](/switching#from-8-0-shortcutsUseJson), [rows at the top level](/switching#from-8-0-topLevelSelectAsRows)) | 22 ms | 11 ms, 1.5 to 2× faster | `bench:runtime`, `columns` |
-| 10,000 rows of 4.6 KB ([`json` functions](/switching#from-8-0-shortcutsUseJson), [rows at the top level](/switching#from-8-0-topLevelSelectAsRows)) | 861 ms | 264 ms, about 3× faster | `bench:runtime`, `jsonb4k` |
-| 2000 rows of 115 KB ([`json` functions](/switching#from-8-0-shortcutsUseJson), [rows at the top level](/switching#from-8-0-topLevelSelectAsRows)) | fails past `jsonb_agg`'s 256 MB (54000) | its rows, in 1.3 s | `bench:runtime`, `jsonb115k` |
+| Gain | 7.x (its defaults) | 8.0 |
+|---|---|---|
+| A `select()` of 1000 studios, each with a `lateral` of its 20 films | 84 ms | about 4× faster, 21 ms |
+| 10,000 small rows, with `columns` | 22 ms | 1.5 to 2× faster, 11 ms |
+| 10,000 rows of 4.6 KB | 861 ms | about 3× faster, 264 ms |
+| 2000 rows of 115 KB | fails past `jsonb_agg`'s 256 MB (54000) | its rows, in 1.3 s |
 
 </div>
+
+Measured by [`bench:runtime`](https://github.com/AlexandreDemartin/pgcast/blob/master/scripts/bench-runtime.mjs), scenarios `lateral`, `columns`, `jsonb4k` and `jsonb115k`.
 
 ### Types {#over-7-types}
 
+The first three gains come from [value types named by an alias](/switching#from-8-0-valuesTypedAsAliases), the fourth from [a domain's values typed as their union](/switching#from-8-0-domainsTypedAsUnions).
+
 <div class="stack">
 
-| Gain | 7.x (its defaults) | 8.0 | Checked by |
-|---|---|---|---|
-| [Value types named by an alias](/switching#from-8-0-valuesTypedAsAliases): a smaller `schema.d.ts` | 178 kB for the test fixture, 6.2 MB for 280 tables | 138 kB and 4.6 MB, a quarter less | the generated files; [`bench:types:large`](https://github.com/AlexandreDemartin/pgcast/blob/master/scripts/bench-types-large.mjs) |
-| The same: `tsc`'s memory on those 280 tables | 237 to 283 MB | 173 to 215 MB, about a quarter less, in the same check time | `bench:types:large` |
-| The same: an editor's hover of `release_year` in `s.films.Whereable` | `number \| db.Parameter<number> \| …`, five types spelled out | `db.WhereableValue<number>` ([Value types](/value-types#WhereableValue)) | `tsc` on the docs schema |
-| [A domain's values typed as their union](/switching#from-8-0-domainsTypedAsUnions): `certificate`, `CHECK (VALUE IN ('U', 'PG', '12', '15', '18'))` | `insert()` takes `certificate: '12A'` | refuses it (TS2769), takes `'PG'` | `tsc` on the [generator's example](/generator#generate.domainsTypedAsUnions) |
+| Gain | 7.x (its defaults) | 8.0 |
+|---|---|---|
+| A smaller `schema.d.ts` | 178 kB for the test fixture, 6.2 MB for 280 tables | a quarter less, 138 kB and 4.6 MB |
+| `tsc`'s memory on those 280 tables | 237 to 283 MB | about a quarter less, 173 to 215 MB, in the same check time |
+| An editor's hover of `release_year` in `s.films.Whereable` | `number \| db.Parameter<number> \| …`, five types spelled out | `db.WhereableValue<number>` ([Value types](/value-types#WhereableValue)) |
+| A domain `certificate`, `CHECK (VALUE IN ('U', 'PG', '12', '15', '18'))` | `insert()` takes `certificate: '12A'` | refuses it (TS2769), takes `'PG'` |
 
 </div>
+
+Checked by the generated files, [`bench:types:large`](https://github.com/AlexandreDemartin/pgcast/blob/master/scripts/bench-types-large.mjs), and `tsc` on the docs schema and the [generator's example](/generator#generate.domainsTypedAsUnions).
 
 ## What changed {#what-changed}
 
