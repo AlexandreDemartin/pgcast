@@ -23,7 +23,7 @@ import {
   AllType,
 } from './core';
 
-import { callerValue, mapWithSeparator } from './utils';
+import { callerValue, mapWithSeparator, truncatedName } from './utils';
 import type { Whereable, Table, Column, WhereableForTable, SelectableForTable } from 'zapatos/schema';
 
 const
@@ -353,9 +353,8 @@ export const arrayOverlaps: ArrayCondition = (a: readonly unknown[] | ParentColu
 /* === subqueries === */
 
 // the last identifier of a name, as Postgres reads the text compileExpression writes, which ends with a quoted
-// part: `""` undoubled, a `U&` part's escapes decoded (no `UESCAPE` follows one there), then cut to its first 63
-// bytes in UTF-8, at a character's end, as Postgres truncates a name (NAMEDATALEN) in a UTF-8 database: one of
-// another encoding counts its own bytes, so two names told apart here may be one to Postgres
+// part: `""` undoubled, a `U&` part's escapes decoded (no `UESCAPE` follows one there), then cut as Postgres
+// truncates a name (truncatedName)
 const lastIdentifier = (name: string) => {
   const
     parts = sql`${name}`.compile().text.match(/(?:[Uu]&)?"(?:[^"]|"")*"|[^".\s]+/g) ?? [],
@@ -364,12 +363,7 @@ const lastIdentifier = (name: string) => {
     unquoted = last.slice(unicode ? 3 : 1, -1).replace(/""/g, '"'),
     decoded = !unicode ? unquoted : unquoted.replace(/\\(?:\\|([0-9A-Fa-f]{4})|\+([0-9A-Fa-f]{6}))/g, (escape, four, six) =>
       escape === '\\\\' ? '\\' : parseInt(four ?? six, 16) > 0x10ffff ? escape : String.fromCodePoint(parseInt(four ?? six, 16)));
-  let bytes = 0, end = 0;
-  for (const c of decoded) {
-    if ((bytes += Buffer.byteLength(c)) > 63) break;
-    end += c.length;
-  }
-  return decoded.slice(0, end);
+  return truncatedName(decoded);
 };
 
 // `FROM <table>[ AS <alias>][ WHERE <where>]`, compiled with neither the column (`self` throws) nor the mark it would
