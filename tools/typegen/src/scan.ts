@@ -102,21 +102,26 @@ export function scan(ts: typeof TS, project: string, rowsFile: string, programOf
     if (!program) return;
     if (programOf) for (const error of program.getConfigFileParsingDiagnostics()) report(error, error.file?.fileName ?? file);
     for (const error of program.getOptionsDiagnostics()) report(error, file);
+    // One cache per program: its files share their directories' lookups, as the compiler's own resolution does.
+    const cache = ts.createModuleResolutionCache(program.getCurrentDirectory(),
+      path => ts.sys.useCaseSensitiveFileNames ? path : path.toLowerCase(), program.getCompilerOptions());
     for (const source of program.getSourceFiles()) {
-      if (!source.isDeclarationFile && !program.isSourceFileFromExternalLibrary(source)) parse(source.fileName, () => readFile(source, program, file));
+      if (!source.isDeclarationFile && !program.isSourceFileFromExternalLibrary(source)) {
+        parse(source.fileName, () => readFile(source, program, file, cache));
+      }
     }
     for (const ref of program.getResolvedProjectReferences() ?? []) if (ref) readProject(ref.sourceFile.fileName);
   }
 
-  function readFile(source: TS.SourceFile, program: TS.Program, projectFile: string) {
+  function readFile(source: TS.SourceFile, program: TS.Program, projectFile: string, cache: TS.ModuleResolutionCache) {
     const file = source.fileName, options = program.getCompilerOptions(), syntax = program.getSyntacticDiagnostics(source)[0];
-    const bound = bindings(ts, source, options, host), row = bound.imported('Row');
+    const bound = bindings(ts, source, options, host, cache), row = bound.imported('Row');
     // Resolve a specifier in place of another one, keeping the result only when it lands on the output.
     const output = (specifier: TS.StringLiteral, text: string) => {
       const resolved = bound.resolve(specifier, text);
       return resolved && key(resolved.resolvedFileName) === rows ? resolved : undefined;
     };
-    // On 4.1 an explicit .ts suffix needs a second resolution without the suffix.
+    // Before TypeScript 5.0 an explicit .ts suffix needs a second resolution without the suffix.
     const target = (specifier: TS.StringLiteral) => bound.resolve(specifier) ??
       (specifier.text.endsWith('.ts') ? output(specifier, specifier.text.slice(0, -3)) : undefined);
     const resolved = row && target(row.specifier);

@@ -3,7 +3,8 @@
 import type * as TS from 'typescript';
 
 /** Collect lexical names in every scope before accepting an import as the file's sole declaration. */
-export function bindings(ts: typeof TS, file: TS.SourceFile, options: TS.CompilerOptions = {}, host: TS.ModuleResolutionHost = ts.sys) {
+export function bindings(ts: typeof TS, file: TS.SourceFile, options: TS.CompilerOptions = {}, host: TS.ModuleResolutionHost = ts.sys,
+  cache?: TS.ModuleResolutionCache) {
   const names = new Map<string, TS.Node | null>();
   function visit(node: TS.Node) {
     if (ts.isVariableDeclaration(node) || ts.isParameter(node) || ts.isBindingElement(node) ||
@@ -23,7 +24,7 @@ export function bindings(ts: typeof TS, file: TS.SourceFile, options: TS.Compile
 
   /** Resolve an import's specifier, or another text in its place, as the compiler would at that import. */
   const resolve = (specifier: TS.StringLiteral, text = specifier.text) => ts.resolveModuleName(text, file.fileName, options, host,
-    undefined, undefined, ts.getModeForUsageLocation?.(file, specifier, options)).resolvedModule;
+    cache, undefined, ts.getModeForUsageLocation?.(file, specifier, options)).resolvedModule;
 
   function imported(local: string) {
     const node = names.get(local);
