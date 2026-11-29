@@ -34,6 +34,6 @@ The playground runs pgcast's latest code, so it may already hold what the [next 
 
 ## The schema
 
-The tables you query, from [`schema.sql`](https://github.com/AlexandreDemartin/pgcast/blob/master/website/schema.sql), read-only here. Their types, `zapatos/schema`, are the ones pgcast generates from it for every page of these docs.
+The tables you query, from [`schema.sql`](https://github.com/AlexandreDemartin/pgcast/blob/master/website/schema.sql), read-only here. Their types, `pgcast/schema`, are the ones pgcast generates from it for every page of these docs.
 
 <<< ./schema.sql

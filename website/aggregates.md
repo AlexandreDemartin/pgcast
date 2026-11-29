@@ -159,7 +159,7 @@ const firstShow = await db.min('screenings', db.all, {
 
 ## Types
 
-What the signatures above are made of, from `zapatos/db`.
+What the signatures above are made of, from `pgcast/db`.
 
 ### `NumericAggregateSignatures` {#NumericAggregateSignatures}
 
@@ -179,4 +179,4 @@ The signature of `min()` and `max()`: as [`NumericAggregateSignatures`](#Numeric
 interface ColumnAggregateFragment<RunResult, NestedResult> extends SQLFragment<RunResult>
 ```
 
-`min()` and `max()` use `RunResult` (the column's `Selectable` type or `null`) for direct calls and single laterals of `selectOne()`, `selectExactlyOne()` and `selectRows()`. These single laterals give the pg value, as does a direct call. Under a lateral key, in `extras` or under `select()`, the value is JSON, typed `NestedResult` (the column's `JSONSelectable` type or `null`), as [`RunResultForSQLFragment`](/sql-template#RunResultForSQLFragment) reads it. A function of yours that returns one, in a project built with `declaration: true`, has it written in its `.d.ts` by this name, but not a spread of one (`{ ...db.min(…) }`), whose members name a symbol `zapatos/db` does not export: TS4023.
+`min()` and `max()` use `RunResult` (the column's `Selectable` type or `null`) for direct calls and single laterals of `selectOne()`, `selectExactlyOne()` and `selectRows()`. These single laterals give the pg value, as does a direct call. Under a lateral key, in `extras` or under `select()`, the value is JSON, typed `NestedResult` (the column's `JSONSelectable` type or `null`), as [`RunResultForSQLFragment`](/sql-template#RunResultForSQLFragment) reads it. A function of yours that returns one, in a project built with `declaration: true`, has it written in its `.d.ts` by this name, but not a spread of one (`{ ...db.min(…) }`), whose members name a symbol `pgcast/db` does not export: TS4023.

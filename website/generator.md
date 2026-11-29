@@ -1,6 +1,6 @@
 # Generator
 
-The generator reads your database's catalog and writes the types of `zapatos/schema`. This page lists how to run it, from the command line or from code, and every option of its config file and `generate()`: from 8.0.0, configuration alone ([Options](#options)).
+The generator reads your database's catalog and writes the types of `pgcast/schema`. This page lists how to run it, from the command line or from code, and every option of its config file and `generate()`: from 8.0.0, configuration alone ([Options](#options)).
 {.lede}
 
 ## The CLI {#cli}
@@ -75,12 +75,12 @@ From 6.8.0. It reads the catalog as a run does, builds the files in memory, and 
 
 | Exit | When | It prints |
 |---|---|---|
-| 0 | every file matches | `The generated files in src/zapatos are up to date.` |
+| 0 | every file matches | `The generated files in src/pgcast are up to date.` |
 | 1 | a file differs or is missing | a line per file, then how to write them |
 
 ```txt
-Out of date: src/zapatos/schema.d.ts
-Missing: src/zapatos/custom/PgSeat_label.d.ts
+Out of date: src/pgcast/schema.d.ts
+Missing: src/pgcast/custom/PgSeat_label.d.ts
 Run the generator without --check to write them.
 ```
 
@@ -90,10 +90,10 @@ Run the generator without --check to write them.
 
 ### `check()` {#export-check}
 
-`check()`, from `zapatos/generate`, runs the same check from code, for a script that builds its config there:
+`check()`, from `pgcast/generate`, runs the same check from code, for a script that builds its config there:
 
 ```ts
-import { check, type Config } from 'zapatos/generate';
+import { check, type Config } from 'pgcast/generate';
 
 check(config: Config): Promise<boolean>
 ```
@@ -109,13 +109,13 @@ if (!upToDate) process.exitCode = 1;
 ```
 
 - It takes the config of [`generate()`](#generate), and resolves to `true` when every file matches. The exit code is yours to set.
-- It reports file comparisons only through the listeners: a line per file that differs or is missing through [`warningListener`](#generate.warningListener), so with `console.log` by default; `The generated files in src/zapatos are up to date.` through [`progressListener`](#generate.progressListener). Not the CLI's last line, `Run the generator without --check to write them.`
+- It reports file comparisons only through the listeners: a line per file that differs or is missing through [`warningListener`](#generate.warningListener), so with `console.log` by default; `The generated files in src/pgcast are up to date.` through [`progressListener`](#generate.progressListener). Not the CLI's last line, `Run the generator without --check to write them.`
 - A failed query rejects the promise with the original error.
 
 ## `generate()` {#generate}
 
 ```ts
-import { generate, type Config } from 'zapatos/generate';
+import { generate, type Config } from 'pgcast/generate';
 
 generate(config: Config): Promise<void>
 ```
@@ -139,7 +139,7 @@ await generate({
 - Other errors reject it: a write that fails (`ENOTDIR: not a directory, mkdir 'afile/zapatos'` when `outDir` is a file), a malformed [rule](#generate.schemas).
 - At run time, a key it doesn't know is ignored: an old `srcMode`, a misspelt `outdir`. In TypeScript, an object literal with one fails to compile (TS2353, or TS2561 with a suggestion for a near-miss such as `outdir`).
 - A key 8.0 removed, [`typeEnumsAcrossSchemas`](#generate.typeEnumsAcrossSchemas), [`enumOrder`](#generate.enumOrder), [`uniqueIndexConstraintsOnly`](#generate.uniqueIndexConstraintsOnly), [`domainsTypedByContext`](#generate.domainsTypedByContext), [`rejectOnQueryError`](#generate.rejectOnQueryError), [`valuesTypedAsAliases`](#generate.valuesTypedAsAliases) or [`domainsTypedAsUnions`](#generate.domainsTypedAsUnions), fails to compile too (TS2353). Given anyway, from a variable, a config file or the CLI's JSON argument, `finaliseConfig()` throws, and `generate()`, `check()`, `tsForConfig()`, `definitionForRelationInSchema()` and the CLI reject, before any query and writing nothing, unless its value is the one 8.0 always behaves as, `null` or `undefined`. Error: `typeEnumsAcrossSchemas was removed in 8.0, which always does what typeEnumsAcrossSchemas: true did; delete it from the generator's config: https://pgcast.dev/switching#from-8-0-typeEnumsAcrossSchemas`.
-- `zapatos/generate` also exports `Config` and the functions `generate()` is built from (`tsForConfig()`, `definitionForRelationInSchema()` and others). From 8.0.0, `definitionForRelationInSchema()` leaves its `columnsTypedByEnumName`, `uniqueIndexesNotArbiters`, `domainsNotByContext` and `domainsUnderDomains` arrays empty; through 7.x, only `typeEnumsAcrossSchemas: false`, `uniqueIndexConstraintsOnly: false` and `domainsTypedByContext: false` filled them. `tsTypeForPgType()` maps a type name in one context, so an enum array maps to an array. `definitionForRelationInSchema()` applies `enumArraysTypedAsText` to raw reads. See the [relation helper's out-parameters](/switching#domain-and-parser-types).
+- `pgcast/generate` also exports `Config` and the functions `generate()` is built from (`tsForConfig()`, `definitionForRelationInSchema()` and others). From 8.0.0, `definitionForRelationInSchema()` leaves its `columnsTypedByEnumName`, `uniqueIndexesNotArbiters`, `domainsNotByContext` and `domainsUnderDomains` arrays empty; through 7.x, only `typeEnumsAcrossSchemas: false`, `uniqueIndexConstraintsOnly: false` and `domainsTypedByContext: false` filled them. `tsTypeForPgType()` maps a type name in one context, so an enum array maps to an array. `definitionForRelationInSchema()` applies `enumArraysTypedAsText` to raw reads. See the [relation helper's out-parameters](/switching#domain-and-parser-types).
 
 ## Options {#options}
 
@@ -195,7 +195,7 @@ These two were opt-ins, off through 7.x:
 
 ### `outExt` {#generate.outExt}
 
-`string`, default `".d.ts"`. The extension of every file written, the placeholders included: `".ts"` writes `zapatos/schema.ts`, `zapatos/custom/PgPoint.ts`. Only the names change; the content is the same `declare module` text. With `".ts"`, the generator skips the check for the [old layout](/generated-files#the-old-layout-warning).
+`string`, default `".d.ts"`. The extension of every file written, the placeholders included: `".ts"` writes `pgcast/schema.ts`, `pgcast/custom/PgPoint.ts`. Only the names change; the content is the same `declare module` text. With `".ts"`, the generator skips the check for the [old layout](/generated-files#the-old-layout-warning).
 
 ### `schemas` {#generate.schemas}
 
@@ -573,23 +573,23 @@ ALTER TABLE films ADD COLUMN certificate certificate;
 
 | `films.certificate` | Through 7.x, `false` | From 8.0.0 |
 |---|---|---|
-| `zapatos/schema` | nothing | `certificate`, `'U' \| 'PG' \| '12' \| '15' \| '18'`, and `every.certificate` |
-| a new `PgCertificate.d.ts` | `string` | `certificate`, imported from `zapatos/schema` |
+| `pgcast/schema` | nothing | `certificate`, `'U' \| 'PG' \| '12' \| '15' \| '18'`, and `every.certificate` |
+| a new `PgCertificate.d.ts` | `string` | `certificate`, imported from `pgcast/schema` |
 | all five interfaces | `c.PgCertificate` | the same: `insert()` refuses `certificate: '12A'` (TS2769) |
 
 - Read: one `CHECK` that Postgres stores as `VALUE = ANY (ARRAY['U'::text, …])`, which `VALUE IN ('U', 'PG')` and `VALUE = ANY (ARRAY['U', 'PG'])` both give, or as `VALUE = 'U'::text`, which `VALUE IN ('U')` gives; valid; beside a `NOT NULL` or another `CHECK`, which only narrow the values. A quote, a backslash, a line break or `''` is a value like another; one written twice is in the union once.
 - Left out, its placeholder holding `string`, as through 7.x by default: `NULL` among the values, which lets any value through; a domain over `varchar`, `char`, `citext` or another domain; a `CHECK` added `NOT VALID`; a `CHECK` whose `=` isn't `pg_catalog`'s, one of a schema first in the `search_path`, which may let other values through (`'pg'` for `'PG'`); `VALUE = 'U' OR VALUE = 'PG'`; two `CHECK`s of the form; on Postgres 18 and earlier, with `standard_conforming_strings` off for the database or the role, a value that holds a backslash, which Postgres then writes doubled; a domain of a schema the run doesn't generate; an array of the domain.
 - A placeholder on disk is yours, and the generator never rewrites it: one written before, or edited, keeps typing the columns. From 8.0.0, a [note](#generate.warningListener) names it on each run only while it holds, whitespace aside (line endings included), what an earlier release wrote, `string`; an edited one gets none. Delete it, and the next run writes it naming the union. [`--check`](#check) counts it only when missing, as any placeholder.
 - Two types of one name share a placeholder ([#42](https://github.com/AlexandreDemartin/pgcast/issues/42)): it names the union only while the domain is the only type of the run that takes its name. Otherwise it holds the text it holds for any other domain, the base type of the type of the column read last, by schema, then relation, then column, which may not be this domain's: `number`, for a domain over `integer` of that name read by a relation that comes after this domain's. The union is declared all the same.
-- With [`customTypesTransform`](#generate.customTypesTransform) `'my_type'`, or a function that keeps the name, a placeholder of [`unprefixedSchema`](#generate.unprefixedSchema) takes the union's own name, and names it with no import: `export type certificate = import('zapatos/schema').certificate;`.
+- With [`customTypesTransform`](#generate.customTypesTransform) `'my_type'`, or a function that keeps the name, a placeholder of [`unprefixedSchema`](#generate.unprefixedSchema) takes the union's own name, and names it with no import: `export type certificate = import('pgcast/schema').certificate;`.
 - Under [`schemaJSDoc`](#generate.schemaJSDoc), the union's JSDoc gives its name, `Domain in database`, and its `COMMENT ON DOMAIN`.
-- A domain whose TypeScript name an enum or another such domain of its schema takes, `age_rating` beside an enum `"age rating"`, or a type that `zapatos/schema` declares or names in that scope, is left out of the unions: its placeholder holds `string`, or the base type that #42 above gives a shared one, and a [note](#generate.warningListener) says which. Those types are, in a schema's namespace, its aggregate types (`Table`, `Selectable` … `AllTablesAndViews`); at the top level, the fixed ones (`Schema`, `SelectableForTable` …, `schemaVersionCanary`) and the imports `db` and `c`; in both, `Date`, `Buffer`, `Pick` and TypeScript's own (`string`, `number` …). Through 7.x, `true` declared both, which clashed (TS2300), or retyped the other's columns (`Date`). A placeholder that a run typing the domain wrote, still naming the union, gets a note of its own, and the note that says which names it instead.
+- A domain whose TypeScript name an enum or another such domain of its schema takes, `age_rating` beside an enum `"age rating"`, or a type that `pgcast/schema` declares or names in that scope, is left out of the unions: its placeholder holds `string`, or the base type that #42 above gives a shared one, and a [note](#generate.warningListener) says which. Those types are, in a schema's namespace, its aggregate types (`Table`, `Selectable` … `AllTablesAndViews`); at the top level, the fixed ones (`Schema`, `SelectableForTable` …, `schemaVersionCanary`) and the imports `db` and `c`; in both, `Date`, `Buffer`, `Pick` and TypeScript's own (`string`, `number` …). Through 7.x, `true` declared both, which clashed (TS2300), or retyped the other's columns (`Date`). A placeholder that a run typing the domain wrote, still naming the union, gets a note of its own, and the note that says which names it instead.
 - The queries' SQL doesn't change. Through 7.x, `false` left the output as Zapatos writes it, and read no constraint of a domain: a placeholder holding the base type is how Zapatos types a domain ([decision 008](https://github.com/AlexandreDemartin/pgcast/blob/master/docs/decisions/008-domains-jsonb-validators.md)). 8.0 keeps `true` alone ([decision 019](https://github.com/AlexandreDemartin/pgcast/blob/master/docs/decisions/019-one-behaviour.md)).
 - The key, given anyway with any value but `true`, `null` and `undefined`, stops the generator before any query, and writes nothing: `domainsTypedAsUnions was removed in 8.0, which always does what domainsTypedAsUnions: true did; delete it from the generator's config: https://pgcast.dev/switching#from-8-0-domainsTypedAsUnions`.
 
 ### `valuesTypedAsAliases` {#generate.valuesTypedAsAliases}
 
-From 7.2.0 through 7.x, an opt-in, `false` by default. From 8.0.0, the key is removed and the generator always behaves as `true` ([8.0 migration](/switching#from-8-0-valuesTypedAsAliases)). Each column's value in `Whereable`, `Insertable` and `Updatable` names an alias of `zapatos/db`, [`WhereableValue`](/value-types#WhereableValue), [`InsertableValue`](/value-types#InsertableValue) or [`UpdatableValue`](/value-types#UpdatableValue), where 7.x by default spells out its union. The types are the same, so every call that compiles still does, and every call that fails still fails:
+From 7.2.0 through 7.x, an opt-in, `false` by default. From 8.0.0, the key is removed and the generator always behaves as `true` ([8.0 migration](/switching#from-8-0-valuesTypedAsAliases)). Each column's value in `Whereable`, `Insertable` and `Updatable` names an alias of `pgcast/db`, [`WhereableValue`](/value-types#WhereableValue), [`InsertableValue`](/value-types#InsertableValue) or [`UpdatableValue`](/value-types#UpdatableValue), where 7.x by default spells out its union. The types are the same, so every call that compiles still does, and every call that fails still fails:
 
 | `films` | Through 7.x, `false` | From 8.0.0 |
 |---|---|---|
@@ -600,42 +600,42 @@ From 7.2.0 through 7.x, an opt-in, `false` by default. From 8.0.0, the key is re
 - The second type argument is `null | db.DefaultType` for a nullable column, `db.DefaultType` for one with a default, and left out otherwise.
 - The schema file is smaller, and `tsc` uses less memory: on 300 tables of 20 columns, 5.1 MB rather than 7.0 MB, and 293 MB rather than 387 MB with `skipLibCheck: false`, 196 MB rather than 280 MB with `skipLibCheck: true`.
 - An editor's hover and an error name the alias on TypeScript 5.9: `Type 'string' is not assignable to type 'WhereableValue<number> | undefined'`. TypeScript 4.1 shows the union in full.
-- The aliases are in `zapatos/db` from 7.2.0: a schema written by 8.0 fails to compile against an older one on each value line (TS2694), and under `skipLibCheck` those values are `any`. After a downgrade, regenerate.
+- The aliases are in `pgcast/db` from 7.2.0: a schema written by 8.0 fails to compile against an older one on each value line (TS2694), and under `skipLibCheck` those values are `any`. After a downgrade, regenerate.
 - The queries' SQL doesn't change ([decision 017](https://github.com/AlexandreDemartin/pgcast/blob/master/docs/decisions/017-value-aliases.md), [decision 019](https://github.com/AlexandreDemartin/pgcast/blob/master/docs/decisions/019-one-behaviour.md)).
 - The key, given anyway with any value but `true`, `null` and `undefined`, stops the generator before any query, and writes nothing: `valuesTypedAsAliases was removed in 8.0, which always does what valuesTypedAsAliases: true did; delete it from the generator's config: https://pgcast.dev/switching#from-8-0-valuesTypedAsAliases`.
 
 ### `progressListener` {#generate.progressListener}
 
-`boolean`, or in `generate()` a function `(s: string) => void`; default `false`. `true` prints each step with `console.log`; a function gets each line. From [`check()`](#export-check), one line: `The generated files in src/zapatos are up to date.`
+`boolean`, or in `generate()` a function `(s: string) => void`; default `false`. `true` prints each step with `console.log`; a function gets each line. From [`check()`](#export-check), one line: `The generated files in src/pgcast are up to date.`
 
 ```txt
-(Re)creating schema folder: src/zapatos/schema.d.ts
-Writing generated schema: src/zapatos/schema.d.ts
-Custom type or domain declaration file already exists: src/zapatos/custom/PgPoint.d.ts
-Custom type or domain declaration file already exists: src/zapatos/custom/PgSeat_label.d.ts
-Writing custom types file: src/zapatos/custom/index.d.ts
+(Re)creating schema folder: src/pgcast/schema.d.ts
+Writing generated schema: src/pgcast/schema.d.ts
+Custom type or domain declaration file already exists: src/pgcast/custom/PgPoint.d.ts
+Custom type or domain declaration file already exists: src/pgcast/custom/PgSeat_label.d.ts
+Writing custom types file: src/pgcast/custom/index.d.ts
 ```
 
 ### `warningListener` {#generate.warningListener}
 
 `boolean`, or in `generate()` a function `(s: string) => void`; default `true`, with `console.log`. `false` silences:
 
-- `Writing new custom type or domain placeholder file: src/zapatos/custom/PgPoint.d.ts`, once per new placeholder;
-- `Note: custom types "archive"."notes" and "public"."notes" are both named PgNotes in TypeScript, so they share one type and one placeholder file, src/zapatos/custom/PgNotes.d.ts. To type them apart, rename one of them in the database.`
+- `Writing new custom type or domain placeholder file: src/pgcast/custom/PgPoint.d.ts`, once per new placeholder;
+- `Note: custom types "archive"."notes" and "public"."notes" are both named PgNotes in TypeScript, so they share one type and one placeholder file, src/pgcast/custom/PgNotes.d.ts. To type them apart, rename one of them in the database.`
   - once per run for each name that two Postgres types share ([`customTypesTransform`](#generate.customTypesTransform)); when their names differ, it adds that a `customTypesTransform` function can keep them apart;
 - `Note: relations "public"."film notes" and "public"."film_notes" are both named film_notes in TypeScript, so their declarations clash. To type them apart, rename one of them in the database.`
   - once per run for each TypeScript name that two schemas, relations or enums of one scope take, and the unions of [domains](#generate.domainsTypedAsUnions), beside the enums;
 - `Note: domain "public"."age_rating" and enum "public"."age rating" are both named age_rating in TypeScript, so the domain is not typed by its CHECK: its placeholder types its columns as a string. To type them apart, rename one of them in the database.`
   - in its place, when one of them is a domain over `text` whose `CHECK` lists its values, which is left out of the unions; with two such domains, `the domains are not typed by their CHECK: their placeholders type their columns as a string`, and beside two others, `, and the other declarations clash`; for a placeholder that a type of another schema shares ([#42](https://github.com/AlexandreDemartin/pgcast/issues/42)), `Note: domain "public"."age_rating" and enum "public"."age rating" are both named age_rating in TypeScript, so the domain is not typed by its CHECK: its placeholder PgAge_rating, which it shares with "archive"."age_rating", types its columns as number. To type them apart, rename one of them in the database.`;
-  - and for one such domain alone, named as a type that `zapatos/schema` declares or names in its scope: `Note: domain "public"."Date" is named Date in TypeScript, which zapatos/schema already declares or names there, so the domain is not typed by its CHECK: its placeholder types its columns as a string. To type it by its CHECK, rename it in the database.`;
-- `Note: custom types "public"."SEAT_LABEL" (PgSEAT_LABEL) and "public"."seat_label" (PgSeat_label) have TypeScript names that differ only in case: on a case-insensitive file system, the default on macOS and Windows, PgSEAT_LABEL.d.ts and PgSeat_label.d.ts are one placeholder file in src/zapatos/custom, which declares only one of those names. To type them apart, rename one of them in the database, or give customTypesTransform a function that keeps their names apart.`
+  - and for one such domain alone, named as a type that `pgcast/schema` declares or names in its scope: `Note: domain "public"."Date" is named Date in TypeScript, which pgcast/schema already declares or names there, so the domain is not typed by its CHECK: its placeholder types its columns as a string. To type it by its CHECK, rename it in the database.`;
+- `Note: custom types "public"."SEAT_LABEL" (PgSEAT_LABEL) and "public"."seat_label" (PgSeat_label) have TypeScript names that differ only in case: on a case-insensitive file system, the default on macOS and Windows, PgSEAT_LABEL.d.ts and PgSeat_label.d.ts are one placeholder file in src/pgcast/custom, which declares only one of those names. To type them apart, rename one of them in the database, or give customTypesTransform a function that keeps their names apart.`
   - once per run for names that differ only in case, whatever the file system, before the note above for each of those names that two Postgres types share;
-- `Note: custom type "public"."index" (index) has the placeholder file index.d.ts in src/zapatos/custom, the file of the custom types' index: the generator writes the index over it on every run, so index is never declared. To declare it, rename it in the database, or give customTypesTransform a function that names it otherwise.`
+- `Note: custom type "public"."index" (index) has the placeholder file index.d.ts in src/pgcast/custom, the file of the custom types' index: the generator writes the index over it on every run, so index is never declared. To declare it, rename it in the database, or give customTypesTransform a function that names it otherwise.`
   - once per run for the names whose placeholder is `custom/index.d.ts`: `index`, and, on a case-insensitive file system, a name that differs from it only in case (`Index`, `INDEX`), after the note above for those;
-- `Note: public.certificate is typed by the values of its CHECK as certificate in zapatos/schema, but its placeholder src/zapatos/custom/PgCertificate.d.ts, written before, still types its columns. To type them by the database, delete it: the next run writes it naming the union.`
+- `Note: public.certificate is typed by the values of its CHECK as certificate in pgcast/schema, but its placeholder src/pgcast/custom/PgCertificate.d.ts, written before, still types its columns. To type them by the database, delete it: the next run writes it naming the union.`
   - once per run for each placeholder on disk that the run would write naming a [union](#generate.domainsTypedAsUnions), while it holds what Zapatos 6.6.1 and pgcast through 7.x by default wrote, `string`, in the order of the domains, after the notes on shared names; from [`check()`](#export-check) too. From 8.0.0, an edited one gets no note;
-  - for a placeholder on disk of a domain left out of the unions for any reason above, shared or not, as a run that typed the domain wrote it, naming its union, with what that name is now, an enum, a domain, one of `zapatos/schema`'s own declarations or no type, and what the next run writes: `Note: public.age_rating is not typed by the values of its CHECK, but its placeholder src/zapatos/custom/PgAge_rating.d.ts, written before as its union, still names age_rating in zapatos/schema, now enum "public"."age rating". Delete it: the next run writes it holding string.` An edited one gets no note;
-  - in its place, for such a placeholder that names the union already, with an import of its own name that `zapatos/schema` also declares as a type, as 6.10.0 wrote it under [`customTypesTransform`](#generate.customTypesTransform) `'my_type'` ([#661](https://github.com/AlexandreDemartin/pgcast/issues/661)): `Note: rating.rating is typed by the values of its CHECK as rating.rating in zapatos/schema, and its placeholder src/zapatos/custom/rating.d.ts, written before, names it too, but imports rating from zapatos/schema, which also declares a type of that name, the placeholder's own: it fails to compile (TS2440). Delete it: the next run writes it naming the union with no import.`;
+  - for a placeholder on disk of a domain left out of the unions for any reason above, shared or not, as a run that typed the domain wrote it, naming its union, with what that name is now, an enum, a domain, one of `pgcast/schema`'s own declarations or no type, and what the next run writes: `Note: public.age_rating is not typed by the values of its CHECK, but its placeholder src/pgcast/custom/PgAge_rating.d.ts, written before as its union, still names age_rating in pgcast/schema, now enum "public"."age rating". Delete it: the next run writes it holding string.` An edited one gets no note;
+  - in its place, for such a placeholder that names the union already, with an import of its own name that `pgcast/schema` also declares as a type, as 6.10.0 wrote it under [`customTypesTransform`](#generate.customTypesTransform) `'my_type'` ([#661](https://github.com/AlexandreDemartin/pgcast/issues/661)): `Note: rating.rating is typed by the values of its CHECK as rating.rating in pgcast/schema, and its placeholder src/pgcast/custom/rating.d.ts, written before, names it too, but imports rating from pgcast/schema, which also declares a type of that name, the placeholder's own: it fails to compile (TS2440). Delete it: the next run writes it naming the union with no import.`;
 - `Note: the include entry "Films" of schema "public" matches no relation there, so it generates nothing. Check its spelling and case, that the relation is in schema "public", and that the database role has a privilege on it: include names tables, views, materialised views and foreign tables.`
   - once per run for each entry of an [`include`](#generate.schemas) list that its schema doesn't have;
 - `Note: the schemas rule of "public" has no exclude, so it takes "exclude": [], as the default rule does. Write the key in the rule to silence this note.`
@@ -658,7 +658,7 @@ Writing custom types file: src/zapatos/custom/index.d.ts
 - `Note: flag --chek ignored after the JSON argument: only --check may follow it.`
   - from [the CLI](#cli), before generating or checking, for each argument after `config` that starts with `--` except `--` and `--check`;
 - the [old layout warning](/generated-files#the-old-layout-warning);
-- `Out of date: src/zapatos/schema.d.ts` and `Missing: src/zapatos/custom/PgSeat_label.d.ts`
+- `Out of date: src/pgcast/schema.d.ts` and `Missing: src/pgcast/custom/PgSeat_label.d.ts`
   - from [`check()`](#export-check), for each file that differs or is missing, after the notes of a run.
 
 ### `debugListener` {#generate.debugListener}
@@ -703,7 +703,7 @@ The result is `pg`'s whole `Result` object: after `rows` come `fields`, its colu
 
 ## Types {#types}
 
-The types of two options, from `zapatos/generate`, for a function of yours that takes or returns them.
+The types of two options, from `pgcast/generate`, for a function of yours that takes or returns them.
 
 ### `SchemaRules` {#SchemaRules}
 

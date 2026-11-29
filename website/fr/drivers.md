@@ -1,5 +1,5 @@
 ---
-english: cb0bc803e07d
+english: 598839e721b5
 description: "Lancer pgcast sur pg, sur postgres.js ou PGlite via leurs adaptateurs, ou sur un driver à vous : le même SQL et les mêmes types sur chacun."
 ---
 
@@ -22,7 +22,7 @@ import pg from 'pg';
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
 ```
 
-Les types que pgcast génère décrivent les valeurs telles que `pg` les parse ([Parser comme pg](#parse-like-pg)) : les adaptateurs ci-dessous parsent chaque colonne avec les parsers de `pg` lui-même. Quel que soit le driver qui lance les requêtes, gardez `pg` installé : `zapatos/db` le charge.
+Les types que pgcast génère décrivent les valeurs telles que `pg` les parse ([Parser comme pg](#parse-like-pg)) : les adaptateurs ci-dessous parsent chaque colonne avec les parsers de `pg` lui-même. Quel que soit le driver qui lance les requêtes, gardez `pg` installé : `pgcast/db` le charge.
 
 ::: info Adaptateurs sur npm
 Les paquets [`@pgcast/adapter-postgres-js`](https://www.npmjs.com/package/@pgcast/adapter-postgres-js) et [`@pgcast/adapter-pglite`](https://www.npmjs.com/package/@pgcast/adapter-pglite) sont disponibles sur npm. Il leur faut pgcast 6.12.0 ou une version plus récente. Chaque adaptateur a son propre changelog : [postgres.js](https://github.com/AlexandreDemartin/pgcast/blob/master/adapters/postgres-js/CHANGELOG.md) et [PGlite](https://github.com/AlexandreDemartin/pgcast/blob/master/adapters/pglite/CHANGELOG.md).
@@ -31,7 +31,7 @@ Les paquets [`@pgcast/adapter-postgres-js`](https://www.npmjs.com/package/@pgcas
 ## postgres.js {#postgres-js}
 
 ```sh
-npm install zapatos@npm:@pgcast/pgcast@^8 pg @pgcast/adapter-postgres-js postgres
+npm install pgcast@npm:@pgcast/pgcast@^8 pg @pgcast/adapter-postgres-js postgres
 ```
 
 Passez à `asPool()` le `sql` que renvoie `postgres()`, importé comme d’habitude (`import postgres from 'postgres'`) :
@@ -66,7 +66,7 @@ Ce qu’il lit et écrit, type par type, et en quoi il diffère de `pg` : [son 
 ## PGlite {#pglite}
 
 ```sh
-npm install zapatos@npm:@pgcast/pgcast@^8 pg @pgcast/adapter-pglite @electric-sql/pglite
+npm install pgcast@npm:@pgcast/pgcast@^8 pg @pgcast/adapter-pglite @electric-sql/pglite
 ```
 
 Passez à `asPool()` un PGlite où votre schéma est chargé, celui d’après lequel pgcast a généré ses types :
@@ -97,7 +97,7 @@ Le code du panneau est typé sur un `pg.Pool` ; sur `asPool(pglite)`, le SQL et
 - Une erreur est une `DatabaseError` de PGlite, pas celle de `pg` : elle a les champs de `pg` (`code`, `constraint`…), donc `isDatabaseError()` et les retries fonctionnent.
 - PGlite a une seule connexion, que le pool prête à une transaction à la fois : [Transactions](#transactions).
 
-Dans une page web, `zapatos/db` demande deux choses à votre bundler : `pg` remplacé par deux classes vides (`Pool` et `Client`, que le cœur teste avec `instanceof`), et un `Buffer` complet placé sur `globalThis` avant le chargement du cœur. Le README de l’adaptateur donne une [recette testée](https://github.com/AlexandreDemartin/pgcast/tree/master/adapters/pglite#in-a-page). Deno, Bun et les runtimes edge ne sont pas testés.
+Dans une page web, `pgcast/db` demande deux choses à votre bundler : `pg` remplacé par deux classes vides (`Pool` et `Client`, que le cœur teste avec `instanceof`), et un `Buffer` complet placé sur `globalThis` avant le chargement du cœur. Le README de l’adaptateur donne une [recette testée](https://github.com/AlexandreDemartin/pgcast/tree/master/adapters/pglite#in-a-page). Deno, Bun et les runtimes edge ne sont pas testés.
 
 Ce que l’adaptateur lit et écrit, type par type, et en quoi il diffère de `pg` : [son README](https://github.com/AlexandreDemartin/pgcast/tree/master/adapters/pglite#readme).
 

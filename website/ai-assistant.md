@@ -19,7 +19,7 @@ Paste a URL into the chat, or let the rules file below name it.
 
 ## Give it your schema
 
-`npx pgcast` writes `zapatos/schema.d.ts` into your [`outDir`](/generator#generate.outDir): `src/zapatos/schema.d.ts` in the tutorial. It holds what an assistant would otherwise guess: each table's columns, the type of each in a row, a filter, an insert and an update ([The files it writes](/generated-files#the-files-it-writes)), and a comment on each column with its Postgres type, whether it is `NOT NULL`, and its default.
+`npx pgcast` writes `pgcast/schema.d.ts` into your [`outDir`](/generator#generate.outDir): `src/pgcast/schema.d.ts` in the tutorial. It holds what an assistant would otherwise guess: each table's columns, the type of each in a row, a filter, an insert and an update ([The files it writes](/generated-files#the-files-it-writes)), and a comment on each column with its Postgres type, whether it is `NOT NULL`, and its default.
 
 - Tell the assistant to read it before writing a query, and never to edit it: the next run writes it again. The rules file below does both; change its path if your `outDir` differs.
 - A `COMMENT ON COLUMN`, in a migration, reaches that comment too, on a table, a view, a materialised view, a foreign table or a partitioned table ([`schemaJSDoc`](/generator#generate.schemaJSDoc)): the place to tell the assistant what a column means. Each relation shows its own: a view shows none of its table's.
@@ -27,26 +27,26 @@ Paste a URL into the chat, or let the rules file below name it.
 
 ## Add the rules file
 
-Copy it into your project, and change `src/zapatos/schema.d.ts` if your `outDir` differs. Installed under the `pgcast` alias, with [`moduleNames: "pgcast"`](/generator#generate.moduleNames), change four things in it: "installed under the `pgcast` alias" in its first line, `'pgcast/db'` and `'pgcast/schema'` in the import rule, with "never from `zapatos`", and `src/pgcast/schema.d.ts`. The URLs and `npx pgcast` stay as they are. Each rule ends with the page that backs it, for the assistant to read:
+Copy it into your project, and change `src/pgcast/schema.d.ts` if your `outDir` differs. Installed under the `zapatos` alias, with [`moduleNames: "zapatos"`](/generator#generate.moduleNames), change four things in it: "installed under the `zapatos` alias" in its first line, `'zapatos/db'` and `'zapatos/schema'` in the import rule, with "never from `pgcast`", and `src/zapatos/schema.d.ts`. The URLs and `npx pgcast` stay as they are. Each rule ends with the page that backs it, for the assistant to read:
 
 ```md
 # Postgres with pgcast
 
-This project queries Postgres with pgcast, installed under the `zapatos` alias.
+This project queries Postgres with pgcast, installed under the `pgcast` alias.
 The index of its docs, each page with its URL and summary:
 https://pgcast.dev/llms.txt
 For an assistant that reads one whole file, every page in one:
 https://pgcast.dev/llms-full.txt
 
 - The database is the source of the types. Before writing a query on a table,
-  read its columns and their types in `src/zapatos/schema.d.ts`; never guess a
+  read its columns and their types in `src/pgcast/schema.d.ts`; never guess a
   column. Never edit that file: it is generated.
   https://pgcast.dev/generated-files#the-files-it-writes
 - After a migration, run `npx pgcast` to generate the types again, then fix
   what no longer compiles.
   https://pgcast.dev/first-query#when-the-schema-changes
-- Import the run-time code as `import * as db from 'zapatos/db'` and the types
-  as `import type * as s from 'zapatos/schema'`, never from `pgcast`.
+- Import the run-time code as `import * as db from 'pgcast/db'` and the types
+  as `import type * as s from 'pgcast/schema'`, never from `zapatos`.
   https://pgcast.dev/install
 - Prefer the shortcuts to hand-written SQL: `db.select()`, `db.selectOne()`,
   `db.count()` and the other aggregates, `db.insert()`, `db.upsert()`,
@@ -103,14 +103,14 @@ Put it where your assistant reads its instructions:
 
 ```md [.cursor/rules/pgcast.mdc]
 ---
-description: Querying Postgres with pgcast (zapatos/db). Use when writing or changing a database query.
+description: Querying Postgres with pgcast (pgcast/db). Use when writing or changing a database query.
 alwaysApply: false
 ---
 ```
 
 ```md [.claude/skills/pgcast/SKILL.md]
 ---
-description: Querying Postgres with pgcast (zapatos/db). Use when writing or changing a database query.
+description: Querying Postgres with pgcast (pgcast/db). Use when writing or changing a database query.
 ---
 ```
 

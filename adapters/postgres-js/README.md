@@ -7,17 +7,17 @@ Run [pgcast](https://pgcast.dev/)'s queries and transactions on a [postgres.js](
 ## Install
 
 ```sh
-npm install zapatos@npm:@pgcast/pgcast@^7 pg @pgcast/adapter-postgres-js postgres
+npm install pgcast@npm:@pgcast/pgcast@^8 pg @pgcast/adapter-postgres-js postgres
 ```
 
-For `pgcast/db`, install `pgcast@npm:@pgcast/pgcast@^7` in place of the `zapatos` alias. Set [`moduleNames`](https://pgcast.dev/generator#generate.moduleNames) to `"pgcast"`. The adapter imports neither pgcast nor postgres.js. Its types fit either alias.
+Switching from Zapatos, install `zapatos@npm:@pgcast/pgcast@^8` in place of the `pgcast` alias, set [`moduleNames`](https://pgcast.dev/generator#generate.moduleNames) to `"zapatos"`, and import `zapatos/db`. The adapter imports neither pgcast nor postgres.js. Its types fit either alias.
 
 ## Use
 
 ```ts
 import postgres from 'postgres';
-import * as db from 'zapatos/db';
-import type * as s from 'zapatos/schema';
+import * as db from 'pgcast/db';
+import type * as s from 'pgcast/schema';
 import { asPool } from '@pgcast/adapter-postgres-js';
 
 const sql = postgres(process.env.DATABASE_URL!);

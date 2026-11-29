@@ -1,5 +1,5 @@
 ---
-english: e3863341639f
+english: 49da3c0f74bc
 ---
 
 # Agrégats
@@ -163,7 +163,7 @@ const firstShow = await db.min('screenings', db.all, {
 
 ## Types {#types}
 
-Ce dont sont faites les signatures ci-dessus, tirées de `zapatos/db`.
+Ce dont sont faites les signatures ci-dessus, tirées de `pgcast/db`.
 
 ### `NumericAggregateSignatures` {#NumericAggregateSignatures}
 
@@ -183,4 +183,4 @@ La signature de `min()` et `max()` reprend les paramètres de [`NumericAggregate
 interface ColumnAggregateFragment<RunResult, NestedResult> extends SQLFragment<RunResult>
 ```
 
-`min()` et `max()` utilisent `RunResult` (le type `Selectable` de la colonne ou `null`) pour les appels directs et le `lateral` unique de `selectOne()`, `selectExactlyOne()` et `selectRows()`. Ces requêtes transmettent la valeur lue par `pg`, tout comme un appel direct. Sous une clé de `lateral`, dans `extras` ou dans un `select()`, la valeur est renvoyée en JSON et typée `NestedResult` (le type `JSONSelectable` de la colonne ou `null`), comme l’indique [`RunResultForSQLFragment`](/fr/sql-template#RunResultForSQLFragment). Avec `declaration: true`, le fichier `.d.ts` d’une fonction qui renvoie ce fragment le désigne par son nom. Un spread du fragment (`{ ...db.min(…) }`) déclenche l’erreur TS4023, car ses membres font référence à un symbole que `zapatos/db` n’exporte pas.
+`min()` et `max()` utilisent `RunResult` (le type `Selectable` de la colonne ou `null`) pour les appels directs et le `lateral` unique de `selectOne()`, `selectExactlyOne()` et `selectRows()`. Ces requêtes transmettent la valeur lue par `pg`, tout comme un appel direct. Sous une clé de `lateral`, dans `extras` ou dans un `select()`, la valeur est renvoyée en JSON et typée `NestedResult` (le type `JSONSelectable` de la colonne ou `null`), comme l’indique [`RunResultForSQLFragment`](/fr/sql-template#RunResultForSQLFragment). Avec `declaration: true`, le fichier `.d.ts` d’une fonction qui renvoie ce fragment le désigne par son nom. Un spread du fragment (`{ ...db.min(…) }`) déclenche l’erreur TS4023, car ses membres font référence à un symbole que `pgcast/db` n’exporte pas.

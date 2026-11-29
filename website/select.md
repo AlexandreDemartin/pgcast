@@ -325,7 +325,7 @@ COMMIT
 
 ## Types
 
-What the signatures above are made of, from `zapatos/db`. `T` is a table, `C` the `columns`, `E` the `extras`, `L` the `lateral` and `A` the `alias`.
+What the signatures above are made of, from `pgcast/db`. `T` is a table, `C` the `columns`, `E` the `extras`, `L` the `lateral` and `A` the `alias`.
 
 ### `SelectResultMode` {#SelectResultMode}
 

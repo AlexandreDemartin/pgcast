@@ -62,7 +62,6 @@ Complete the `pgcastconfig.json` from Install at the root of your project:
 ```json [pgcastconfig.json]
 {
   "db": { "connectionString": "{{DATABASE_URL}}" },
-  "moduleNames": "pgcast",
   "outDir": "./src"
 }
 ```

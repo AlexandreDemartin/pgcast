@@ -11,7 +11,7 @@ Why pgcast's version numbers carry on from Zapatos's, what a patch, a minor and 
 
 pgcast starts where Zapatos 6.6.1 stopped, so its first version is 6.6.2, not 1.0. A number that carries on says exactly that: this is the next version of the library you already have.
 
-The module names are still `zapatos/db` and `zapatos/schema`, and the generated schema keeps 6.6.1's [canary](/generated-files#SchemaVersionCanary), so you can [switch from Zapatos to 6.x](/switching) with the same imports. Check [behaviour and type changes in 7.0](/switching#from-7-0) before upgrading.
+Under the `zapatos` alias, the module names are still `zapatos/db` and `zapatos/schema`, with `moduleNames: 'zapatos'` from 8.0.0, and the generated schema keeps 6.6.1's [canary](/generated-files#SchemaVersionCanary), so you can [switch from Zapatos to 6.x](/switching) with the same imports. Check [behaviour and type changes in 7.0](/switching#from-7-0) before upgrading.
 
 The numbers follow [SemVer](https://semver.org/), read from the side of a project on 6.6.1:
 
@@ -19,7 +19,7 @@ The numbers follow [SemVer](https://semver.org/), read from the side of a projec
 - A minor adds: 6.7.0 brings the opt-ins below, with fixes and new features.
 - A patch or a minor keeps what working code relies on, bar decision 003's [fixes](#four-answers-to-a-surprise): a range such as `^6.6.2` never brings a major.
 - A major may change a behaviour, SQL text or types, when that buys better performance or typing, with a migration guide in English and French: [7.0's](/switching#from-7-0), and from 8.0.0 [8.0's](/switching#from-8-0) ([decision 019](https://github.com/AlexandreDemartin/pgcast/blob/master/docs/decisions/019-one-behaviour.md)).
-- Every version keeps the types derived from the database, and the `zapatos/*` module names. 6.x stays a drop-in for Zapatos 6.6.1.
+- Every version keeps the types derived from the database. The `zapatos/*` module names stay, from 8.0.0 with [`moduleNames`](/generator#generate.moduleNames) set to `"zapatos"`, as the default becomes `pgcast/*`. 6.x stays a drop-in for Zapatos 6.6.1.
 
 Each release, its security fixes included: the [changelog](/changelog); the latest: [`@pgcast/pgcast` on npm](https://www.npmjs.com/package/@pgcast/pgcast).
 

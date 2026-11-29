@@ -1,5 +1,5 @@
 ---
-english: 4f4e7deeb7f4
+english: 1574d4e38fea
 ---
 
 # Lectures {#select-and-the-aggregates}
@@ -331,7 +331,7 @@ COMMIT
 
 ## Types {#types}
 
-Ce dont sont faites les signatures ci-dessus, tirées de `zapatos/db`. `T` est une table, `C` les `columns`, `E` les `extras`, `L` le `lateral` et `A` l’`alias`.
+Ce dont sont faites les signatures ci-dessus, tirées de `pgcast/db`. `T` est une table, `C` les `columns`, `E` les `extras`, `L` le `lateral` et `A` l’`alias`.
 
 ### `SelectResultMode` {#SelectResultMode}
 
