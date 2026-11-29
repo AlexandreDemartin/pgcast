@@ -1,5 +1,5 @@
 ---
-english: 598839e721b5
+english: f95ac3d62f82
 description: "Lancer pgcast sur pg, sur postgres.js ou PGlite via leurs adaptateurs, ou sur un driver à vous : le même SQL et les mêmes types sur chacun."
 ---
 
@@ -15,7 +15,7 @@ Avec les adaptateurs postgres.js et PGlite, [`cursor()`](/fr/cursors) lit les ba
 Ce qu’utilise le tutoriel, sans rien à ajouter : `.run()` prend un `pg.Pool` ou un client, et [`transaction()`](/fr/transaction#transaction) un pool ou un client.
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 import pg from 'pg';
 
@@ -106,7 +106,7 @@ Ce que l’adaptateur lit et écrit, type par type, et en quoi il diffère de `p
 [`transaction()`](/fr/transaction#transaction) et ses raccourcis prennent le pool de l’un ou l’autre adaptateur comme ils prennent un `pg.Pool`. Une fonction typée [`db.PoolLike`](/fr/transaction#PoolLike) prend les trois :
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 import type { PGlitePool } from '@pgcast/adapter-pglite';
 declare const pool: PGlitePool;
 // ---cut---
@@ -133,7 +133,7 @@ Elle envoie ce qu’elle envoie sur un `pg.Pool` ([Le SQL envoyé](/fr/transacti
 `run()` prend tout client dont le `query()` prend l’objet de requête de `pg`, `{ text, values, name? }`, et se résout à `{ rows }` : un [`QueryableLike`](/fr/sql-template#QueryableLike). Pour un driver dont le `query()` prend le texte et les valeurs séparément, il suffit d’une ligne :
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 declare const client: { query(text: string, values?: unknown[]): Promise<{ rows: any[] }> };
 // ---cut---
 const queryable = {
@@ -166,7 +166,7 @@ Les deux adaptateurs lisent chaque colonne avec les parsers de `pg` ([pg-types](
 Le fake d’un test est lui aussi un `QueryableLike` : `run()` le prend donc sans cast :
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 const answering = (rows: object[]) => ({ query: async () => ({ rows }) });
 

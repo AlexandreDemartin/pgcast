@@ -5,8 +5,8 @@
 // a code span with a mark glued after it: `<!-- tsc -->` if it is a module's code, or `<!-- tsc: … -->` with the code
 // around it, `…` standing for the span (`db.upsert('films', [], 'id', { updateValues: … })`). Any other HTML comment
 // outside a code span fails, so that a near miss does not turn the check off. Each is checked in memory, as its own
-// file, `db` (`zapatos/db`) and a `pool` in scope, with the options of tsconfig.json but `skipLibCheck`, against the
-// built `zapatos/db` and the docs schema, as check-joined.mjs checks a page. Types only: a value Postgres refuses at
+// file, `db` (`pgcast/db`) and a `pool` in scope, with the options of tsconfig.json but `skipLibCheck`, against the
+// built `pgcast/db` and the docs schema, as check-joined.mjs checks a page. Types only: a value Postgres refuses at
 // run time passes. Run by `npm run docs:build`.
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -15,9 +15,9 @@ import ts from 'typescript';
 const
   root = fileURLToPath(new URL('.', import.meta.url)),
   { config } = ts.readConfigFile(`${root}tsconfig.json`, ts.sys.readFile),
-  parsed = ts.parseJsonConfigFileContent({ ...config, include: ['zapatos'] }, ts.sys, root),
+  parsed = ts.parseJsonConfigFileContent({ ...config, include: ['pgcast', 'zapatos-alias.d.ts'] }, ts.sys, root),
   options = { ...parsed.options, skipLibCheck: true },  // the `tsc` before it in `docs:build` checks the declarations
-  prelude = 'import * as db from \'zapatos/db\';\ndeclare const pool: db.Queryable;\n',
+  prelude = 'import * as db from \'pgcast/db\';\ndeclare const pool: db.Queryable;\n',
   problems = [];
 
 /**

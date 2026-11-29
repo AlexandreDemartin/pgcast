@@ -80,7 +80,7 @@ Typed `pg.Pool | db.TxnClientForSerializable`, the first parameter refuses the c
 
 ```ts twoslash
 // @errors: 2345
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 import type pg from 'pg';
 declare const pool: pg.Pool;
 const bookSeats = (txnClientOrPool: pg.Pool | db.TxnClientForSerializable,
@@ -115,7 +115,7 @@ The tab that comes second waits at `SELECT pg_advisory_xact_lock($1, $2)`<!-- pr
 Four options of [`setConfig()`](/runtime-config#setConfig), for every transaction of the process:
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 db.setConfig({
   transactionAttemptsMax: 10,

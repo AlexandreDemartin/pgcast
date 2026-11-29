@@ -128,7 +128,7 @@ Or your project's own script, through `npm run`. A column the assistant made up 
 
 ```ts twoslash
 // @errors: 2353 2345
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 declare const sort: string;  // from the request
 
@@ -139,7 +139,7 @@ db.sql`SELECT * FROM ${'films'} ORDER BY ${sort}`;
 Fix the code, not the type: with `as any`, or `as s.films.Column`, both compile, and both sort by whatever name the request sends. Map the request to names written in the code instead ([Raw SQL](/raw-sql#choose-sql-at-run-time-from-your-own-constants)), and let a shortcut do the rest, here [`select()`](/select#select) with [`db.all`](/sql-template#all) and [`order`](/select#order-limit-offset-and-withties):
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 declare const sort: string;  // from the request
 

@@ -30,7 +30,7 @@ A value of another type does not compile:
 
 ```ts twoslash
 // @errors: 2322
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 db.select('films', { release_year: db.conditions.eq('1991') });
 ```
@@ -338,7 +338,7 @@ The type takes more than that, and each of these throws as the query compiles, b
 From 7.0.0. Each condition takes an array of the column's elements, including a readonly array, or a [parent column](/sql-template#parent). On `films.genres`, a `text[]`, pass an array of strings. For enum labels on TypeScript 4.1 and 5.9, use `['director'] as const` or a typed `s.crew_job[]`.
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 db.select('films', { genres: db.conditions.arrayOverlaps(['romance']) });
 // @ts-expect-error genres holds strings
@@ -578,7 +578,7 @@ A column of another type does not compile:
 
 ```ts twoslash
 // @errors: 2322
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 db.select('actors', { name: db.conditions.isInSelect('roles', db.all, 'actor_id') });
 ```
@@ -622,7 +622,7 @@ db.conditions.websearchToTsquery<T = TsvectorColumn>(config: string, query: stri
 
 ```ts twoslash
 // @errors: 2322
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 db.select('films', { title: db.conditions.websearchToTsquery('english', 'lanterns') });
 ```
@@ -630,7 +630,7 @@ db.select('films', { title: db.conditions.websearchToTsquery('english', 'lantern
 - **Other parsers**: `to_tsquery()` reads `&`, `|`, `!` and prefixes, `lant:*`, and raises a syntax error on a user's stray `&`, so it has no condition of its own. Write a `sql` fragment, the configuration cast to `regconfig`, `"title_search" @@ to_tsquery(CAST($1 AS "regconfig"), $2)`<!-- probe: db.sql`${{ title_search: db.sql`${db.self} @@ to_tsquery(${db.param('english', 'regconfig')}, ${db.param('lant:*')})` }}` -->:
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 db.select('films', { title_search: db.sql`${db.self} @@ to_tsquery(${db.param('english', 'regconfig')}, ${db.param('lant:*')})` });
 ```

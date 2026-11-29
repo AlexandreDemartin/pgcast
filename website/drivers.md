@@ -14,7 +14,7 @@ Run pgcast's queries and transactions on `pg`, on postgres.js or PGlite through 
 What the tutorial uses, and nothing to add: `.run()` takes a `pg.Pool` or a client, and [`transaction()`](/transaction#transaction) a pool or a client.
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 import pg from 'pg';
 
@@ -105,7 +105,7 @@ What the adapter reads and writes, type by type, and how it differs from `pg`: [
 [`transaction()`](/transaction#transaction) and its shortcuts take either adapter's pool as they take a `pg.Pool`. A function typed [`db.PoolLike`](/transaction#PoolLike) takes all three:
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 import type { PGlitePool } from '@pgcast/adapter-pglite';
 declare const pool: PGlitePool;
 // ---cut---
@@ -132,7 +132,7 @@ It sends what it sends on a `pg.Pool` ([The SQL it sends](/transaction#the-sql-i
 `run()` takes any client whose `query()` takes `pg`'s query object, `{ text, values, name? }`, and resolves to `{ rows }`: a [`QueryableLike`](/sql-template#QueryableLike). A driver whose `query()` takes the text and the values apart takes a line:
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 declare const client: { query(text: string, values?: unknown[]): Promise<{ rows: any[] }> };
 // ---cut---
 const queryable = {
@@ -165,7 +165,7 @@ Both adapters read each column with `pg`'s parsers ([pg-types](https://github.co
 A test's fake is a `QueryableLike` too, so `run()` takes it with no cast:
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 const answering = (rows: object[]) => ({ query: async () => ({ rows }) });
 

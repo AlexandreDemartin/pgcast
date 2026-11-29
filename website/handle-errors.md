@@ -19,7 +19,7 @@ With `try` and `await`, the `catch` variable is `unknown` under `strict`. `isDat
 
 ```ts twoslash
 // @strict: true
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 import pg from 'pg';
 declare const pool: pg.Pool;
 // ---cut---
@@ -50,7 +50,7 @@ Three refusals a booking can meet on the docs schema, each with its `code` and t
 Each code has its name for `isDatabaseError()`, so one function can give each its answer:
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 import pg from 'pg';
 // ---cut---
 const bookingProblem = (err: pg.DatabaseError) =>
@@ -109,7 +109,7 @@ For a seat that may be taken, ask Postgres not to refuse: [`upsert()` with `doNo
 Log its SQL and values where you catch it, then let the error go on:
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 import type pg from 'pg';
 declare const pool: pg.Pool;
 // ---cut---
@@ -136,7 +136,7 @@ Every one of them, with its page: [Errors pgcast throws before any query](/trans
 A `.catch()` chained on `.run()` misses what the call throws. The type refuses `'desc'`, but a cast lets it through, and `select()` throws "Direction must be ASC/DESC, not 'desc'"<!-- message -->:
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 import type pg from 'pg';
 declare const pool: pg.Pool;
 declare const request: { query: { sort: string } };  // ?sort=desc
@@ -150,7 +150,7 @@ db.select('films', db.all, { order: { by: 'title', direction } })
 Check the value instead of casting it, so that `direction` is one you wrote:
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 import type pg from 'pg';
 declare const pool: pg.Pool;
 declare const request: { query: { sort: string } };  // ?sort=desc
@@ -166,7 +166,7 @@ If a call still throws, inside an `async` function the throw becomes the promise
 The error handler of an app can now tell the three kinds apart, and give each its answer:
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 import pg from 'pg';
 // ---cut---
 function statusOf(err: unknown) {

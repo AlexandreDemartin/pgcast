@@ -16,11 +16,11 @@
     "@electric-sql/pglite": "0.5.13",
     "@shikijs/vitepress-twoslash": "4.6.0",
     "monaco-editor": "0.57.0",
+    "pgcast": "file:..",
     "twoslash": "0.3.9",
     "typescript": "5.9.3",
     "vitepress": "2.0.0-alpha.21",
-    "vue": "3.5.44",
-    "zapatos": "file:.."
+    "vue": "3.5.44"
   },
   "overrides": {
     "dompurify": "3.4.17"

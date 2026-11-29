@@ -1,5 +1,5 @@
 ---
-english: 7124cf19792a
+english: 4a29bee95f77
 ---
 
 # Template SQL
@@ -41,8 +41,8 @@ Un nom hors d’`Interpolations` ne compile pas :
 
 ```ts twoslash
 // @errors: 2345
-import * as db from 'zapatos/db';
-import type * as s from 'zapatos/schema';
+import * as db from 'pgcast/db';
+import type * as s from 'pgcast/schema';
 // ---cut---
 db.sql<s.films.SQL>`SELECT ${'name'} FROM ${'films'}`;
 ```
@@ -177,8 +177,8 @@ Le type les refuse là, et comme valeur d’`insert()` ou d’`update()`, sur ch
 
 ```ts twoslash
 // @errors: 2345
-import * as db from 'zapatos/db';
-import type * as s from 'zapatos/schema';
+import * as db from 'pgcast/db';
+import type * as s from 'pgcast/schema';
 // ---cut---
 db.sql<s.films.SQL>`SELECT * FROM ${'films'} WHERE ${{ title: db.raw("'x'") }}`;
 ```
@@ -197,7 +197,7 @@ Ce que renvoie `raw()`. Un membre qui n’existe que dans le type l’empêche d
 
 ```ts twoslash
 // @errors: 2741
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 const notRaw: db.DangerousRawString = { value: 'x' };
 ```
@@ -631,7 +631,7 @@ type RunResultForSQLFragment<F extends SQLFragment<any, any>>
 Le `RunResult` de `F`, avec `undefined` lu comme `null` : un fragment imbriqué comme valeur de `lateral` ou d’`extras` revient en JSON, où une ligne absente est `null`. Ainsi, le `crew.JSONSelectable | undefined` de `selectOne()` y devient `crew.JSONSelectable | null` :
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 import type pg from 'pg';
 declare const pool: pg.Pool;
 // ---cut---
@@ -669,7 +669,7 @@ interface QueryableLike {
 Ce que prend `run()`, depuis la 6.12.0 : un [`Queryable`](#Queryable), ou le client de n’importe quel autre driver dont `query()` prend l’objet de requête de `pg`, `{ text, values, name? }`, et se résout en un objet dont `rows` contient les lignes, comme le client d’un outil de migration ou le fake d’un test. Il n’a besoin d’aucun cast :
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 const migrationClient = {
   query: async (query: { text: string; values?: unknown[] }) => ({ rows: [] as any[] }),

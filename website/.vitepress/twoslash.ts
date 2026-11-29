@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Alexandre Demartin
 // What Twoslash compiles each example against, shared by the code blocks (config.ts) and the cast panels
-// (cast.data.ts): `zapatos/db` as installed in node_modules (the built library, `file:..`), and the generated
-// `zapatos/schema` and `zapatos/custom`, ambient modules that a user's tsconfig would include. Twoslash reads no
+// (cast.data.ts): `pgcast/db` as installed in node_modules (the built library, `file:..`), and the generated
+// `pgcast/schema` and `pgcast/custom`, ambient modules that a user's tsconfig would include. Twoslash reads no
 // tsconfig, so the generated files go in as extra files of its virtual file system.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -12,7 +12,7 @@ import type { MarkdownOptions } from 'vitepress';
 type Node = { tagName?: string; properties?: Record<string, unknown>; children?: Node[] };
 
 const
-  custom = new URL('../zapatos/custom/', import.meta.url),
+  custom = new URL('../pgcast/custom/', import.meta.url),
   adapter = (name: string) => [fileURLToPath(new URL(`../../adapters/${name}/src/index.ts`, import.meta.url))];
 
 export const twoslashOptions: TwoslashOptions = {
@@ -25,11 +25,11 @@ export const twoslashOptions: TwoslashOptions = {
     },
   },
   extraFiles: {
-    'first-query.d.ts': readFileSync(new URL('../first-query.d.ts', import.meta.url), 'utf8'),
-    'zapatos-schema.d.ts': readFileSync(new URL('../zapatos/schema.d.ts', import.meta.url), 'utf8'),
+    'zapatos-alias.d.ts': readFileSync(new URL('../zapatos-alias.d.ts', import.meta.url), 'utf8'),
+    'pgcast-schema.d.ts': readFileSync(new URL('../pgcast/schema.d.ts', import.meta.url), 'utf8'),
     // custom/ exists only once the schema has a type the generator leaves to the user
     ...Object.fromEntries((existsSync(custom) ? readdirSync(custom) : []).map(file =>
-      [`zapatos-custom-${file}`, readFileSync(new URL(file, custom), 'utf8')])),
+      [`pgcast-custom-${file}`, readFileSync(new URL(file, custom), 'utf8')])),
   },
   // `db` itself says only "import db": no dashed underline under each `db.`
   filterNode: node => !(node.type === 'hover' && /^import \w+$/.test(node.text)),

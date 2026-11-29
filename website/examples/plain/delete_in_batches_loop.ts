@@ -1,5 +1,5 @@
-import * as db from 'zapatos/db';
-import type * as s from 'zapatos/schema';
+import * as db from 'pgcast/db';
+import type * as s from 'pgcast/schema';
 import type pg from 'pg';
 declare const pool: pg.Pool;
 // ---cut---

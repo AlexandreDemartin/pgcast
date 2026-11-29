@@ -1,5 +1,5 @@
 ---
-english: 0de8efdbe18b
+english: c388cbd38021
 description: "Quand aucun raccourci n’écrit la requête dont vous avez besoin, écrivez-la dans le template sql, et gardez hors de son texte toute valeur venue de l’extérieur."
 ---
 
@@ -34,8 +34,8 @@ Un nom que le type ne connaît pas ne compile pas : une requête qui nomme `scr
 
 ```ts twoslash
 // @errors: 2345
-import * as db from 'zapatos/db';
-import type * as s from 'zapatos/schema';
+import * as db from 'pgcast/db';
+import type * as s from 'pgcast/schema';
 // ---cut---
 db.sql<s.films.SQL>`SELECT * FROM ${'screenings'}`;
 ```
@@ -70,15 +70,15 @@ Le type refuse une chaîne pour `release_year`, qui est un entier, et une clé q
 
 ```ts twoslash
 // @errors: 2345 2353
-import * as db from 'zapatos/db';
-import type * as s from 'zapatos/schema';
+import * as db from 'pgcast/db';
+import type * as s from 'pgcast/schema';
 type Tables = s.films.SQL | s.screenings.SQL | s.cinemas.SQL;
 // ---cut---
 db.sql<s.films.SQL>`SELECT * FROM ${'films'} WHERE ${{ release_year: db.conditions.lt('2000') }}`;
 db.sql<Tables>`SELECT * FROM ${'cinemas'} WHERE ${{ 'cinemas.name': 'The Lantern' }}`;
 ```
 
-`` ${'release_year'} < ${db.param('2000')} ``<!-- tsc: db.sql<import('zapatos/schema').films.SQL>`…` --> compile : `param()` accepte n’importe quelle valeur, et seul Postgres la vérifie. Là où un Whereable ne suffit pas :
+`` ${'release_year'} < ${db.param('2000')} ``<!-- tsc: db.sql<import('pgcast/schema').films.SQL>`…` --> compile : `param()` accepte n’importe quelle valeur, et seul Postgres la vérifie. Là où un Whereable ne suffit pas :
 
 - Dans une jointure, ses clés ne sont pas qualifiées par table : comparez un nom qualifié avec `param()`, comme le fait `listings()` [plus haut](#write-the-query-its-names-interpolated).
 - Une comparaison qui n’oppose pas une colonne à une valeur (deux colonnes, une expression, une ligne de colonnes) reste dans `sql`, avec `param()`.
@@ -88,8 +88,8 @@ Une chaîne seule entre `${…}` est un nom, pas une valeur, donc le type la ref
 
 ```ts twoslash
 // @errors: 2345
-import * as db from 'zapatos/db';
-import type * as s from 'zapatos/schema';
+import * as db from 'pgcast/db';
+import type * as s from 'pgcast/schema';
 // ---cut---
 function filmTitled(title: string) {
   return db.sql<s.films.SQL>`SELECT * FROM ${'films'} WHERE ${'title'} = ${title}`;
@@ -113,8 +113,8 @@ Un objet natif du realm qui exécute pgcast lève une erreur à la compilation, 
 Tout objet sans clé donne `TRUE`, Whereable typé compris : `const where: s.ratings.Whereable = {}`, qui ne reçoit un `film_id` que `if (filmId)`, compile sans erreur en ce même `DELETE`. Vérifiez qu’un filtre n’est pas vide avant un `DELETE` ou un `UPDATE` ([Objets Whereable](/fr/sql-template#whereable)). La vérification ci-dessous attrape `{}`, pas une clé dont la valeur compile en `true`, comme `film_id: db.conditions.isNotIn([])` :
 
 ```ts twoslash
-import * as db from 'zapatos/db';
-import type * as s from 'zapatos/schema';
+import * as db from 'pgcast/db';
+import type * as s from 'pgcast/schema';
 // ---cut---
 function removeRatings(filmId?: number) {
   const where: s.ratings.Whereable = {};
@@ -237,7 +237,7 @@ Certains choix relèvent de la syntaxe, pas des valeurs : un sens de tri, la co
 Tout ce qui atteint `raw()` s’exécute comme du SQL, et son type accepte n’importe quelle chaîne. Donnez-lui le texte d’un appelant, et c’est l’appelant qui écrit votre requête :
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 const title = "x' OR TRUE --";  // from the caller
 db.sql`SELECT ${'title'} FROM ${'films'} WHERE ${'title'} = ${db.raw(`'${title}'`)}`;
@@ -301,8 +301,8 @@ Une colonne que `crew` n’a pas, ou un alias que l’argument de type ne nomme 
 
 ```ts twoslash
 // @errors: 2345
-import * as db from 'zapatos/db';
-import type * as s from 'zapatos/schema';
+import * as db from 'pgcast/db';
+import type * as s from 'pgcast/schema';
 type CrewAndMentors = s.crew.SQL | `crew.${s.crew.Column}` | `mentors.${s.crew.Column}`;
 // ---cut---
 db.sql<CrewAndMentors>`SELECT ${'mentors.title'} FROM ${'crew'} AS mentors`;

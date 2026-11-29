@@ -33,7 +33,7 @@ The shortcuts return each row as JSON, which writes a point as Postgres prints i
 
 ::: code-group
 
-<<< ./zapatos/custom/PgPoint.d.ts#module{ts} [src/zapatos/custom/PgPoint.d.ts]
+<<< ./pgcast/custom/PgPoint.d.ts#module{ts} [src/pgcast/custom/PgPoint.d.ts]
 
 :::
 
@@ -49,7 +49,7 @@ And the object that Postgres refused no longer compiles, here as a row typed `s.
 
 ```ts twoslash
 // @errors: 2353
-import type * as s from 'zapatos/schema';
+import type * as s from 'pgcast/schema';
 // ---cut---
 const cinema: s.cinemas.Insertable = { name: 'The Harbour Lights', location: { x: 1.5, y: 2.5 } };
 ```
@@ -57,7 +57,7 @@ const cinema: s.cinemas.Insertable = { name: 'The Harbour Lights', location: { x
 From two numbers, build the point in SQL, each number a [parameter](/sql-template#param): this sends `VALUES (point($1, $2), $3)`<!-- probe: db.insert('cinemas', { name: 'The Harbour Lights', location: db.sql`point(${db.param(1.5)}, ${db.param(2.5)})` }) -->, as an `Insertable` value can be any [`sql`](/sql-template#sql) fragment.
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 import type pg from 'pg';
 declare const pool: pg.Pool;
 declare const x: number, y: number;
@@ -104,10 +104,10 @@ To find cinemas at a point, compare with `~=`, Postgres's "same as" for points, 
 
 It gives The Lantern. A Whereable `{ location: '(0.4,1.2)' }` compiles but fails in Postgres with 42883, `operator does not exist: point = unknown`: a point has no `=`.
 
-To name the type in your own code, import `zapatos/custom` as you import `zapatos/schema`:
+To name the type in your own code, import `pgcast/custom` as you import `pgcast/schema`:
 
 ```ts twoslash
-import type * as c from 'zapatos/custom';
+import type * as c from 'pgcast/custom';
 
 const here: c.PgPoint = '(0.5,1)';
 ```
@@ -118,7 +118,7 @@ A domain gets a placeholder too, which holds its base type's `Selectable` type i
 
 ::: code-group
 
-<<< ./zapatos/custom/PgSeat_label.d.ts#module{ts} [src/zapatos/custom/PgSeat_label.d.ts]
+<<< ./pgcast/custom/PgSeat_label.d.ts#module{ts} [src/pgcast/custom/PgSeat_label.d.ts]
 
 :::
 

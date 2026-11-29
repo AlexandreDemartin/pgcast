@@ -1,5 +1,5 @@
-import * as db from 'zapatos/db';
-import type * as s from 'zapatos/schema';
+import * as db from 'pgcast/db';
+import type * as s from 'pgcast/schema';
 import type pg from 'pg';
 declare const pool: pg.Pool;
 // The two functions of « Send the cursor to the client », which the build checks against that block

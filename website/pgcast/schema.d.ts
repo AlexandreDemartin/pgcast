@@ -7,12 +7,12 @@ Copyright (C) 2020 - 2023 George MacKerron
 Released under the MIT licence: see LICENCE file
 */
 
-declare module 'zapatos/schema' {
+declare module 'pgcast/schema' {
 
-  import type * as db from 'zapatos/db';
-  import type * as c from 'zapatos/custom';
+  import type * as db from 'pgcast/db';
+  import type * as c from 'pgcast/custom';
 
-  // got a type error on schemaVersionCanary below? update by running `npx zapatos`
+  // got a type error on schemaVersionCanary below? update by running `npx pgcast`
   export interface schemaVersionCanary extends db.SchemaVersionCanary { version: 104 }
 
 
@@ -1585,4 +1585,9 @@ declare module 'zapatos/schema' {
     "tags": tags.SQL;
   }[T];
 
+}
+
+// pgcast/db's declarations import 'zapatos/schema'
+declare module 'zapatos/schema' {
+  export * from 'pgcast/schema';
 }

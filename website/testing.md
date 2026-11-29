@@ -12,7 +12,7 @@ Three ways to test a function that runs pgcast queries, the most faithful first:
 `programme()` lists a studio's films, oldest first, as lines for a poster. The examples below test it, or a function like it:
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 async function programme(queryable: db.Queryable, studio_id: number) {
   const films = await db.select('films', { studio_id }, {
@@ -83,7 +83,7 @@ Give code that commits the pool and delete what it commits:
 For a function whose job is to turn its input into a query, no database is needed: [`compile()`](/sql-template#compile) gives the `text` and `values` that `run()` would send. `filmSearch()` builds a search from a query string:
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 function filmSearch(params: URLSearchParams) {
   const words = params.get('title'), before = params.get('before');
@@ -132,7 +132,7 @@ Say a migration renames `release_year`: once the generator has run, every fake r
 
 ```ts twoslash
 // @errors: 2353
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 type Films = db.FullSelectReturnTypeForTable<
   'films', ['title', 'release_year'], undefined, undefined, db.SelectResultMode.Many>;
 // ---cut---

@@ -1,5 +1,5 @@
-import * as db from 'zapatos/db';
-import type * as s from 'zapatos/schema';
+import * as db from 'pgcast/db';
+import type * as s from 'pgcast/schema';
 declare function test(name: string, fn: () => void): void;
 declare const assert: { equal(actual: unknown, expected: unknown): void; deepEqual(actual: unknown, expected: unknown): void };
 type Tables = s.films.SQL | s.screenings.SQL | s.cinemas.SQL;

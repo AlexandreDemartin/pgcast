@@ -1,5 +1,5 @@
 ---
-english: daa884f93b37
+english: 610db3af2682
 description: "Un type que le générateur ne sait pas traduire, comme point, et chaque domaine vous arrivent en placeholder dans pgcast/custom, que vous remplissez vous-même."
 ---
 
@@ -38,7 +38,7 @@ Les raccourcis renvoient chaque ligne en JSON, qui écrit un point comme Postgre
 
 ::: code-group
 
-<<< ../zapatos/custom/PgPoint.d.ts#module{ts} [src/zapatos/custom/PgPoint.d.ts]
+<<< ../pgcast/custom/PgPoint.d.ts#module{ts} [src/pgcast/custom/PgPoint.d.ts]
 
 :::
 
@@ -54,7 +54,7 @@ Et l’objet que Postgres refusait ne compile plus, ici dans une ligne typée `s
 
 ```ts twoslash
 // @errors: 2353
-import type * as s from 'zapatos/schema';
+import type * as s from 'pgcast/schema';
 // ---cut---
 const cinema: s.cinemas.Insertable = { name: 'The Harbour Lights', location: { x: 1.5, y: 2.5 } };
 ```
@@ -62,7 +62,7 @@ const cinema: s.cinemas.Insertable = { name: 'The Harbour Lights', location: { x
 À partir de deux nombres, construisez le point en SQL, chaque nombre en [paramètre](/fr/sql-template#param) : cela envoie `VALUES (point($1, $2), $3)`<!-- probe: db.insert('cinemas', { name: 'The Harbour Lights', location: db.sql`point(${db.param(1.5)}, ${db.param(2.5)})` }) -->, car une valeur d’un `Insertable` peut être n’importe quel fragment [`sql`](/fr/sql-template#sql).
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 import type pg from 'pg';
 declare const pool: pg.Pool;
 declare const x: number, y: number;
@@ -109,10 +109,10 @@ Pour trouver les cinémas situés à un point donné, comparez avec `~=`, le «�
 
 Cela donne The Lantern. Un Whereable `{ location: '(0.4,1.2)' }` compile mais échoue dans Postgres avec 42883, `operator does not exist: point = unknown` : un point n’a pas de `=`.
 
-Pour nommer le type dans votre propre code, importez `zapatos/custom` comme vous importez `zapatos/schema` :
+Pour nommer le type dans votre propre code, importez `pgcast/custom` comme vous importez `pgcast/schema` :
 
 ```ts twoslash
-import type * as c from 'zapatos/custom';
+import type * as c from 'pgcast/custom';
 
 const here: c.PgPoint = '(0.5,1)';
 ```
@@ -123,7 +123,7 @@ Un domaine a aussi son placeholder, qui contient le type `Selectable` de son typ
 
 ::: code-group
 
-<<< ../zapatos/custom/PgSeat_label.d.ts#module{ts} [src/zapatos/custom/PgSeat_label.d.ts]
+<<< ../pgcast/custom/PgSeat_label.d.ts#module{ts} [src/pgcast/custom/PgSeat_label.d.ts]
 
 :::
 

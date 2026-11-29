@@ -61,7 +61,7 @@ This is keyset pagination: ask for the rows that come after the last one you sho
 The last row of the page holds its keys, or is `undefined` when the page is empty: then there is no next page.
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 import type pg from 'pg';
 declare const pool: pg.Pool;
 const page = await db.select('films', db.all, {

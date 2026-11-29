@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Copyright (C) 2026 Alexandre Demartin
 // A diagram of catalog-types.md § Postgres describes itself (docs/design/art-direction.md § Diagrams): the generator
-// reads the catalog and writes `zapatos/schema.d.ts`, against which TypeScript then checks your code, with no
+// reads the catalog and writes `pgcast/schema.d.ts`, against which TypeScript then checks your code, with no
 // connection. Drawn top to bottom at 400 units wide, as ValuesFlow.vue; coloured by the theme's tokens (style.css,
 // `.Diagram`). Every fact it shows, the page's text says too, in each language.
 import { computed } from 'vue';
@@ -29,7 +29,7 @@ const
 
         <rect class="box" x=".5" y="160.5" width="399" height="55" rx="10" />
         <text class="label" x="16" y="182">{{ t.writes }}</text>
-        <text class="code" x="16" y="202">zapatos/schema.d.ts</text>
+        <text class="code" x="16" y="202">pgcast/schema.d.ts</text>
 
         <rect class="box" x=".5" y="240.5" width="399" height="55" rx="10" />
         <text class="label" x="16" y="262">{{ t.code }}</text>

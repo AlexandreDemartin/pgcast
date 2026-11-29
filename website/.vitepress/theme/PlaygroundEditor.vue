@@ -61,7 +61,7 @@ self.MonacoEnvironment = {
 typescriptDefaults.setCompilerOptions({
   target: 9,  // ES2022, which Monaco's enum does not name
   module: ModuleKind.ESNext,  // a top-level await, as in the docs' examples
-  moduleResolution: ModuleResolutionKind.NodeJs,  // `zapatos/db` and `pg` from file:///node_modules/, as in a project
+  moduleResolution: ModuleResolutionKind.NodeJs,  // `pgcast/db` and `pg` from file:///node_modules/, as in a project
   esModuleInterop: true,  // `import type pg from 'pg'`, as the docs' `module: preserve` allows
   strict: true,
 });

@@ -12,7 +12,7 @@ db.setConfig(newConfig: NewConfig): Config
 Sets the keys of `newConfig` on the configuration, and leaves the others as they are. There is one configuration per process, shared by `import` and `require`.
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 db.setConfig({
   transactionAttemptsMax: 3,
@@ -30,7 +30,7 @@ db.setConfig({
 
 ```ts twoslash
 // @errors: 2353
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 db.setConfig({ retries: 3 });
 ```
@@ -46,7 +46,7 @@ A copy of the configuration, `transactionRetryDelay` included: `getConfig().tran
 To change the configuration for a while, as tests do, keep the copy and give it back in a `finally`, so that a throw in between, a failing test, still restores it:
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 const saved = db.getConfig();
 db.setConfig({ transactionRetryDelay: { minMs: 0, maxMs: 0 } });
@@ -271,7 +271,7 @@ Called by [`run()`](/sql-template#run) once the query is compiled, before it is 
 - It is not called when compiling throws. If it throws, `run()` rejects, and the query is not sent.
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 db.setConfig({
   queryListener: (query, txnId) =>
@@ -324,7 +324,7 @@ transactionEventListener?: (event: TransactionEvent, txnId?: number) => void
 From 6.12.0. Called by `transaction()` right after [`transactionListener`](#Config.transactionListener), at the same three points, with a [`TransactionEvent`](#TransactionEvent) that holds the message's numbers, and the transaction's id after it. Each listener is called if it is set, the other or not. So a log or a metric reads the kind of event, the code and the attempt as fields, not from the text:
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 db.setConfig({
   transactionEventListener: (event, txnId) =>

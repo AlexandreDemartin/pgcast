@@ -126,7 +126,7 @@ The SQL of the callback's query: [`count()`](/aggregates#count).
   A function that runs in its caller's transaction takes the driver's client as follows.
 
   ```ts twoslash
-  import * as db from 'zapatos/db';
+  import * as db from 'pgcast/db';
   declare const showPool: db.PoolLike<ShowClient>;
   // ---cut---
   type ShowClient = {  // the client of your driver's pool
@@ -166,7 +166,7 @@ If pg reports a block, pgcast leaves your transaction open. Through 7.x, [`trans
 So the caller can still roll back the booking:
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 import type pg from 'pg';
 declare const pool: pg.Pool;
 // ---cut---
@@ -203,7 +203,7 @@ The type refuses a level that is not an `IsolationLevel` (2345), a string includ
 
 ```ts twoslash
 // @errors: 2345
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 import type pg from 'pg';
 declare const pool: pg.Pool;
 // ---cut---
@@ -569,7 +569,7 @@ A function that takes a [`TxnClientForRepeatableRead`](#TxnClientForRepeatableRe
 
 ```ts twoslash
 // @errors: 2345
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 import type pg from 'pg';
 declare const pool: pg.Pool;
 // ---cut---
@@ -583,7 +583,7 @@ await db.readCommitted(pool, txnClient => countBookings(txnClient));
 From 7.0.0. A helper taking a `pg` client at any of the three other read-only levels accepts the client of `serializableRODeferrable()`. For a helper shared with 6.x, use the union `TxnClientForSerializableRO | TxnClientForSerializableRODeferrable` in the example below.
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 import type pg from 'pg';
 declare const pool: pg.Pool;
 // ---cut---
@@ -701,7 +701,7 @@ On the docs schema:
 
 ```ts twoslash
 // @strict: true
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 import type pg from 'pg';
 declare const pool: pg.Pool;
 // ---cut---

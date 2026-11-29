@@ -14,7 +14,7 @@
 
 1. **Nothing in the library**: no change to `src/`, `dependencies` or `exports`. Everything lives in `website/`, with its dev dependencies approved there only (decision 004, § Decision 1).
 2. **Only `/playground` pays**: the other pages load the same bytes as today.
-3. **The same types as the docs**: the TypeScript of the build (5.9.3) and the generated `website/zapatos/schema.d.ts`.
+3. **The same types as the docs**: the TypeScript of the build (5.9.3) and the generated `website/pgcast/schema.d.ts`.
 4. **The SQL is pgcast's own**: the real runtime compiles it, never a copy.
 5. **Nothing leaves the browser**; a shared link never runs on its own.
 6. Maintenance: few packages, pinned exactly; simple big wins over clever glue (skill `simple-big-wins`).
@@ -60,7 +60,7 @@ Run in Chrome and in Node on the docs schema, with no change to `src/`:
 ### `docs/monaco/`
 
 - Not reusable: an AMD build of Monaco 0.44.0 with TypeScript 5.0.2 (`docs/docs.js` loads `./monaco/vs`), plus an older 0.33.0 copy at its root, every language, 214 files.
-- What carries over is the method: `addExtraLib` for each `.d.ts` at a `file:///node_modules/…` path, strict compiler options. Today's bundle is built from `website/node_modules/zapatos` and `website/zapatos/` at docs build, never committed.
+- What carries over is the method: `addExtraLib` for each `.d.ts` at a `file:///node_modules/…` path, strict compiler options. Today's bundle is built from `website/node_modules/pgcast` and `website/pgcast/` at docs build, never committed.
 - It leaves with `docs/index.html` (decision 004, § Decision 6), in its own PR.
 
 ## Options

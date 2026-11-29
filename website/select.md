@@ -99,7 +99,7 @@ SELECT to_json("row_films".*) AS result FROM (SELECT "films".*, "lateral_cast".r
 A `readonly` array, `['id', 'title'] as const` or a `readonly ColumnForTable<T>[]`, gives the same SQL and the same type as a mutable one. With `strictNullChecks`, Zapatos 6.6.1 typed its rows as `never`, which any type accepted; a type that the query does not return is now refused:
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 const columns = ['id', 'title'] as const;
 
@@ -386,7 +386,7 @@ From 6.9.0. One item of [`order`](#order-limit-offset-and-withties): `by`, then 
 In a function generic over `columns` (`C extends ColumnsOption<T>`) or `extras` (`E extends ExtrasOption<T>`), `select()`, `selectOne()` and `selectExactlyOne()` given no `lateral` type each column of their rows as `any` inside that function, as in Zapatos 6.6.1, so a wrong column compiles. That holds with generic `columns` and no `extras` or a generic one, and with a generic `extras` and no `columns`; without `strictNullChecks`, also with generic `columns` and a literal `extras`, or with literal `columns` and a generic `extras`. The function's callers get typed rows. Pass `lateral: undefined`, which changes no SQL, and the rows are typed inside the function in each of these cases: a key of a generic `extras` is then refused as well. A function that passes on a generic `lateral` of its own, or a whole options object typed with `LateralOption<C, …>`, keeps `any`.
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 async function filmCards<C extends db.ColumnsOption<'films'>>(queryable: db.Queryable, columns: C) {
   const loose = await db.select('films', db.all, { columns }).run(queryable);
@@ -413,7 +413,7 @@ async function filmCards<C extends db.ColumnsOption<'films'>>(queryable: db.Quer
 `JSONOnlyColsForTable<T, C> = Pick<JSONSelectableForTable<T>, C[number]>`: a row with only the `columns` (or `returning`) given. It names that row in a signature:
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 type FilmCard = db.JSONOnlyColsForTable<'films', ['id', 'title']>;
 

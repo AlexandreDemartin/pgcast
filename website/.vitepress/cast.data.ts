@@ -8,7 +8,7 @@ import { basename } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createTwoslasher } from 'twoslash';
 import { createMarkdownRenderer, defineLoader } from 'vitepress';
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 import { hoverType, layOut, normalised, shown, typeShown, valuesShown } from './panel.ts';
 import { lineIndents, sqlParameters, syntax } from './syntax.ts';
 import { twoslashOptions } from './twoslash.ts';
@@ -29,7 +29,7 @@ const
 /**
  * The one query that `run` sends to the pool. With no rows to give back, a shortcut that expects one (a single-row
  * `insert`, `count`, `selectExactlyOne`) throws once its query is recorded: that throw is expected, and ignored.
- * An example may call `db.setConfig()`: every example shares this process's `zapatos/db`, so the configuration goes
+ * An example may call `db.setConfig()`: every example shares this process's `pgcast/db`, so the configuration goes
  * back to what it was, each key the example added unset, before the next one runs. `getConfig()` copies one level
  * only, so `transactionRetryDelay` is copied by value: an example may change it in place.
  */
@@ -47,7 +47,7 @@ async function record(run: () => Promise<unknown>, what: string) {
 }
 
 export default defineLoader({
-  watch: ['../examples/*.ts', '../zapatos/schema.d.ts'],
+  watch: ['../examples/*.ts', '../pgcast/schema.d.ts'],
   async load(files) {
     const
       md = await createMarkdownRenderer(process.cwd(), { theme: syntax, codeTransformers: [sqlParameters, lineIndents] }),
@@ -58,7 +58,7 @@ export default defineLoader({
     // Self-checks: each guards against a panel that would show something untrue and still build.
     if (!throws(() => twoslasher('const n: number = ""', 'ts')))
       throw new Error('cast.data.ts: Twoslash let a type error through: check `vfsRoot` in twoslash.ts');
-    const sameName = "import type * as s from 'zapatos/schema';\nconst cinemas: s.cinemas.Selectable[] = [];";
+    const sameName = "import type * as s from 'pgcast/schema';\nconst cinemas: s.cinemas.Selectable[] = [];";
     if (typeOf(twoslasher(sameName, 'ts').nodes, 'cinemas') !== 's.cinemas.Selectable[]')
       throw new Error('cast.data.ts: a panel took the type of another `cinemas` than the `const`: check `typeOf`');
     for (const [what, query] of [

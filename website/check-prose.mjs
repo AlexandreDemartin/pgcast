@@ -8,7 +8,7 @@
 // command whose `@pgcast/pgcast@^N` differs from the target major. Run by `npm run docs:build`.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import ts from 'typescript';
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 import { earlyCloser, fenceClosed, fenceOpened } from './.vitepress/fences.ts';
 
 process.noDeprecation = true;  // a probe may show what pgcast warns about: the warning is not news here
@@ -80,13 +80,13 @@ function pattern(quote) {
 }
 
 /**
- * Each string or template literal of the built `zapatos/db` that can be a message, with 20 characters or more of its
+ * Each string or template literal of the built `pgcast/db` that can be a message, with 20 characters or more of its
  * own; a value it interpolates written `…`. `templates`: the source of each such template literal, between its
  * backticks, `${…}` as written.
  */
 const messages = [], templates = [];
-const dist = new URL('dist/db/', import.meta.resolve('zapatos/db'));
-if (!existsSync(dist)) throw new Error('check-prose.mjs: no zapatos/dist/db: `npm ci && npm run build` at the root');
+const dist = new URL('dist/db/', import.meta.resolve('pgcast/db'));
+if (!existsSync(dist)) throw new Error('check-prose.mjs: no pgcast/dist/db: `npm ci && npm run build` at the root');
 for (const file of readdirSync(dist).filter(file => file.endsWith('.js'))) {
   const visit = node => {
     const literal =
@@ -176,7 +176,7 @@ async function check(page, lines, problems) {
         continue;
       }
       if (!probe) {
-        if (!isMessage(quote)) problems.push(`${where}: "${quote}" is no message of zapatos/db: quote it as it is, ` +
+        if (!isMessage(quote)) problems.push(`${where}: "${quote}" is no message of pgcast/db: quote it as it is, ` +
           '`…` for a value or for text left out');
         continue;
       }

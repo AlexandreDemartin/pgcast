@@ -1,5 +1,5 @@
 // Copyright (C) 2026 Alexandre Demartin
-// Regenerates zapatos/schema.d.ts from schema.sql with pgcast's own generator, as a user would: loads schema.sql into
+// Regenerates pgcast/schema.d.ts from schema.sql with pgcast's own generator, as a user would: loads schema.sql into
 // a temporary database on the server of TEST_DATABASE_URL (the environment, else ../src/.env), runs generate(), then
 // drops the database. Run by `npm run docs:schema`, after the root `npm run build`.
 // With --queries, also regenerate the example rows with the built typegen CLI.
@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
-import { generate } from 'zapatos/generate';
+import { generate } from 'pgcast/generate';
 import { dropOrphanDocsDatabases } from './orphan-databases.mjs';
 
 const envFile = new URL('../src/.env', import.meta.url);
@@ -35,7 +35,6 @@ try {
     db: { connectionString: url },
     outDir: fileURLToPath(new URL('.', import.meta.url)),
     constraintNames: true,
-    moduleNames: 'zapatos',  // the site installs the zapatos alias
   });
   if (process.argv.includes('--queries')) {
     execFileSync(process.execPath, ['../../tools/typegen/dist/cli.js', '--project', '../tsconfig.json'], {
@@ -43,7 +42,7 @@ try {
       env: {
         ...process.env,
         PGCAST_DOCS_DATABASE: url,
-        // The site installs only the zapatos alias. Resolve its scoped core from typegen's peers.
+        // The site installs only the pgcast alias. Resolve its scoped core from typegen's peers.
         NODE_PATH: fileURLToPath(new URL('../tools/typegen/node_modules', import.meta.url)),
       },
       stdio: 'inherit',

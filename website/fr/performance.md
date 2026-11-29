@@ -1,5 +1,5 @@
 ---
-english: 4480ef86292d
+english: e74da2f1d9ef
 ---
 
 # Performance
@@ -84,7 +84,7 @@ Le template [`sql`](/fr/sql-template#sql) ne construit aucun JSON :
 Mesurez la durée de l’appel depuis votre client, ou, à partir de Postgres 17, lancez `EXPLAIN (ANALYZE, SERIALIZE)` sur le texte compilé de la requête :
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 import type pg from 'pg';
 declare const pool: pg.Pool;
 // ---cut---

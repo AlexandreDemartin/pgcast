@@ -9,7 +9,7 @@
 // checks it only against its own setup. If the first `ts twoslash` block under the line is titled with the file
 // (`ts twoslash [src/films.ts]`), it shows the whole file: it must be the join, imports in any order and blank lines
 // aside. The join is checked in memory, with the options of tsconfig.json but `skipLibCheck`, against the built
-// `zapatos/db` and the docs schema. With a page argument, check that page in the consumer in the working directory.
+// `pgcast/db` and the docs schema. With a page argument, check that page in the consumer in the working directory.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,7 +21,7 @@ const
   consumerPage = process.argv[2],
   project = consumerPage ? process.cwd() : root,
   { config } = ts.readConfigFile(join(project, 'tsconfig.json'), ts.sys.readFile),
-  parsed = ts.parseJsonConfigFileContent(consumerPage ? config : { ...config, include: ['zapatos', 'first-query.d.ts'] },
+  parsed = ts.parseJsonConfigFileContent(consumerPage ? config : { ...config, include: ['pgcast', 'zapatos-alias.d.ts'] },
     ts.sys, project),
   options = { ...parsed.options, skipLibCheck: true },  // the preceding tsc checks the declarations in each project
   schemaFiles = parsed.fileNames,

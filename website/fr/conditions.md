@@ -1,5 +1,5 @@
 ---
-english: 7dea4c866572
+english: 8204ed0f825d
 description: "db.conditions regroupe les tests, comparaisons et opérateurs à donner comme valeur d’une clé d’un Whereable, chacun avec le SQL qu’il écrit et ses valeurs."
 ---
 
@@ -35,7 +35,7 @@ Une valeur d’un autre type ne compile pas :
 
 ```ts twoslash
 // @errors: 2322
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 db.select('films', { release_year: db.conditions.eq('1991') });
 ```
@@ -343,7 +343,7 @@ Le type en accepte davantage, et chacune de ces valeurs lève une erreur à la c
 À partir de la 7.0.0, chaque condition accepte un tableau, y compris en lecture seule, dont les éléments ont le même type que ceux de la colonne. Elle accepte aussi une [colonne parente](/fr/sql-template#parent). Pour `films.genres`, de type `text[]`, passez un tableau de chaînes. Avec TypeScript 4.1 ou 5.9, passez les labels d’un enum sous la forme `['director'] as const` ou dans un tableau de type `s.crew_job[]`.
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 db.select('films', { genres: db.conditions.arrayOverlaps(['romance']) });
 // @ts-expect-error genres holds strings
@@ -583,7 +583,7 @@ Une colonne d’un autre type ne compile pas :
 
 ```ts twoslash
 // @errors: 2322
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 db.select('actors', { name: db.conditions.isInSelect('roles', db.all, 'actor_id') });
 ```
@@ -627,7 +627,7 @@ db.conditions.websearchToTsquery<T = TsvectorColumn>(config: string, query: stri
 
 ```ts twoslash
 // @errors: 2322
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 db.select('films', { title: db.conditions.websearchToTsquery('english', 'lanterns') });
 ```
@@ -635,7 +635,7 @@ db.select('films', { title: db.conditions.websearchToTsquery('english', 'lantern
 - **Les autres parseurs** : `to_tsquery()` lit `&`, `|`, `!` et les préfixes, `lant:*`, et lève une erreur de syntaxe sur un `&` isolé saisi par un utilisateur : il n’a donc pas de condition dédiée. Écrivez un fragment `sql`, la configuration castée en `regconfig`, `"title_search" @@ to_tsquery(CAST($1 AS "regconfig"), $2)`<!-- probe: db.sql`${{ title_search: db.sql`${db.self} @@ to_tsquery(${db.param('english', 'regconfig')}, ${db.param('lant:*')})` }}` --> :
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 db.select('films', { title_search: db.sql`${db.self} @@ to_tsquery(${db.param('english', 'regconfig')}, ${db.param('lant:*')})` });
 ```

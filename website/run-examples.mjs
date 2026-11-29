@@ -16,7 +16,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inspect } from 'node:util';
 import pg from 'pg';
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 import { open } from './.vitepress/playground/pglite.ts';
 import { poolOf } from './.vitepress/playground/pool.ts';
 import { dropOrphanDocsDatabases } from './orphan-databases.mjs';
@@ -71,7 +71,7 @@ function declaredNames(source) {
 }
 
 /**
- * Run one example with `pool` set to what it is given. Every example shares this process's `zapatos/db`, so the
+ * Run one example with `pool` set to what it is given. Every example shares this process's `pgcast/db`, so the
  * configuration goes back to what it was before the next, as in `cast.data.ts`. `search` imports it afresh, for a
  * second run: a module runs once per URL.
  */

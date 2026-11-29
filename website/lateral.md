@@ -62,7 +62,7 @@ The `order` still sorts the roles, so the actors come in billing order. With the
 
 ```ts twoslash
 // @errors: 2322
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 db.select('roles', { film_id: 1000 }, {
   columns: ['character'],
@@ -162,8 +162,8 @@ For the whole row of one query, its `columns`, `extras` and laterals together, t
 `db.parent()` takes a column of any table, so a join on the wrong column compiles. Postgres refuses a column the parent doesn't have: `db.parent('billing')` under `films` fails with 42703, "column films.billing does not exist". Give the parent's columns as a type argument, `db.parent<s.films.Column>('id')`, and the type checks the name against them:
 
 ```ts twoslash
-import * as db from 'zapatos/db';
-import type * as s from 'zapatos/schema';
+import * as db from 'pgcast/db';
+import type * as s from 'pgcast/schema';
 // ---cut---
 db.select('films', db.all, {
   lateral: { cast: db.select('roles', { film_id: db.parent<s.films.Column>('id') }) },
