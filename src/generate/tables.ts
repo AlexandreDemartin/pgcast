@@ -214,7 +214,9 @@ export const definitionForRelationInSchema = async (
         // and a relation that names the enum never replaces them
         labelled = inlineEnums && hasEnum,
         // in the enum's own schema, a type already held as `any` keeps that text, in whichever order the relations
-        // are read
+        // are read. A run that shares customTypeHolders, as tsForConfig() does, holds `any` there only for an enum
+        // named `any`, the same text; a caller that shares customTypes alone holds too the `any` that a type of
+        // another schema wrote to a placeholder they share (#42, #1013)
         keepsText = !inlineEnums && hasEnum && ownType === 'any';
 
       if (!keepsText && (labelled || ownImport !== null)) {
