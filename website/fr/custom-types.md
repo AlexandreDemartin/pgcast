@@ -1,5 +1,5 @@
 ---
-english: 25e8fb2ccf8f
+english: 109768c2fc7e
 description: "Un type que le générateur ne sait pas traduire, comme point, et chaque domaine vous arrivent en placeholder dans zapatos/custom, que vous remplissez vous-même."
 ---
 
@@ -211,7 +211,7 @@ await db.insert('films', {
 
 - Le SQL ne change pas : `'12'` part toujours en paramètre, et Postgres le vérifie toujours.
 - Ajoutez une valeur au `CHECK`, lancez le générateur, et l’union la contient : le placeholder ne fait que la nommer.
-- Un placeholder déjà sur le disque, écrit par la 7.x ou modifié, continue de typer la colonne : le générateur ne le réécrit jamais, et le signale à chaque génération. Supprimez-le, et la génération suivante l’écrit en nommant l’union. Un type plus étroit ou « branded » reste à vous de l’y écrire : `certificate & { readonly __brand: 'Certificate' }`.
+- Un placeholder déjà sur le disque, écrit par la 7.x ou modifié, continue de typer la colonne : le générateur ne le réécrit jamais, et le signale à chaque génération tant qu’il contient, aux espaces près, ce qu’a écrit la 7.x, `string` ; un placeholder modifié n’est pas signalé. Supprimez-le, et la génération suivante l’écrit en nommant l’union. Un type plus étroit ou « branded » reste à vous de l’y écrire : `certificate & { readonly __brand: 'Certificate' }`.
 - Ce qu’il lit, et ce qu’il laisse de côté, comme `varchar`, `NULL` parmi les valeurs ou un `CHECK` ajouté `NOT VALID` : [`domainsTypedAsUnions`](/fr/generator#generate.domainsTypedAsUnions).
 
 ### Un domaine `jsonb` {#a-jsonb-domain}

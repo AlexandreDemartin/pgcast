@@ -14,6 +14,9 @@ Candidates for a check, a rule or a skill line.
 - #1024 — a note that greps a file the user edits needs a negative case where the file also holds the right form (both declarations, the old one in a comment), or its advice can create a new error — branch-reviewer
 - #1024 — a claim about `skipLibCheck` holds for `.d.ts` output only; replay it under `outExt: '.ts'` before writing it in a note or a doc — branch-reviewer
 - #1024 — under a load average of 30, rerun the tests a full `npm test` timed out alone before reading them as failures — builder
+- #1021 — replay a "7.x did" claim with each opt-in alone and together, so the change lands in the entry of the opt-in that made it (the wrapped form and qualified ORDER BY came from shortcutsUseJson, not topLevelSelectAsRows) — builder
+- #1021 — the orchestrator's brief and builder-common disagreed on who marks a PR ready; the brief template should state it once (the orchestrator does) — builder
+- #1021 — a check that a generated file is untouched compares it whitespace aside (a CRLF checkout, a formatter's spacing), and a test pins line endings as their own case from the first build — branch-reviewer
 
 ## Minors kept
 
@@ -23,3 +26,6 @@ Minor review defects, each tagged `form` or `defect` (skill `review-comments`), 
 - #1024 `form` — a wording change greps each fragment of a message split across lines, not one line, or a quote is missed — builder
 - #1024 `defect` — replaying a "silent any under skipLibCheck" claim needs the other mode's folder removed and the imports switched first, or the stale schema merges and hides it — branch-reviewer
 - #1024 `form` — `require('<pkg>/package.json')` throws when `exports` doesn't list it; a probe reads the file by its path under `node_modules` — branch-reviewer
+- #1021 `defect` — a placeholder whose line endings an editor turned to CRLF counts as edited and gets no note (pinned by a test, flagged under Look at) — builder
+- #1021 `form` — the brief missed custom-types.md's line describing the placeholder note; the wording sweep found it — builder
+- #1021 `defect` — whitespace aside treats a line break as a space, so a break put inside a placeholder's trailing `//` comment (which then fails to compile) still counts as untouched; left as is, the compile error shows it — branch-reviewer
