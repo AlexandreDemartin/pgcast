@@ -24,7 +24,7 @@ The goal is the last mile: the conditions Postgres offers and raw SQL each get a
 A film and its cast: the `films` and `roles` tables, where `roles.film_id` references `films.id`. The TypeScript you write:
 
 ```typescript
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 import pool from './pgPool';
 
 const films = await db.select('films', db.all, {
@@ -36,7 +36,7 @@ const films = await db.select('films', db.all, {
 }).run(pool);
 ```
 
-It uses the `zapatos/*` names. Installed under the `pgcast` alias, with `moduleNames: 'pgcast'` ([Install](#install)), it imports `pgcast/db` and `pgcast/schema` instead.
+It imports `pgcast/db`, with pgcast installed under the `pgcast` alias ([Install](#install)). A project switching from Zapatos keeps the `zapatos` alias and its `zapatos/*` imports, with `moduleNames: 'zapatos'` from 8.0.
 
 The SQL it runs, in one round trip:
 
@@ -58,7 +58,7 @@ FROM (
 -- values: []
 ```
 
-The type you get, with no annotation (`s` is `zapatos/schema`, the generated module):
+The type you get, with no annotation (`s` is `pgcast/schema`, the generated module):
 
 ```typescript
 const films: (s.films.JSONSelectable & { cast: s.roles.JSONSelectable[] })[]
@@ -69,7 +69,7 @@ const films: (s.films.JSONSelectable & { cast: s.roles.JSONSelectable[] })[]
 ## Install
 
 - `pg` is required. From 7.0, projects that check types must [declare any missing dev dependencies](https://pgcast.dev/install#requirements) (`typescript` 4.1 or later and `@types/pg`). pgcast still reads `zapatosconfig.json`.
-- From 6.7.0, a new project installs pgcast under its own name, `npm install pgcast@npm:@pgcast/pgcast pg` (`pnpm add pgcast@npm:@pgcast/pgcast pg`, `yarn add pgcast@npm:@pgcast/pgcast@^8 pg`, `bun add pgcast@npm:@pgcast/pgcast@^8 pg`), sets the generator's [`moduleNames: 'pgcast'`](https://pgcast.dev/generator#generate.moduleNames) in `pgcastconfig.json`, and imports `pgcast/db` and `pgcast/schema` ([decision 002](https://github.com/AlexandreDemartin/pgcast/blob/master/docs/decisions/002-module-names.md)). 6.6.2 ignores the option and the file. Installed as plain `@pgcast/pgcast`, neither name resolves.
+- From 6.7.0, a new project installs pgcast under its own name, `npm install pgcast@npm:@pgcast/pgcast pg` (`pnpm add pgcast@npm:@pgcast/pgcast pg`, `yarn add pgcast@npm:@pgcast/pgcast@^8 pg`, `bun add pgcast@npm:@pgcast/pgcast@^8 pg`), and imports `pgcast/db` and `pgcast/schema`, the generator's default from 8.0.0; through 7.x, it set [`moduleNames: 'pgcast'`](https://pgcast.dev/generator#generate.moduleNames) in `pgcastconfig.json` ([decision 002](https://github.com/AlexandreDemartin/pgcast/blob/master/docs/decisions/002-module-names.md)). 6.6.2 ignores the option and the file. Installed as plain `@pgcast/pgcast`, neither name resolves.
 - From 6.8.0, `npx pgcast --check` compares the files the generator would write with yours and writes nothing, for CI: it exits with code 1 if one differs or is missing ([`--check`](https://pgcast.dev/generator#check)).
 
 Coming from Zapatos 6.6.1, pgcast 6.x or 7.x? Follow the [migration guides](https://pgcast.dev/switching).
@@ -91,7 +91,7 @@ Coming from Zapatos 6.6.1, pgcast 6.x or 7.x? Follow the [migration guides](http
 
 ## Documentation
 
-pgcast's documentation, in English and French: <https://pgcast.dev/>, built from `master`. A tutorial, a reference with an entry for every export of `zapatos/db` and every option, how-to guides, recipes and explanations.
+pgcast's documentation, in English and French: <https://pgcast.dev/>, built from `master`. A tutorial, a reference with an entry for every export of `pgcast/db` and every option, how-to guides, recipes and explanations.
 
 ## Roadmap
 

@@ -7,17 +7,17 @@ Run [pgcast](https://pgcast.dev/)'s queries and transactions on a [PGlite](https
 ## Install
 
 ```sh
-npm install zapatos@npm:@pgcast/pgcast@^7 pg @pgcast/adapter-pglite @electric-sql/pglite
+npm install pgcast@npm:@pgcast/pgcast@^8 pg @pgcast/adapter-pglite @electric-sql/pglite
 ```
 
-For `pgcast/db`, install `pgcast@npm:@pgcast/pgcast@^7` in place of the `zapatos` alias. Set [`moduleNames`](https://pgcast.dev/generator#generate.moduleNames) to `"pgcast"`. Generate the types from a Postgres database with your schema. The adapter imports neither pgcast nor PGlite. Its types fit either alias.
+Switching from Zapatos, install `zapatos@npm:@pgcast/pgcast@^8` in place of the `pgcast` alias, set [`moduleNames`](https://pgcast.dev/generator#generate.moduleNames) to `"zapatos"`, and import `zapatos/db`. Generate the types from a Postgres database with your schema. The adapter imports neither pgcast nor PGlite. Its types fit either alias.
 
 ## Use
 
 ```ts
 import { PGlite } from '@electric-sql/pglite';
-import * as db from 'zapatos/db';
-import type * as s from 'zapatos/schema';
+import * as db from 'pgcast/db';
+import type * as s from 'pgcast/schema';
 import { asPool } from '@pgcast/adapter-pglite';
 
 const pglite = await PGlite.create();  // in memory; or a directory, or 'idb://cinema' in a page
@@ -43,11 +43,11 @@ await db.serializable(pool, async txn => {
 - `run(pool)` sends each query as `pg` sends it, through `execProtocol()`: with no value and no name, a simple `Query`, which may hold several statements; otherwise `Parse`, `Bind`, `Describe`, `Execute` and `Sync`. `.prepared(name)` parses the query once on that PGlite, as `pg` does once on a connection, whichever `asPool()` gave the pool; an empty name is no name, as in `pg`.
 - `COPY … FROM STDIN` gets `pg`'s answer, a `CopyFail`, so it rejects with 57014 and the next query runs.
 - The pool has the PGlite's one connection. `transaction()` and its shortcuts (`serializable()`…) take it with `connect()`, in turn, run `START TRANSACTION`, the callback and `COMMIT` on it, retry on a 40001 or a 40P01, and `release()` it at the end. A query on the pool waits for that connection. [Native PGlite calls](#how-it-differs-from-pg) can run before the adapter releases it.
-- In a page, the adapter imports no Node built-in, but `pg`'s parser for a `bytea` reads a global `Buffer` as it loads. For `zapatos/db` too, follow [In a page](#in-a-page).
+- In a page, the adapter imports no Node built-in, but `pg`'s parser for a `bytea` reads a global `Buffer` as it loads. For `pgcast/db` too, follow [In a page](#in-a-page).
 
 ## In a page
 
-`zapatos/db` is written for Node. Bundled for a browser as it is, it fails: it imports `pg` for `instanceof pg.Pool`, and `pg` needs `net`, `tls`, `dns` and `global`. It also reads `Buffer` at import (`toBuffer()`, `Buffer.isBuffer` and `Buffer.byteLength`), and PGlite's `bytea` needs a complete one. This recipe gives it both:
+`pgcast/db` is written for Node. Bundled for a browser as it is, it fails: it imports `pg` for `instanceof pg.Pool`, and `pg` needs `net`, `tls`, `dns` and `global`. It also reads `Buffer` at import (`toBuffer()`, `Buffer.isBuffer` and `Buffer.byteLength`), and PGlite's `bytea` needs a complete one. This recipe gives it both:
 
 ```ts
 // buffer-global.ts
@@ -56,7 +56,7 @@ globalThis.Buffer = Buffer;
 ```
 
 ```ts
-// pg-stub.ts: the two classes zapatos/db tests with instanceof; the adapter's pool never is one
+// pg-stub.ts: the two classes pgcast/db tests with instanceof; the adapter's pool never is one
 export class Pool {}
 export class Client {}
 ```
@@ -64,7 +64,7 @@ export class Client {}
 ```ts
 // main.ts: Buffer first, so that the modules after it find it
 import './buffer-global';
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 import { PGlite } from '@electric-sql/pglite';
 import { asPool } from '@pgcast/adapter-pglite';
 
@@ -77,9 +77,9 @@ esbuild main.ts --bundle --platform=browser --format=esm --external:node:module 
 cp node_modules/@electric-sql/pglite/dist/{pglite.wasm,initdb.wasm,pglite.data} .
 ```
 
-Load `out.js` with `<script type="module">` from the folder of PGlite's three files, where PGlite finds them; to serve them elsewhere, pass them to `PGlite.create()` ([PGlite's esbuild notes](https://pglite.dev/docs/bundler-support#esbuild)). `--external:node:module` keeps PGlite's import of it, which runs only in Node. Any bundler that aliases `pg` does the same for `zapatos/db`.
+Load `out.js` with `<script type="module">` from the folder of PGlite's three files, where PGlite finds them; to serve them elsewhere, pass them to `PGlite.create()` ([PGlite's esbuild notes](https://pglite.dev/docs/bundler-support#esbuild)). `--external:node:module` keeps PGlite's import of it, which runs only in Node. Any bundler that aliases `pg` does the same for `pgcast/db`.
 
-Tested: these blocks as written, the page served over http to Chrome 157, then a transaction with a parameter, an insert and a `bytea` read on `idb://cinema`, with esbuild 0.28.2, `buffer` 6.0.3, PGlite 0.5.16 and pgcast 7.1.1. `npm run check:browser` checks the `zapatos/db` part on each change: `db.mjs` and the adapter bundled by Vite with `pg` aliased, then the same transaction on a PGlite made in Node, given Node's `Buffer` and no `process` nor `require`.
+Tested: these blocks as written, but for `zapatos/db` in place of `pgcast/db`, the page served over http to Chrome 157, then a transaction with a parameter, an insert and a `bytea` read on `idb://cinema`, with esbuild 0.28.2, `buffer` 6.0.3, PGlite 0.5.16 and pgcast 7.1.1. `npm run check:browser` checks the `pgcast/db` part on each change: `db.mjs` and the adapter bundled by Vite with `pg` aliased, then the same transaction on a PGlite made in Node, given Node's `Buffer` and no `process` nor `require`.
 
 - With no alias, the bundle imports Node's `net`, `tls`, `dns`, `fs`, `crypto`… With the alias and no `Buffer`, loading throws `Buffer is not defined`.
 - A partial `Buffer` is not enough: one with no working `Buffer.from` fails on a `bytea` (the playground's stand-in throws there on purpose).
