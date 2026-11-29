@@ -1877,6 +1877,22 @@ it('runs a select with punctuation in its alias and filter in both forms', async
   }
 });
 
+// #1010: the name goes to pg beside the text, never in it; nested, the fragment leaves it to the outer query
+it('runs a fragment prepared under a hostile name alone, then nested, on one connection', async () => {
+  const closing = `x'; UPDATE users SET display_name = 'i'; --`;  // under 63 bytes, which Postgres keeps of a name
+  for (const [i, name] of [`a"b`, `a'b`, closing, 'a--b', 'a/*b', 'a$1b', 'a\\b'].entries()) {
+    const
+      q = sql<db.SQL, { id: number }[]>`SELECT ${'id'} FROM ${'users'} WHERE ${{ display_name: 'Ada' }}`.prepared(`${name}_${i}`),
+      nested = sql`SELECT ${param(1)}::int AS n, (${q}) AS id`;
+    expect(nested.compile().values.length).toBeGreaterThan(0);
+    expect([await q.run(t.client), await nested.run(t.client), await sql`${q}`.run(t.client), await q.run(t.client)])
+      .toEqual([[{ id: 1 }], [{ n: 1, id: 1 }], [{ id: 1 }], [{ id: 1 }]]);
+    expect(await adaName(t.client)).toBe('Ada');
+    const prepared = await t.client.query('SELECT name, statement FROM pg_prepared_statements WHERE name = $1', [`${name}_${i}`]);
+    expect(prepared.rows).toEqual([{ name: `${name}_${i}`, statement: q.compile().text }]);
+  }
+});
+
 describe('a hostile string as columns or returning, past the type', () => {
   it('is one statement, its characters one column each: run() rejects with 42703 on the first, as in Zapatos 6.6.1', async () => {
     // read by index, as 6.6.1's mapWithSeparator() read it (#958); each key is a parameter, so pg sends one statement,

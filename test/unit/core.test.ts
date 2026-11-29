@@ -1342,6 +1342,13 @@ describe('SQLFragment', () => {
     `);
   });
 
+  // #1010: a fragment compiled on its own sends its name; null, as undefined, is no result handed in
+  it('prepared(): compile(null) and compile(undefined) compile on their own, with the name', () => {
+    const q = sql`SELECT ${param(1)}`.prepared('mine');
+    expect(q.compile(null as any)).toEqual({ text: 'SELECT $1', values: [1], name: 'mine' });
+    expect(q.compile(undefined)).toEqual({ text: 'SELECT $1', values: [1], name: 'mine' });
+  });
+
   it('noop: a comment is prepended to the text', () => {
     const q = sql`SELECT 1`;
     q.noop = true;

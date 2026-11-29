@@ -584,7 +584,7 @@ The values are parameters, not part of the text, so one name serves every call o
 
 A name stands for one text: on a connection that has prepared `'p'`, a fragment of another text named `'p'` makes `pg` reject with "Prepared statements must be unique - 'p' was used for a different statement".
 
-A template, lateral or extras query can inherit the name of a prepared select it embeds. To run both texts on one connection, give the enclosing query its own name.
+From 8.1.0, only the fragment you run sends its name. A query that nests a prepared fragment is not itself prepared, even when its text is the fragment's: it runs as any query with its values does. A template, lateral or extras query that nests a prepared fragment, or a copy of it, runs unnamed, `` db.sql`${p}` `` included, unless you call `prepared()` on it too. Before, it went under the nested name, which `pg` rejected once that fragment had run on the connection.
 
 ### `copy()` {#copy}
 

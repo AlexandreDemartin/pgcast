@@ -561,9 +561,14 @@ export class SQLFragment<RunResult = pg.QueryResult['rows'], Constraint = never>
   /**
    * Compile this query, returning a `{ text: string, values: any[] }` object
    * that could be passed to the `pg` query function. Arguments are generally
-   * only passed when the function calls itself recursively.
+   * only passed when the function calls itself recursively. The `name` set by
+   * `prepared()` is the query's only when it compiles on its own: nested in
+   * another, a fragment leaves the name to the outer query's `prepared()`.
    */
-  compile = (result: SQLQuery = { text: '', values: [] }, parentTable?: string, currentColumn?: Column) => {
+  compile = (result?: SQLQuery, parentTable?: string, currentColumn?: Column) => {
+    // a name stands for one text, and a nested fragment's text is not the outer query's (#1010)
+    const alone = result == null;
+    if (result == null) result = { text: '', values: [] };
     if (this.parentTable) parentTable = this.parentTable;
 
     if (this.noop) result.text += "/* marked no-op: won't hit DB unless forced -> */ ";
@@ -573,7 +578,7 @@ export class SQLFragment<RunResult = pg.QueryResult['rows'], Constraint = never>
       result.text += this.literals[i];
     }
 
-    if (this.preparedName != null) result.name = this.preparedName;
+    if (alone && this.preparedName != null) result.name = this.preparedName;
 
     return result;
   };
