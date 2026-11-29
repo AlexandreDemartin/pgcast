@@ -9,7 +9,17 @@ What the agents returned during the chapter and what waits for its end. Written 
 ## Learnings
 
 Candidates for a check, a rule or a skill line.
+- #1024 — a replay harness that turns `import.meta.url` into a path uses `fileURLToPath`: `URL.pathname` keeps `%20`, writes outside the project on a path with a space, and fakes a result — builder, branch-reviewer
+- #1024 — a CLI replay adds one rerun after the documented manual step (a move, an uninstall), or the "each run" notes and lost bin links never show — builder
+- #1024 — a note that greps a file the user edits needs a negative case where the file also holds the right form (both declarations, the old one in a comment), or its advice can create a new error — branch-reviewer
+- #1024 — a claim about `skipLibCheck` holds for `.d.ts` output only; replay it under `outExt: '.ts'` before writing it in a note or a doc — branch-reviewer
+- #1024 — under a load average of 30, rerun the tests a full `npm test` timed out alone before reading them as failures — builder
 
 ## Minors kept
 
 Minor review defects, each tagged `form` or `defect` (skill `review-comments`), taken up by the end-of-chapter review.
+- #1024 `defect` — a scripted CHANGELOG edit doubled a bracket because its anchor string ended inside the link's syntax; an anchor ends before the next syntax token — builder
+- #1024 `defect` — a commit went in with one test red because `; echo exit $?` sat between the test run and the `&&` chain; gate a commit on the test's own exit — builder
+- #1024 `form` — a wording change greps each fragment of a message split across lines, not one line, or a quote is missed — builder
+- #1024 `defect` — replaying a "silent any under skipLibCheck" claim needs the other mode's folder removed and the imports switched first, or the stale schema merges and hides it — branch-reviewer
+- #1024 `form` — `require('<pkg>/package.json')` throws when `exports` doesn't list it; a probe reads the file by its path under `node_modules` — branch-reviewer
