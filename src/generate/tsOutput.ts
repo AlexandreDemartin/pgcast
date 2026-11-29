@@ -518,14 +518,30 @@ const tsForQueries = async (config: CompleteConfig, queryFn: (q: pg.QueryConfig)
     dbTypes = Object.keys(customTypes).filter(name => /^db\.(?!PostgresInterval\b)/.test(customTypes[name])),
     unimportedNames = names === 'zapatos' ? [...enumTypes, ...dbTypes].sort() : [],
     unimported = sourceFilesForCustomTypes(Object.fromEntries(unimportedNames.map(name => [name, customTypes[name]])),
-      names, {}, new Set(), baseType => baseType === 'db.JSONValue');
+      names, {}, new Set(), baseType => baseType === 'db.JSONValue'),
+    // a domain's placeholder naming an enum of its relation's schema with a capital letter, with no import, as Zapatos
+    // 6.6.1 wrote it (#444): unless a global type takes the name, and those the declarations name do, it fails to
+    // compile. One the declarations take there clashes with them, which warnAboutEnumsNamedAsTypes() notes
+    scopes = new Map(schemaData.map(({ enumScope }) => [enumScope.schema, enumScope])),
+    capitalised = Object.keys(customTypes).sort().flatMap(name => {
+      const
+        type = enumOf(name),
+        scope = scopes.get(String(customTypeHolders[name]?.relation).split('\0')[0]),
+        enumName = scope?.enums.find(own => tsIdentifier(own, 'type') === type);
+      if (scope === undefined || enumName === undefined || customTypeImports[name] || unionNames.has(name) ||
+        type === type.toLowerCase() || unqualifiedTypes.includes(type) ||
+        (scope.unprefixed ? declaredAtTopLevel : declaredInNamespace).has(type)) return [];
+      return [{ name, type: customTypes[name], enumType: type, label: `"${scope.schema}"."${enumName}"`,
+        qualified: scope.unprefixed ? type : `${tsIdentifier(scope.schema, 'namespace')}.${type}`,
+        imports: scope.unprefixed && name !== type }];
+    });
   // as 6.10.0 wrote them: with the import of a placeholder's own name, which a type of zapatos/schema may take too; and
   // as Zapatos 6.6.1 and 7.x by default wrote them, holding the base type
   warnAboutPlaceholdersOnDisk(unionPlaceholders, customTypeSourceFiles, config,
     sourceFilesForCustomTypes(customTypes, names, customTypeImports, new Set()),
     sourceFilesForCustomTypes(Object.fromEntries(unionPlaceholders.map(([name]) => [name, 'string'])), names, {}, new Set()),
     unimportedNames.map(name =>
-      [name, customTypes[name], unimported[name], enumTypes.includes(name) ? enumOf(name) : ''] as const));
+      [name, customTypes[name], unimported[name], enumTypes.includes(name) ? enumOf(name) : ''] as const), capitalised);
   warnAboutLeftOutPlaceholdersOnDisk(leftOutOnDisk, config);
 
   return { ts, customTypeSourceFiles };

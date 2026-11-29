@@ -87,12 +87,15 @@ export const unionTypesForDomains = (unions: DomainUnion[], schemaPrefix: string
  * to compile (TS2440). Then each that names a db type or an enum with no import, as Zapatos 6.6.1 wrote it (`unimported`,
  * by name, with the enum it would import, or none for db), which fails to compile (TS2503; TS2304, or TS2552 where a
  * type of a close name is in scope). Whitespace aside, so that a CRLF checkout or a formatter's spacing leaves it
- * untouched; any other change, a formatter's quotes included, makes it the user's.
+ * untouched; any other change, a formatter's quotes included, makes it the user's. Then each, fresh or as generated,
+ * that names an enum with a capital letter with no import, as Zapatos 6.6.1 and pgcast still write it (`capitalised`),
+ * which fails to compile (TS2304; TS2456 under the enum's own name) unless a global type takes the name.
  */
 export const warnAboutPlaceholdersOnDisk = (placeholders: (readonly [name: string, domain: string, union: string])[],
   files: Record<string, string>, config: CompleteConfig, importing: Record<string, string>,
   untouched: Record<string, string>,
-  unimported: (readonly [name: string, type: string, text: string, enumName: string])[]) => {
+  unimported: (readonly [name: string, type: string, text: string, enumName: string])[],
+  capitalised: CapitalisedEnumPlaceholder[] = []) => {
   const
     warn = config.warningListener === true ? console.log : config.warningListener || (() => void 0),
     names = moduleNamesOf(config),
@@ -124,7 +127,23 @@ export const warnAboutPlaceholdersOnDisk = (placeholders: (readonly [name: strin
       `to compile (${code}), and under skipLibCheck its columns are ${type.endsWith('[]') ? 'any[]' : 'any'}. Add ` +
       `${line} inside its declare module, or delete it: the next run writes it with that import.`);
   }
+
+  for (const { name, type, enumType, label, qualified, imports } of capitalised) {
+    const file = fileOf(name), text = onDisk(file), self = name === enumType;
+    if (text !== undefined && text !== bare(files[name])) continue;
+    warn(`Note: the placeholder ${file} names enum ${label} as ${type} with no import of ${names}/schema, as Zapatos ` +
+      `6.6.1 did: it fails to compile (${self ? 'TS2456' : 'TS2304, or TS2552 where a type of a close name is in scope'}), ` +
+      `and under skipLibCheck its columns are ${type.endsWith('[]') ? 'any[]' : 'any'}${self ? '' :
+        ', unless a global type takes that name'}. ` + (imports ?
+      `Add import type { ${enumType} } from '${names}/schema'; inside its declare module.` :
+      `Change ${type} there to import('${names}/schema').${qualified}${type.endsWith('[]') ? '[]' : ''}.`));
+  }
 };
+
+/** A domain's placeholder that names an enum with a capital letter, `enumType`, with no import (`imports` if it can). */
+export interface CapitalisedEnumPlaceholder {
+  name: string; type: string; enumType: string; label: string; qualified: string; imports: boolean;
+}
 
 /** A domain left out of the unions, its placeholder `name`, what its union's name is now, and what a run writes. */
 export interface LeftOutDomain {

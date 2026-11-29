@@ -1730,6 +1730,11 @@ ${imports.map(line => `  ${line}\n`).join('')}  export type ${type};  // replace
         `"${schema}"."${name}" is named ${name} in TypeScript, which ${module} declares in each relation's namespace ` +
         `there, so the relation's type takes its place: ${what}` + rename(schema, name),
       onlyCols = 'its columns fail to compile (TS2314), and under skipLibCheck are any',
+      // a domain's placeholder over one the declarations do not take, as Zapatos 6.6.1 wrote it (#1044)
+      unimported = (schema: string, name: string, placeholder: string, fix: string) => `Note: the placeholder ` +
+        `${join('src/zapatos/custom', placeholder)}.d.ts names enum "${schema}"."${name}" as ${name} with no import of ` +
+        `zapatos/schema, as Zapatos 6.6.1 did: it fails to compile (TS2304, or TS2552 where a type of a close name is ` +
+        `in scope), and under skipLibCheck its columns are any, unless a global type takes that name. ${fix}`,
       typedBy = (name: string) => `its columns are typed by their relation's ${name}`,
       inNamespace = (module?: string) => [declared('enum_names', 'AllTablesAndViews', module),
         inRelations('enum_names', 'OnlyCols', onlyCols, module), inRelations('enum_names', 'SQL', typedBy('SQL'), module),
@@ -1750,10 +1755,13 @@ ${imports.map(line => `  ${line}\n`).join('')}  export type ${type};  // replace
       ['a schema with no relation', { schemas: { enum_norel: all } }, [declared('enum_norel', 'Table')]],
       ['a schema with no relation, at the top level', { schemas: { enum_norel: all }, unprefixedSchema: 'enum_norel' },
         [declared('enum_norel', 'Table')]],
-      ['a schema of other names', { schemas: { enum_twin: all } }, []],
-      ['a schema whose relations name none', { schemas: { enum_unused: all } }, []],
+      ['a schema of other names', { schemas: { enum_twin: all } }, [unimported('enum_twin', 'XTable', 'PgRating_d',
+        `Change XTable there to import('zapatos/schema').enum_twin.XTable.`)]],
+      ['a schema whose relations name none', { schemas: { enum_unused: all } }, [unimported('enum_unused', 'SQL', 'PgQ_d',
+        `Change SQL there to import('zapatos/schema').enum_unused.SQL.`)]],
       ['a schema whose relations name none, at the top level', { schemas: { enum_unused: all },
-        unprefixedSchema: 'enum_unused' }, []],
+        unprefixedSchema: 'enum_unused' }, [unimported('enum_unused', 'SQL', 'PgQ_d',
+        `Add import type { SQL } from 'zapatos/schema'; inside its declare module.`)]],
       ['a schema that names them by an array and under domains', { schemas: { enum_deep: all } },
         [inRelations('enum_deep', 'OnlyCols', onlyCols), inRelations('enum_deep', 'SQL', typedBy('SQL'))]],
     ])('notes each one %s', async (_, config, notes) => {
@@ -1857,8 +1865,15 @@ ${imports.map(line => `  ${line}\n`).join('')}  export type ${type};  // replace
       CREATE SCHEMA grid_self_d;
       CREATE TYPE grid_self."Mood" AS ENUM ('z');
       CREATE DOMAIN grid_self_d."Mood" AS grid_self."Mood";
-      CREATE TABLE grid_self.films (id int PRIMARY KEY, x grid_self_d."Mood");`));
-    afterAll(() => t.pool.query(`DROP SCHEMA ${grid.map(([, , schema]) => schema).join(', ')}, grid_self, grid_self_d CASCADE`));
+      CREATE TABLE grid_self.films (id int PRIMARY KEY, x grid_self_d."Mood");
+      -- a global type the declarations name, which compiles
+      CREATE SCHEMA grid_date;
+      CREATE TYPE grid_date."Date" AS ENUM ('z');
+      CREATE DOMAIN grid_date.d AS grid_date."Date";
+      CREATE DOMAIN grid_date.da AS grid_date."Date"[];
+      CREATE TABLE grid_date.films (id int PRIMARY KEY, x grid_date.d, xs grid_date.da);`));
+    afterAll(() => t.pool.query(`DROP SCHEMA ${grid.map(([, , schema]) => schema).join(', ')}, grid_self, grid_self_d, ` +
+      'grid_date CASCADE'));
 
     const placeholderNote = (schema: string, name: string, placeholder: string, type: string, unprefixed: boolean,
       names = 'zapatos') => {
@@ -1870,7 +1885,7 @@ ${imports.map(line => `  ${line}\n`).join('')}  export type ${type};  // replace
       return `Note: the placeholder ${join('src', names, 'custom', placeholder)}.d.ts names enum "${schema}"."${name}" ` +
         `as ${type} with no import of ${names}/schema, as Zapatos 6.6.1 did: it fails to compile (` +
         (self ? 'TS2456' : 'TS2304, or TS2552 where a type of a close name is in scope') + `), and under skipLibCheck ` +
-        `its columns are ${any}, unless a global type takes that name. ${fix}`;
+        `its columns are ${any}${self ? '' : ', unless a global type takes that name'}. ${fix}`;
     };
     const sqlNote = (schema: string, what: string, names = 'zapatos') => `Note: enum "${schema}"."SQL" is named SQL in ` +
       `TypeScript, which ${names}/schema declares in each relation's namespace there, so the relation's type takes its ` +
@@ -1903,6 +1918,11 @@ ${imports.map(line => `  ${line}\n`).join('')}  export type ${type};  // replace
       expect(await warningsOf({ schemas: { grid_self: all }, customTypesTransform: 'my_type', ...scope }))
         .toContain(placeholderNote('grid_self', 'Mood', 'Mood', 'Mood', unprefixed));
     });
+
+    it.each([{}, { unprefixedSchema: 'grid_date' }])('leaves one named as a global type the declarations name, %o',
+      async scope => {
+        expect(await warningsOf({ schemas: { grid_date: all }, ...scope })).toEqual([]);
+      });
 
     // on disk: one as generated, whitespace aside, is noted; an edited one is the user's
     it('notes it on disk as generated, whitespace aside, and not once edited', async () => {
