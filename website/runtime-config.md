@@ -245,7 +245,7 @@ Through 7.x, `false` applied `Number()` to the result, without a warning: an emp
 
 From 7.3.0 through 7.x, the default was `false`. From 8.0.0, the key is removed and pgcast always behaves as `true` ([8.0 migration](/switching#from-8-0-shortcutsUseJson)).
 
-[`select()`](/select#select), [`selectOne()`](/select#selectOne), [`selectExactlyOne()`](/select#selectExactlyOne) and [`selectRows()`](/select#selectRows) build each row with `to_json` and `json_build_object`, and `select()` its array with `json_agg`: `to_json("films".*)`<!-- probe: db.select('films', db.all) -->. So do [`insert()`](/insert#insert), [`upsert()`](/insert#upsert), [`update()`](/insert#update) and [`deletes()`](/insert#deletes) in their `RETURNING`. The SQL of each: [reads](/select#json-functions) and [writes](/insert#json-functions).
+[`select()`](/select#select), [`selectOne()`](/select#selectOne), [`selectExactlyOne()`](/select#selectExactlyOne) and [`selectRows()`](/select#selectRows) build each row with `to_json` and `json_build_object`, and a nested `select()` its array with `json_agg`: `to_json("films".*)`<!-- probe: db.select('films', db.all) -->. So do [`insert()`](/insert#insert), [`upsert()`](/insert#upsert), [`update()`](/insert#update) and [`deletes()`](/insert#deletes) in their `RETURNING`. The SQL of each: [reads](/select#json-functions) and [writes](/insert#json-functions).
 
 Through 7.x, `false` built them with their `jsonb` twins, which parse and sort the JSON: on 1000 studios with a `lateral` of 20 films each, 110 ms in place of 37 ([decision 018](https://github.com/AlexandreDemartin/pgcast/blob/master/docs/decisions/018-json-output.md)). What code written for `false` sees change: [8.0 migration](/switching#from-8-0-shortcutsUseJson).
 

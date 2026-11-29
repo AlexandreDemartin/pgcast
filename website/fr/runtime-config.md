@@ -1,5 +1,5 @@
 ---
-english: 4a52df54dc49
+english: 09d40c28817a
 description: "Ce que zapatos/db vous laisse régler à l’exécution : setConfig(), chaque option de Config et les écouteurs, puis les opt-ins que la 8.0 retire."
 ---
 
@@ -250,7 +250,7 @@ Pendant toute la 7.x, avec `false`, `.run()` appliquait `Number()` au résultat,
 
 De la 7.3.0 à la fin de la 7.x, la valeur par défaut était `false`. À partir de la 8.0.0, la clé est supprimée et pgcast se comporte toujours comme avec `true` ([migration vers la 8.0](/fr/switching#from-8-0-shortcutsUseJson)).
 
-[`select()`](/fr/select#select), [`selectOne()`](/fr/select#selectOne), [`selectExactlyOne()`](/fr/select#selectExactlyOne) et [`selectRows()`](/fr/select#selectRows) construisent chaque ligne avec `to_json` et `json_build_object`, et `select()` son tableau avec `json_agg` : `to_json("films".*)`<!-- probe: db.select('films', db.all) -->. [`insert()`](/fr/insert#insert), [`upsert()`](/fr/insert#upsert), [`update()`](/fr/insert#update) et [`deletes()`](/fr/insert#deletes) font de même dans leur `RETURNING`. Le SQL de chacun : [lectures](/fr/select#json-functions) et [écritures](/fr/insert#json-functions).
+[`select()`](/fr/select#select), [`selectOne()`](/fr/select#selectOne), [`selectExactlyOne()`](/fr/select#selectExactlyOne) et [`selectRows()`](/fr/select#selectRows) construisent chaque ligne avec `to_json` et `json_build_object`, et un `select()` imbriqué son tableau avec `json_agg` : `to_json("films".*)`<!-- probe: db.select('films', db.all) -->. [`insert()`](/fr/insert#insert), [`upsert()`](/fr/insert#upsert), [`update()`](/fr/insert#update) et [`deletes()`](/fr/insert#deletes) font de même dans leur `RETURNING`. Le SQL de chacun : [lectures](/fr/select#json-functions) et [écritures](/fr/insert#json-functions).
 
 Pendant toute la 7.x, `false` les construisait avec leurs équivalents `jsonb`, qui parsent et trient le JSON : sur 1000 studios avec un `lateral` de 20 films chacun, 110 ms au lieu de 37 ([décision 018](https://github.com/AlexandreDemartin/pgcast/blob/master/docs/decisions/018-json-output.md)). Ce qui change pour un code écrit pour `false` : [migration vers la 8.0](/fr/switching#from-8-0-shortcutsUseJson).
 

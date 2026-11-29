@@ -63,7 +63,7 @@ Insert one row or several, and return them as Postgres stored them, defaults and
 
 ### The JSON it builds {#json-functions}
 
-From 8.0.0, the `RETURNING` of `insert()`, `upsert()`, `update()` and `deletes()` is built with `json` functions, as [`select()`'s rows](/select#json-functions) are; a row's keys come in the table's order, then `extras`, then `$action`. Through 7.x, they were `jsonb` unless [`shortcutsUseJson`](/runtime-config#Config.shortcutsUseJson) was set ([8.0 migration](/switching#from-8-0-shortcutsUseJson)).
+From 8.0.0, the `RETURNING` of `insert()`, `upsert()`, `update()` and `deletes()` is built with `json` functions, as [`select()`'s rows](/select#json-functions) are; a row's keys come in the order of `returning`, else the table's, then `extras`, then `$action`. Through 7.x, they were `jsonb` unless [`shortcutsUseJson`](/runtime-config#Config.shortcutsUseJson) was set ([8.0 migration](/switching#from-8-0-shortcutsUseJson)).
 
 | Option | SQL |
 |---|---|

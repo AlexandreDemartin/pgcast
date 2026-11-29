@@ -1,5 +1,5 @@
 ---
-english: 2728d8b4c559
+english: 972ce6f25bd8
 ---
 
 # Écritures
@@ -67,7 +67,7 @@ Insère une ligne ou plusieurs, et les renvoie telles que Postgres les a stocké
 
 ### Le JSON construit {#json-functions}
 
-À partir de la 8.0.0, le `RETURNING` d’`insert()`, d’`upsert()`, d’`update()` et de `deletes()` est construit avec les fonctions `json`, comme [les lignes de `select()`](/fr/select#json-functions) ; les clés d’une ligne viennent dans l’ordre de la table, puis `extras`, puis `$action`. Pendant toute la 7.x, ces `RETURNING` étaient en `jsonb`, sauf si [`shortcutsUseJson`](/fr/runtime-config#Config.shortcutsUseJson) était réglé ([migration vers la 8.0](/fr/switching#from-8-0-shortcutsUseJson)).
+À partir de la 8.0.0, le `RETURNING` d’`insert()`, d’`upsert()`, d’`update()` et de `deletes()` est construit avec les fonctions `json`, comme [les lignes de `select()`](/fr/select#json-functions) ; les clés d’une ligne viennent dans l’ordre de `returning`, sinon de la table, puis `extras`, puis `$action`. Pendant toute la 7.x, ces `RETURNING` étaient en `jsonb`, sauf si [`shortcutsUseJson`](/fr/runtime-config#Config.shortcutsUseJson) était réglé ([migration vers la 8.0](/fr/switching#from-8-0-shortcutsUseJson)).
 
 | Option | SQL |
 |---|---|
