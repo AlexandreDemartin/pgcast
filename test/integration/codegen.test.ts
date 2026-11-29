@@ -2553,6 +2553,29 @@ export type cover = 'matt' | 'gloss';`);
       expect(checked).toEqual(warnings);
     });
 
+    it('is not noted once edited: it is the user\'s', async () => {
+      await writeStrings();
+      writeFileSync(join(outDir, 'zapatos/custom/PgCover.d.ts'),
+        stringPlaceholder('PgCover').replace(`PgCover = string;`, `PgCover = import('zapatos/schema').cover;`));
+      writeFileSync(join(outDir, 'zapatos/custom/PgShelf.d.ts'), stringPlaceholder('PgShelf').replace(/\n/g, '\r\n'));
+      expect(notesOf(await run({}))).toEqual([
+        note('unions.book_format', 'book_format', 'PgBook_format'), note('unions.edition', 'edition', 'PgEdition'),
+        note('unions.quirk', 'quirk', 'PgQuirk'),
+      ]);
+    });
+
+    it('is noted under moduleNames \'pgcast\' when it holds what a release wrote there', async () => {
+      await run({ moduleNames: 'pgcast' });
+      const file = join(outDir, 'pgcast/custom/PgCover.d.ts');
+      writeFileSync(file, stringPlaceholder('PgCover').replace(`'zapatos/custom'`, `'pgcast/custom'`));
+      expect(notesOf(await run({ moduleNames: 'pgcast' }))).toEqual([`Note: unions.cover is typed by the values of its ` +
+        `CHECK as cover in pgcast/schema, but its placeholder ${file}, written before, still types its columns. To type ` +
+        `them by the database, delete it: the next run writes it naming the union.`]);
+      // the zapatos/custom text in a pgcast/custom folder is not what a release wrote there
+      writeFileSync(file, stringPlaceholder('PgCover'));
+      expect(notesOf(await run({ moduleNames: 'pgcast' }))).toEqual([]);
+    });
+
     // 6.10.0 imported union_mark's namespace, and with it union_top's enum union_mark, under the placeholder's name
     it('is noted as failing to compile when it imports a type of its own name, as 6.10.0 wrote it', async () => {
       const marks = { schemas: { union_top: all, union_mark: all }, unprefixedSchema: 'union_top',
