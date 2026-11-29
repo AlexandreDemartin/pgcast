@@ -105,6 +105,49 @@ Candidates for a check, a rule or a skill line.
 - #1007 — `npm run docs:translated -- <page>` runs from `website/`; from the root it fails with "Missing script" (fix 2 of #1007).
 - #1008 — `docs:build` fails on a front-matter `description` over 160 characters only at its `vitepress build` stage, minutes in: count a rewritten description before the build (#977).
 - #1008 — `git grep -e 'opt-in'` is case-sensitive: a heading or cell starting with `Opt-in` is no hit, so a Done-when grep over a term adds `-i` (#977).
+- #1011 — Excess-property codes change with TypeScript: a key in a call's literal is TS2345 up to 5.2 and TS2353 from 5.3, TS2322 in an annotated variable up to 5.2; a possibly-null operand is TS2531 below 4.9, TS18047 from 4.9, nothing without strictNullChecks. A quoted TS code is checked on 4.1.6 and 5.2 as well as 5.9, or names its compiler (range review 8.0, types).
+- #1011 — Weak-type detection (TS2559) catches setConfig(v) when v holds only removed keys, so "from a variable" reaches the runtime refusal only beside a kept key (range review 8.0, types).
+- #1011 — An entry that removes an opt-out rereads the older migration tables that cite it: removing ConfigTypes broke the 7.0 table's "Compiles with 6.x numeric signatures" rows (range review 8.0, types).
+- #1011 — Refresh bench/baseline.json at the end of a chapter: drift adds up when each PR quotes "+x %, no --update" against one baseline (range review 8.0, types).
+- #1011 — A minor tagged `defect` needs an input that changes a result; sharing a pure transform only changes ===, so it is `form` (range review 8.0, types).
+- #1011 — A probe for `any` from an unresolved name under skipLibCheck uses `const x: T = Symbol()`; `0 extends (1 & T)` missed it (range review 8.0, types).
+- #1011 — A fixture diff of 7.x with its opt-ins against master can come out empty while a break exists: a migration lead "8.0 always does what X: true did" is replayed on hostile catalogs, each case the major's fix changed under true getting its bullet (range review 8.0, codegen).
+- #1011 — pg_get_constraintdef() prints an operator unqualified when the session's search_path makes it visible and qualified otherwise; replay a claim on its text with the pool's `options: '-c search_path=<schema>,pg_catalog'` (range review 8.0, codegen).
+- #1011 — A domain cannot share a name with a relation of its schema (the row type takes it): probe catalogs use other names (range review 8.0, codegen).
+- #1011 — A minor's "still holds" by mutant: copy the checkout without .git or node_modules, symlink node_modules, apply the mutant, build, run the suite; keep a variable's last read (`false && …`) or noUnusedLocals rejects it (range review 8.0, codegen).
+- #1011 — When a top-level form replaces a query, a transform the caller set on the query is replayed through each place the query is handed on (`copy()`, `cursor()`, `withCTEs()`), against the old version, before and after the guide's own rewrite (range review 8.0, sql, #998).
+- #1011 — A migration entry's "What you see" list is compared with the reference pages the same PR touched: each "From 8.0.0 …" sentence there has its bullet in the entry (range review 8.0, sql).
+- #1011 — A prepared name drawn per call is measured across N calls on one pooled connection (`pg_prepared_statements`), not on one call (range review 8.0, sql, #998).
+- #1011 — To prove no second statement ran for a fragment with no parameters (simple protocol), read a marker table on the same connection outside any transaction (range review 8.0, sql).
+- #1011 — Probe pitfalls: `cursor()` throws without `{ batchSize }`; Zapatos 6.6.1's `dist/db` needs `NODE_PATH` to a `node_modules` with `pg`; long grid transactions run in parallel exhaust `max_locks_per_transaction` (53200): commit every 50 cases (range review 8.0, sql).
+- #1011 — A probe database carries a long-lived PID (the agent's own process): each test run's globalSetup drops `pgcast_test_<pid>_…` databases whose PID is dead, and a shell PID's dies at once (range review 8.0, compat).
+- #1011 — In `sql```, `${'…'}` is an identifier, not a value: an operator probed against an untyped value takes `db.param()`; the operand side matters too, 42725 shows only with the nested result right of `@>` or left of `<@` (range review 8.0, compat).
+- #1011 — A minor's text still in its file does not prove it holds: each "holds" that makes a claim blocking is replayed on master (range review 8.0, compat).
+- #1011 — A TypeScript 4.1 probe pins `@types/node@14.18.63`, `@types/pg@8.6.6`, `pg-protocol@1.16.1` and `pg-types@2.2.0`, as `check:floor` does; a current `@types/node` fails to parse even with `skipLibCheck` (range review 8.0, compat).
+- #1011 — A migration grep is replayed on a file holding each spelling of the call (quotes, template, case, synonym), not on the one the entry shows (range review 8.0, compat, #983).
+- #1011 — A fix round that merges several reviews (about 25 docs items, 4 code items and a sweep of kept minors) does not fit one builder run: brief one run for the code, one for the docs and replays, one for the minors (range review 8.0, fixes run 1).
+- #1011 — A red-test pass first greps `test/` for each test that pins the old output (here `rejectOnQueryError was removed`), so that the fix commit does not change a pinned test unseen (range review 8.0, fixes run 1).
+- #1011 — A prepared name shared by copies compares every field that changes the text: `literals`, `expressions` and `parentTable` (range review 8.0, fixes run 1).
+- #1011 — A French spacing helper aware of code spans uses `[^`\n]`, not `[^`]`, or a stray backtick pairs across a newline; `check-translations.mjs` catches the missed U+00A0 (range review 8.0, fixes run 2).
+- #1011 — An edit script that appends and replaces checks each edit is not yet applied, and an append replaces a whole anchor sentence, so that a rerun after a partial failure neither doubles nor skips one (range review 8.0, fixes run 3).
+- #1011 — A kept-minors brief says where each finding is written: the review tables give a place and a verdict, `docs/LEARNINGS.md` § Minors kept gives the finding (range review 8.0, fixes run 3).
+- #1011 — A CHANGELOG quotes an error message whole or not at all (range review 8.0, fixes run 3).
+- #1011 — A brief that asks for a baseline update gives master's figure, so the PR shows the branch adds none without a second run (range review 8.0, fixes run 4).
+- #1011 — A speed proof from one before/after `bench:runtime` quotes only rows above about 1 ms, or several runs: a sub-millisecond row moves 17 % within its spread (range review 8.0, fixes run 4).
+- #1011 — A PR body draft keeps about 30 words of room per placeholder under the 200-word budget (range review 8.0, fixes run 4).
+- #1011 — `docs:translated -- <page>` runs before the commit that changes an English page, or its marks need a commit of their own (range review 8.0, fix round 2).
+- #1011 — A fix brief that rewords a claim across a CHANGELOG entry lists every line holding it, the entry's own sentences included (range review 8.0, fix round 2, CHANGELOG:23).
+- #1011 — When fragments share one prepared name, the "same text" test covers every field `compile()` reads (`noop` too, not only `literals`, `expressions` and `parentTable`): run each text-changing `copy()` override beside the plain copy on one connection (range review 8.0, sql verify, #1011).
+- #1011 — A change that removes a source of fresh prepared names replays the nested forms of #1010 against it: the fresh names had hidden that defect for copies (range review 8.0, sql verify, #1011).
+- #1011 — A sentence stating when a query is sent is checked against the code's predicate (here `rows.some(isAny)`) with one column type it does not name; a pre-existing item's fix can bring its own false sentence (range review 8.0, codegen verify, #1011).
+- #1011 — Sub-agents of one session share its long-lived PID: probe databases take a per-agent suffix after `pgcast_test_<pid>_` (range review 8.0, codegen verify).
+- #1011 — A shell command a review proposes goes into its comment exactly as run, and its fix is run from the rendered page in bash, zsh and sh: an unescaped backtick inside double quotes runs in no shell (range review 8.0, compat verify, #1011).
+- #1011 — A probe across TypeScript versions keeps a `nodenext` tsconfig for TypeScript 7, which refuses `moduleResolution: node` (TS5108, exit 1), or that exit passes for a type result (range review 8.0, compat verify).
+- #1011 — A harness that drops its database `WITH (FORCE)` in `finally` ends its client first and sets `client.on('error', () => {})`, or the 57P01 of the killed client hides the query's real error (range review 8.0, types verify).
+- #1011 — A TypeScript version matrix counts only its probe file's codes and reports config errors (TS5108, TS5102 on 7.0) apart, or 7.0 reads as "no error" (range review 8.0, types verify).
+- #1011 — A probe of a removed key's runtime refusal gives it a value other than the one 8.0 always behaves as: `setConfig({ shortcutsUseJson: true })` does not throw (range review 8.0, types verify).
+- #1011 — A grep the docs give users is replayed through a child shell on a script file, not inline: the agent's own `grep` may be ugrep where `bash -c` runs BSD `/usr/bin/grep` (range review 8.0, verify 2).
+- #1011 — A docs claim about what a variable compiles to is compiled for each entry point: `setConfig()`'s `Partial<Config>` is a weak type (TS2559), the generator's `Config` is not (range review 8.0, verify 2).
 
 ## Minors kept
 
