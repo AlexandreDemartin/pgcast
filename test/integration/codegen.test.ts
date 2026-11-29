@@ -2432,7 +2432,7 @@ export type cover = 'matt' | 'gloss';`);
     // Postgres 19 release notes § E.1.2: force standard_conforming_strings to always be on in the database server.
     if (version >= 190000) skip();
     // pg_get_constraintdef() then writes 'back\\slash'::text for back\slash, with no E before the quote
-    const offStrings = { ...unionsOnly, ...quiet, db: { ...db(), options: '-c standard_conforming_strings=off' } };
+    const offStrings = { ...unionsOnly, ...quiet, moduleNames: 'zapatos' as const, db: { ...db(), options: '-c standard_conforming_strings=off' } };
     const { ts: schema, customTypeSourceFiles: files } = await tsForConfig(finaliseConfig(offStrings), noDebug);
     expect(files.PgQuirk).toBe(stringPlaceholder('PgQuirk'));
     expect(domainsOf(schema)).not.toContain('quirk');
@@ -2524,7 +2524,7 @@ export type cover = 'matt' | 'gloss';`);
 
   // with search_path union_ops first, pg_get_constraintdef() writes its = as pg_catalog's, and Postgres stores 'pg'
   it('leaves out a domain whose CHECK compares with an equality not pg_catalog\'s, by = or = ANY', async () => {
-    const config = { schemas: { union_ops: all }, ...quiet, db: { ...db(), options: '-c search_path=union_ops,pg_catalog' } };
+    const config = { schemas: { union_ops: all }, ...quiet, moduleNames: 'zapatos' as const, db: { ...db(), options: '-c search_path=union_ops,pg_catalog' } };
     const { ts: schema, customTypeSourceFiles: files } = await tsForConfig(finaliseConfig(config), noDebug);
     expect(domainsOf(schema)).toBe('/* --- domains --- */\n/* (none) */');
     expect(files.PgOne).toBe(stringPlaceholder('PgOne'));
@@ -4421,6 +4421,7 @@ describe('the check that <moduleNames>/db resolves (#1020)', () => {
 
   /** The notes of a run of `run`, but the bigint note, which comes once per process. */
   const notesOf = async (run: (config: Config) => Promise<unknown>, config: Config) => {
+    rmSync(outDir, { recursive: true, force: true });  // no note of the other mode's schema
     const warnings: string[] = [];
     await run({ ...users, ...quiet, warningListener: s => warnings.push(out(s)), db: db(), outDir, ...config });
     return warnings.filter(w => w.startsWith('Note:') && !w.startsWith('Note: this database has bigint'));
@@ -4487,8 +4488,8 @@ describe('the check that <moduleNames>/db resolves (#1020)', () => {
     installedAs(name);
     const config: Config = name === 'zapatos' ? { moduleNames: 'zapatos' } : {};
     expect(await notesOf(generateDefault, config)).toEqual([]);
-    expect(await notesOf(checkDefault, config)).toEqual([]);
     expect(existsSync(join(outDir, name, 'schema.d.ts'))).toBe(true);
+    expect(await notesOf(checkDefault, config)).toEqual([]);
   });
 });
 
