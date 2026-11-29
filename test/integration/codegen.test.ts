@@ -1672,6 +1672,140 @@ ${imports.map(line => `  ${line}\n`).join('')}  export type ${type};  // replace
     });
   });
 
+  // an enum named as a type the declarations take in its scope clashes with it, as since Zapatos 6.6.1: TS2300, and
+  // under skipLibCheck one of the two is lost; or, named as a type each relation's namespace declares, has that type
+  // take its place in its columns. The output stays as it was, with a note (#1006)
+  describe('an enum named as a type the declarations take', () => {
+    const names = ['AllTablesAndViews', 'Constraint', 'OnlyCols', 'SQL', 'SQLExpression', 'Schema', 'SelectableForTable',
+      'Table'];
+    // the same enums under other names, whose output is the clashing one's but for those names
+    const schemaWith = (schema: string, prefix: string) => `
+      CREATE SCHEMA ${schema};
+      ${names.map(name => `CREATE TYPE ${schema}."${prefix}${name}" AS ENUM ('z');`).join('\n')}
+      CREATE DOMAIN ${schema}.rating_d AS ${schema}."${prefix}Table";
+      CREATE TABLE ${schema}.films (id int PRIMARY KEY, rating ${schema}."${prefix}Table", ratings ${schema}."${prefix}Table"[],
+        graded ${schema}.rating_d, everything ${schema}."${prefix}AllTablesAndViews", kind ${schema}."${prefix}Schema",
+        sort ${schema}."${prefix}SelectableForTable", q ${schema}."${prefix}SQL", e ${schema}."${prefix}SQLExpression",
+        o ${schema}."${prefix}OnlyCols", c ${schema}."${prefix}Constraint");`;
+    beforeAll(() => t.pool.query(`${schemaWith('enum_names', '')} ${schemaWith('enum_twin', 'X')}
+      CREATE SCHEMA enum_norel;
+      CREATE TYPE enum_norel."Table" AS ENUM ('z');
+      CREATE TYPE enum_norel."SQL" AS ENUM ('z');
+      CREATE TYPE enum_norel."OnlyCols" AS ENUM ('z');
+    `));
+    afterAll(() => t.pool.query('DROP SCHEMA enum_names, enum_twin, enum_norel CASCADE'));
+
+    const
+      rename = (schema: string, name: string) =>
+        `. To type them apart, rename the enum in the database (ALTER TYPE "${schema}"."${name}" RENAME TO ...).`,
+      declared = (schema: string, name: string, module = 'zapatos/schema') => `Note: enum "${schema}"."${name}" is named ` +
+        `${name} in TypeScript, which ${module} already declares there, so the two clash: the declarations fail to ` +
+        `compile (TS2300), and under skipLibCheck one of the two is lost, which may type its columns wrongly` +
+        rename(schema, name),
+      inRelations = (schema: string, name: string, what: string, module = 'zapatos/schema') => `Note: enum ` +
+        `"${schema}"."${name}" is named ${name} in TypeScript, which ${module} declares in each relation's namespace ` +
+        `there, so the relation's type takes its place: ${what}` + rename(schema, name),
+      onlyCols = 'its columns fail to compile (TS2314), and under skipLibCheck are any',
+      typedBy = (name: string) => `its columns are typed by their relation's ${name}`,
+      inNamespace = (module?: string) => [declared('enum_names', 'AllTablesAndViews', module),
+        inRelations('enum_names', 'OnlyCols', onlyCols, module), inRelations('enum_names', 'SQL', typedBy('SQL'), module),
+        inRelations('enum_names', 'SQLExpression', typedBy('SQLExpression'), module), declared('enum_names', 'Table', module)],
+      atTopLevel = (module?: string) => [declared('enum_names', 'AllTablesAndViews', module),
+        inRelations('enum_names', 'OnlyCols', onlyCols, module), inRelations('enum_names', 'SQL', typedBy('SQL'), module),
+        inRelations('enum_names', 'SQLExpression', typedBy('SQLExpression'), module), declared('enum_names', 'Schema', module),
+        declared('enum_names', 'SelectableForTable', module), declared('enum_names', 'Table', module)];
+
+    it.each([
+      ['in its namespace', { schemas: { enum_names: all } }, inNamespace()],
+      ['in its namespace, under constraintNames', { schemas: { enum_names: all }, constraintNames: true }, inNamespace()],
+      ['in its namespace, under customTypesTransform my_type', { schemas: { enum_names: all },
+        customTypesTransform: 'my_type' as const }, inNamespace()],
+      ['at the top level', { schemas: { enum_names: all }, unprefixedSchema: 'enum_names' }, atTopLevel()],
+      ['at the top level, under moduleNames pgcast', { schemas: { enum_names: all }, unprefixedSchema: 'enum_names',
+        moduleNames: 'pgcast' as const }, atTopLevel('pgcast/schema')],
+      ['a schema with no relation', { schemas: { enum_norel: all } }, [declared('enum_norel', 'Table')]],
+      ['a schema with no relation, at the top level', { schemas: { enum_norel: all }, unprefixedSchema: 'enum_norel' },
+        [declared('enum_norel', 'Table')]],
+      ['a schema of other names', { schemas: { enum_twin: all } }, []],
+    ])('notes each one %s', async (_, config, notes) => {
+      expect(await warningsOf(config)).toEqual(notes);
+    });
+
+    it.each([
+      ['in its namespace', {}],
+      ['at the top level', { unprefixedSchema: 'enum_names' }],
+    ])('keeps its output %s', async (_, scope) => {
+      const
+        clashing = await codegen({ schemas: { enum_names: all }, ...scope }),
+        twin = await codegen({ schemas: { enum_twin: all },
+          ...'unprefixedSchema' in scope ? { unprefixedSchema: 'enum_twin' } : {} }),
+        untwinned = (text: string) => text.replace(/enum_twin/g, 'enum_names').replace(/(?<![A-Za-z\d])X(?=[A-Z])/g, '');
+      expect(clashing.ts).toContain(`export type Table = 'z';`);
+      expect(clashing.ts).toEqual(untwinned(twin.ts));
+      expect(clashing.customTypeSourceFiles).toEqual(Object.fromEntries(Object.entries(twin.customTypeSourceFiles)
+        .map(([name, text]) => [name, untwinned(text)])));
+    });
+  });
+
+  // an enum named as a global type the declarations name unqualified compiles, and keeps 6.6.1's output, where its
+  // scope names no such type; where it does, the enum takes the type's place: a note says so (#1006)
+  describe('an enum named as a global type its scope names', () => {
+    beforeAll(() => t.pool.query(`
+      CREATE SCHEMA enum_globals;
+      CREATE TYPE enum_globals."Date" AS ENUM ('d');
+      CREATE TYPE enum_globals."Buffer" AS ENUM ('b');
+      CREATE TYPE enum_globals."Pick" AS ENUM ('p');
+      CREATE TABLE enum_globals.films (id int PRIMARY KEY, released timestamptz, still bytea, kind enum_globals."Date");
+      CREATE SCHEMA enum_quiet;
+      CREATE TYPE enum_quiet."Date" AS ENUM ('d');
+      CREATE TYPE enum_quiet."Buffer" AS ENUM ('b');
+      CREATE TYPE enum_quiet."Pick" AS ENUM ('p');
+      CREATE SCHEMA enum_quiet_rel;
+      CREATE TYPE enum_quiet_rel."Date" AS ENUM ('d');
+      CREATE TYPE enum_quiet_rel."Buffer" AS ENUM ('b');
+      CREATE DOMAIN enum_quiet_rel.kind_d AS enum_quiet_rel."Date";
+      CREATE DOMAIN enum_quiet_rel.kind_dd AS enum_quiet_rel.kind_d;
+      CREATE SCHEMA enum_dated;
+      CREATE TYPE enum_dated.kinds AS ENUM ('Date', 'Buffer');
+      CREATE TABLE enum_dated.films (id int PRIMARY KEY, released date);
+      -- the enum's own columns, a domain under a domain over it, and labels of the global types' names
+      CREATE TABLE enum_quiet_rel.films (id int PRIMARY KEY, kind enum_quiet_rel."Date", still enum_quiet_rel."Buffer",
+        kinds enum_quiet_rel."Date"[], rekind enum_quiet_rel.kind_dd, labels enum_dated.kinds);
+    `));
+    afterAll(() => t.pool.query('DROP SCHEMA enum_globals, enum_quiet, enum_quiet_rel, enum_dated CASCADE'));
+
+    const shadows = (schema: string, name: string, what: string) => `Note: enum "${schema}"."${name}" is named ${name} ` +
+      `in TypeScript, which zapatos/schema names there for the global ${name}, so the enum takes its place: ${what}. ` +
+      `To type them apart, rename the enum in the database (ALTER TYPE "${schema}"."${name}" RENAME TO ...).`;
+    const dates = 'the columns of a date or timestamp type there are typed by its labels';
+    const buffers = 'the bytea columns there are typed by its labels';
+    const picks = `each relation's OnlyCols fails to compile (TS2315)`;
+
+    it.each([
+      ['a scope that names them', { schemas: { enum_globals: all } }, [
+        shadows('enum_globals', 'Buffer', buffers), shadows('enum_globals', 'Date', dates),
+        shadows('enum_globals', 'Pick', picks)]],
+      ['no relation', { schemas: { enum_quiet: all } }, []],
+      ['relations that name none of them', { schemas: { enum_quiet_rel: all } }, []],
+      ['the top level, over a schema that names them', { schemas: { enum_quiet: all, enum_dated: all },
+        unprefixedSchema: 'enum_quiet' }, [shadows('enum_quiet', 'Date', dates), shadows('enum_quiet', 'Pick', picks)]],
+      ['the top level, over a schema that declares its own', { schemas: { enum_quiet: all, enum_quiet_rel: all },
+        unprefixedSchema: 'enum_quiet' }, [shadows('enum_quiet', 'Pick', picks)]],
+      ['the top level, over a schema that names them and declares its own', { schemas: { enum_quiet: all, enum_globals: all },
+        unprefixedSchema: 'enum_quiet' }, [shadows('enum_globals', 'Buffer', buffers), shadows('enum_globals', 'Date', dates),
+        shadows('enum_globals', 'Pick', picks)]],
+    ])('notes each one in %s', async (_, config, notes) => {
+      expect(await warningsOf(config)).toEqual(notes);
+    });
+
+    it('keeps their output', async () => {
+      const { ts: schema, customTypeSourceFiles: files } = await codegen({ schemas: { enum_globals: all } });
+      expect(schema).toContain(`export type Date = 'd';`);
+      expect(schema).toContain(`kind: Date | null;`);
+      expect(files).toEqual({});
+    });
+  });
+
   it('holds no orphan file', () => {
     const expected = variants.flatMap(([name]) =>
       withoutCustomTypes.includes(name) ? [`${name}.d.ts`] : [`${name}.custom.d.ts`, `${name}.d.ts`]);

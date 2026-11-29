@@ -91,6 +91,8 @@ export const definitionForRelationInSchema = async (
   customTypeHolders: Record<string, {
     relation: string; index: number; type: string; byType: Record<string, { type: string; imports: string | null }>;
   }> = Object.create(null),
+  // an 'out' parameter too: the global types, Date and Buffer, that the columns' types name, but as an enum of this schema
+  globalsNamed?: Set<string>,
 ) => {
   refuseRemovedOptions(config);  // given a config finaliseConfig() never saw, too
   const
@@ -133,6 +135,8 @@ export const definitionForRelationInSchema = async (
       typeEnums = inlineEnums ? otherEnums[udtSchema] : enums,
       udtConfig = configIn(udtSchema);
     let
+      // the column is typed by an enum of this schema, by its name, which may be a global type's: `Date`
+      byOwnEnum = !inlineEnums && (hasOwn(enums, udtName) || isEnumArray(udtName, enums)),
       selectableType = tsTypeForPgType(udtName, typeEnums, 'Selectable', udtConfig, inlineEnums),
       JSONSelectableType = tsTypeForPgType(udtName, typeEnums, 'JSONSelectable', udtConfig, inlineEnums),
       whereableType = tsTypeForPgType(udtName, typeEnums, 'Whereable', udtConfig, inlineEnums),
@@ -253,6 +257,8 @@ export const definitionForRelationInSchema = async (
         typedByContext = byContext || underDomains !== undefined,
         inContext = (type: string) => typedByContext ? `db.DomainInContext<${placeholder}, ${selectableType}, ${type}>` : placeholder;
 
+      byOwnEnum = byOwnEnum || underDomains !== undefined && root !== undefined && !inlineRoot &&
+        (hasOwn(enumsAtRoot, root.name) || isEnumArray(root.name, enumsAtRoot));
       const generated = selectableType;
       [selectableType, JSONSelectableType, whereableType, insertableType, updatableType] = underDomains?.map(inContext) ??
         [placeholder, ...[JSONSelectableType, whereableType, insertableType, updatableType].map(inContext)];
@@ -260,6 +266,15 @@ export const definitionForRelationInSchema = async (
       if (enumArray && enumArraysAsText) selectableType = `db.DomainInContext<${placeholder}, ${generated}, string>`;
 
     } else if (enumArray && enumArraysAsText) selectableType = 'string';
+
+    // the global types the columns' types name, which an enum of this schema of the same name takes the place of
+    if (globalsNamed && !byOwnEnum) {
+      const types = [selectableType, JSONSelectableType, whereableType, insertableType, updatableType].join(' ');
+      // labels written out are string literals, which may hold the names
+      for (const name of types.replace(/'(?:[^'\\]|\\.)*'/g, '').match(/(?<![\w$.])(?:Buffer|Date)(?![\w$])/g) ?? []) {
+        globalsNamed.add(name);
+      }
+    }
 
     selectables.push(`${columnDoc}${possiblyQuotedColumn}: ${selectableType}${orNull};`);
     JSONSelectables.push(`${columnDoc}${possiblyQuotedColumn}: ${JSONSelectableType}${orNull};`);
