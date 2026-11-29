@@ -1,5 +1,5 @@
 ---
-english: 840040b667fe
+english: 592d664c759c
 ---
 
 # Installation
@@ -86,16 +86,16 @@ bun add pgcast@npm:@pgcast/pgcast@^8 pg
 
 :::
 
-Indiquez ensuite `"moduleNames": "pgcast"` dans `pgcastconfig.json`, le fichier de configuration du générateur ([La CLI](/fr/generator#cli)), et importez `pgcast/db` et `pgcast/schema` ([`moduleNames`](/fr/generator#generate.moduleNames)).
+À partir de la 8.0.0, le générateur écrit `pgcast/*` par défaut ([`moduleNames`](/fr/generator#generate.moduleNames)) : importez `pgcast/db` et `pgcast/schema`. Jusqu’à la 7.x, indiquez `"moduleNames": "pgcast"` dans `pgcastconfig.json`, le fichier de configuration du générateur ([La CLI](/fr/generator#cli)).
 
 La plage `^8` sélectionne les versions 8.x de pgcast. Depuis la version 2, Yarn exige une plage de versions dans un alias. Yarn 1 et les versions de Bun antérieures à la 1.4 n’enregistrent cette plage que si vous la précisez.
 
 ### Sous l’alias `zapatos` {#under-the-zapatos-alias}
 
-Vous partez de Zapatos 6.6.1 ? Utilisez les [commandes qui limitent l’installation à la 6.x](/fr/switching#swap-the-package) pour voir les avertissements de migration de pgcast. Vous utilisez déjà pgcast 6.x ? Suivez le [guide de migration vers la 7.0](/fr/switching#from-7-0) ; en 7.x, la [migration vers la 8.0](/fr/switching#from-8-0).
+Vous partez de Zapatos 6.6.1 ? Utilisez les [commandes qui limitent l’installation à la 6.x](/fr/switching#swap-the-package) pour voir les avertissements de migration de pgcast. Vous utilisez déjà pgcast 6.x ? Suivez le [guide de migration vers la 7.0](/fr/switching#from-7-0) ; en 7.x, la [migration vers la 8.0](/fr/switching#from-8-0). À partir de la 8.0.0, gardez vos imports `zapatos/*` avec `"moduleNames": "zapatos"` dans la configuration du générateur ([`moduleNames`](/fr/generator#generate.moduleNames)).
 
 ::: tip Pourquoi l’alias
-Vos imports et le schéma généré nomment le paquet par son dossier dans `node_modules` : `pgcast/db` ou `zapatos/db`. Installé sous son seul nom, `@pgcast/pgcast`, il atterrit dans `node_modules/@pgcast/pgcast`, où ni l’un ni l’autre ne se résout. L’alias nomme le dossier, et `moduleNames` doit lui correspondre ([décision 002](https://github.com/AlexandreDemartin/pgcast/blob/master/docs/decisions/002-module-names.md)).
+Vos imports et le schéma généré nomment le paquet par son dossier dans `node_modules` : `pgcast/db` ou `zapatos/db`. Installé sous son seul nom, `@pgcast/pgcast`, il atterrit dans `node_modules/@pgcast/pgcast`, où ni l’un ni l’autre ne se résout. L’alias nomme le dossier, et `moduleNames` doit lui correspondre : `"pgcast"`, la valeur par défaut à partir de la 8.0.0, ou `"zapatos"` ([décision 002](https://github.com/AlexandreDemartin/pgcast/blob/master/docs/decisions/002-module-names.md)).
 :::
 
 Voilà pgcast dans votre projet. Ensuite, [Première requête](/fr/first-query) génère les types d’une base de données, puis exécute avec eux une lecture et une insertion.

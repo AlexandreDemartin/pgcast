@@ -1,5 +1,5 @@
 ---
-english: 7fdbd47d63d4
+english: ce1fde6d1b0b
 description: "Les versions de pgcast prolongent celles de Zapatos : ce que change une corrective, une mineure ou une majeure, et un seul comportement par option en 8.0."
 ---
 
@@ -12,7 +12,7 @@ Pourquoi les numéros de version de pgcast prolongent ceux de Zapatos, ce que pe
 
 pgcast commence là où Zapatos 6.6.1 s’est arrêté, donc sa première version est 6.6.2, pas 1.0. Un numéro qui continue dit exactement cela : c’est la version suivante de la bibliothèque que vous avez déjà.
 
-Les modules s’appellent toujours `zapatos/db` et `zapatos/schema`, et le schéma généré garde le [canary](/fr/generated-files#SchemaVersionCanary) de 6.6.1, ce qui permet de [passer de Zapatos à pgcast 6.x](/fr/switching) en gardant les mêmes imports. Avant de passer à la 7.0, vérifiez les [changements de comportement et de types](/fr/switching#from-7-0).
+Sous l’alias `zapatos`, les modules s’appellent toujours `zapatos/db` et `zapatos/schema`, avec `moduleNames: 'zapatos'` à partir de la 8.0.0, et le schéma généré garde le [canary](/fr/generated-files#SchemaVersionCanary) de 6.6.1, ce qui permet de [passer de Zapatos à pgcast 6.x](/fr/switching) en gardant les mêmes imports. Avant de passer à la 7.0, vérifiez les [changements de comportement et de types](/fr/switching#from-7-0).
 
 Les numéros suivent [SemVer](https://semver.org/), lu du point de vue d’un projet en 6.6.1 :
 

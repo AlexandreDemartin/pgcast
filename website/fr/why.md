@@ -1,5 +1,5 @@
 ---
-english: 546ba9fc7b05
+english: 0c267cbbc686
 ---
 
 # Pourquoi pgcast
@@ -21,7 +21,7 @@ Zapatos fait donc trois choix, et pgcast garde les trois : les types viennent d
 
 ## Des types castés depuis la base de données {#types-cast-from-the-database}
 
-Postgres connaît déjà votre schéma : chaque colonne, son type, si elle peut être nulle, si elle a une valeur par défaut, le commentaire que vous lui avez donné. Le générateur interroge le catalogue (`pg_catalog` et `information_schema`) et écrit `zapatos/schema.d.ts`.
+Postgres connaît déjà votre schéma : chaque colonne, son type, si elle peut être nulle, si elle a une valeur par défaut, le commentaire que vous lui avez donné. Le générateur interroge le catalogue (`pg_catalog` et `information_schema`) et écrit `pgcast/schema.d.ts`.
 
 Ce fichier contient les types de chaque table, vue, vue matérialisée et table distante, une union de chaînes pour chaque enum, et un placeholder pour chaque domaine ou type qu’il ne sait pas traduire seul ([Types personnalisés](/fr/custom-types)). Aucun type de ligne n’est écrit à la main, donc aucun ne peut contredire sa table.
 
@@ -102,7 +102,7 @@ Les tests de pgcast vérifient le SQL que compile chaque appel, l’exécutent s
 
 Cette doc est l’ajout le plus récent. Chaque exemple compile contre la bibliothèque au build : son SQL vient de son propre `.compile()`, son type de TypeScript, et un exemple qui ne colle plus fait échouer le build.
 
-Ce qui reste, c’est tout ce que vous importez. Les modules s’appellent toujours `zapatos/db` et `zapatos/schema`, l’API est celle de Zapatos, et le comportement aussi, aux corrections près : installé sous l’alias `zapatos`, pgcast ne demande aucun changement de vos imports ([Venir de Zapatos](/fr/switching)).
+Ce qui reste, c’est tout ce que vous importez. L’API est celle de Zapatos, et le comportement aussi, aux corrections près. Installé sous l’alias `zapatos`, pgcast garde les noms de modules `zapatos/db` et `zapatos/schema`, avec `moduleNames: 'zapatos'` à partir de la 8.0.0, et ne demande aucun changement de vos imports ([Venir de Zapatos](/fr/switching)).
 
 ::: info À venir
 Le but est que Zapatos fasse le dernier kilomètre : les conditions qu’offre Postgres et le SQL brut, chacun avec une forme typée, pour que du vrai code ne se rabatte jamais sur `db.raw`, un type de ligne écrit à la main ou un cast. Les jointures par clé étrangère ont déjà la leur : un [lateral](/fr/lateral), sa colonne parente vérifiée par `db.parent<s.films.Column>('id')`. Une fonction reste un fragment `sql`, le type de son résultat écrit à la main ([Appeler une fonction Postgres](/fr/raw-sql#call-a-postgres-function)), et une CTE se place avant un raccourci avec `db.withCTEs()` ([Placer une CTE avant un raccourci](/fr/raw-sql#put-a-cte-before-a-shortcut)). Chacun arrive sous les mêmes règles, et la [feuille de route](https://github.com/AlexandreDemartin/pgcast#roadmap) donne leur ordre.

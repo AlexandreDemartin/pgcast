@@ -1,5 +1,5 @@
 ---
-english: 327fb487aaef
+english: 7dea4c866572
 description: "db.conditions regroupe les tests, comparaisons et opérateurs à donner comme valeur d’une clé d’un Whereable, chacun avec le SQL qu’il écrit et ses valeurs."
 ---
 
@@ -11,7 +11,7 @@ description: "db.conditions regroupe les tests, comparaisons et opérateurs à d
 ## `conditions` {#conditions}
 
 ```ts
-db.conditions.eq(value)  // or: import { conditions as dc } from 'zapatos/db'
+db.conditions.eq(value)  // or: import { conditions as dc } from 'pgcast/db'
 ```
 
 Chaque membre est un fragment [`sql`](/fr/sql-template#sql) écrit autour de [`db.self`](/fr/sql-template#self), ou une fonction qui en renvoie un. Comme valeur d’une clé d’un [Whereable](/fr/sql-template#whereable), `self` est la colonne de cette clé, et la condition a ses propres parenthèses, à l’intérieur de celles du Whereable : `{ release_year: db.conditions.gte(2000) }` donne `(("release_year" >= $1))`<!-- probe: db.sql`${{ release_year: db.conditions.gte(2000) }}` -->.
@@ -654,7 +654,7 @@ Il en va de même pour toute autre valeur qui n’est pas une chaîne, que `pg` 
 interface TsvectorColumn
 ```
 
-Le `T` par défaut de [`websearchToTsquery()`](#conditions.websearchToTsquery) : un type que seule une colonne typée `any` accepte. Il n’existe que dans le type, sans valeur. Un projet compilé avec `declaration: true` l’écrit dans son `.d.ts` sous ce nom, mais pas un spread d’une valeur de ce type, dont les membres nomment un symbole que `zapatos/db` n’exporte pas : TS4023.
+Le `T` par défaut de [`websearchToTsquery()`](#conditions.websearchToTsquery) : un type que seule une colonne typée `any` accepte. Il n’existe que dans le type, sans valeur. Un projet compilé avec `declaration: true` l’écrit dans son `.d.ts` sous ce nom, mais pas un spread d’une valeur de ce type, dont les membres nomment un symbole que `pgcast/db` n’exporte pas : TS4023.
 
 ## Dates et heures {#dates}
 

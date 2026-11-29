@@ -1,5 +1,5 @@
 ---
-english: 6a0ea425e3cf
+english: 9640411a5a95
 description: "À la fin de cette page, vous aurez généré les types d’une base, demandé des films et ajouté un film, avec sous les yeux le SQL et le type de chaque requête."
 ---
 
@@ -63,7 +63,6 @@ Puis un `tsconfig.json` qui les compile comme Node les exécute :
 ```json [pgcastconfig.json]
 {
   "db": { "connectionString": "{{DATABASE_URL}}" },
-  "moduleNames": "pgcast",
   "outDir": "./src"
 }
 ```

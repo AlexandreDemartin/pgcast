@@ -1,11 +1,11 @@
 ---
-english: 432ac6efb8e9
-description: "Ce que zapatos/db vous laisse régler à l’exécution : setConfig(), chaque option de Config et les écouteurs, puis les opt-ins que la 8.0 retire."
+english: 50de90bdaea8
+description: "Ce que pgcast/db vous laisse régler à l’exécution : setConfig(), chaque option de Config et les écouteurs, puis les opt-ins que la 8.0 retire."
 ---
 
 # Configuration
 
-Ce que `zapatos/db` vous laisse régler pendant que votre code tourne : `setConfig()`, chaque option de `Config` et les écouteurs. À partir de la 8.0.0, `Config` n’a plus d’opt-in : ceux de la 6.x et de la 7.x, et leurs codes d’avertissement, restent ici pour la migration.
+Ce que `pgcast/db` vous laisse régler pendant que votre code tourne : `setConfig()`, chaque option de `Config` et les écouteurs. À partir de la 8.0.0, `Config` n’a plus d’opt-in : ceux de la 6.x et de la 7.x, et leurs codes d’avertissement, restent ici pour la migration.
 {.lede}
 
 ## `setConfig()` {#setConfig}
