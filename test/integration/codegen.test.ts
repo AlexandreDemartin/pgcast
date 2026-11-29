@@ -748,27 +748,36 @@ describe('variant snapshots', { timeout: 30_000 }, () => {
     }
   });
 
-  // 6.6.1's output, kept: TS2457 is a type-check error, which skipLibCheck hides, and the column is then
-  // TypeScript's own type. Only a name whose output does not parse takes a legal identifier.
-  it.each([false, true])("an enum named after one of TypeScript's own types keeps 6.6.1's output (skipLibCheck: %s)", async skipLibCheck => {
-    await t.pool.query(`
+  // 6.6.1's output, kept, with a note: TS2457 is a type-check error, which skipLibCheck hides, and the column is then
+  // TypeScript's own type. Only a name whose output does not parse takes a legal identifier: `void_`, `null_` (#1040)
+  describe("an enum named after one of TypeScript's own types", () => {
+    const names = ['any', 'bigint', 'boolean', 'never', 'number', 'object', 'string', 'symbol', 'undefined', 'unknown'];
+    beforeAll(() => t.pool.query(`
       CREATE SCHEMA builtin_names;
-      CREATE TYPE builtin_names."string" AS ENUM ('a');
-      CREATE TYPE builtin_names."number" AS ENUM ('one');
-      CREATE TABLE builtin_names.takes (s builtin_names."string", n builtin_names."number");`);
-    try {
+      ${names.map(name => `CREATE TYPE builtin_names."${name}" AS ENUM ('a');`).join('\n')}
+      CREATE TABLE builtin_names.takes (s builtin_names."string", n builtin_names."number");`));
+    afterAll(() => t.pool.query('DROP SCHEMA builtin_names CASCADE'));
+
+    it.each([false, true])("keeps 6.6.1's output (skipLibCheck: %s)", async skipLibCheck => {
       const errors = await probeErrors({ schemas: { builtin_names: all } }, `
         import type * as s from 'zapatos/schema';
         export const text: s.builtin_names.takes.Selectable['s'] = 'some text';
         export const count: s.builtin_names.takes.Selectable['n'] = 1;
       `, { skipLibCheck });
-      expect([...new Set(errors)].sort()).toEqual(skipLibCheck ? [] : [
-        "schema.d.ts TS2457 Type alias name cannot be 'number'.",
-        "schema.d.ts TS2457 Type alias name cannot be 'string'.",
-      ]);
-    } finally {
-      await t.pool.query('DROP SCHEMA builtin_names CASCADE');
-    }
+      expect([...new Set(errors)].sort()).toEqual(skipLibCheck ? [] :
+        names.map(name => `schema.d.ts TS2457 Type alias name cannot be '${name}'.`));
+    });
+
+    it.each([
+      ['in its namespace', {}],
+      ['at the top level', { unprefixedSchema: 'builtin_names' }],
+    ])('notes each one %s', async (_, scope) => {
+      expect(await warningsOf({ schemas: { builtin_names: all }, ...scope })).toEqual(names.map(name =>
+        `Note: enum "builtin_names"."${name}" is named ${name} in TypeScript, the name of one of its own types, which a ` +
+        `type alias cannot take: the declarations fail to compile (TS2457), and under skipLibCheck its columns are ` +
+        `TypeScript's ${name}. To type them by its labels, rename the enum in the database (ALTER TYPE ` +
+        `"builtin_names"."${name}" RENAME TO ...).`));
+    });
   });
 
   // 6.6.1's keyof[] and readonly[] parse, as keyof [] and readonly [], which take none of the labels;
@@ -1692,8 +1701,22 @@ ${imports.map(line => `  ${line}\n`).join('')}  export type ${type};  // replace
       CREATE TYPE enum_norel."Table" AS ENUM ('z');
       CREATE TYPE enum_norel."SQL" AS ENUM ('z');
       CREATE TYPE enum_norel."OnlyCols" AS ENUM ('z');
+      -- a relation that names none of them, but by a domain over one, typed by its placeholder
+      CREATE SCHEMA enum_unused;
+      CREATE TYPE enum_unused."SQL" AS ENUM ('z');
+      CREATE TYPE enum_unused."SQLExpression" AS ENUM ('z');
+      CREATE TYPE enum_unused."OnlyCols" AS ENUM ('z');
+      CREATE DOMAIN enum_unused.q_d AS enum_unused."SQL";
+      CREATE TABLE enum_unused.films (id int PRIMARY KEY, n int, q enum_unused.q_d);
+      -- named by an array of one, and by a domain over a domain over one, typed by its base type
+      CREATE SCHEMA enum_deep;
+      CREATE TYPE enum_deep."SQL" AS ENUM ('z');
+      CREATE TYPE enum_deep."OnlyCols" AS ENUM ('z');
+      CREATE DOMAIN enum_deep.o_d AS enum_deep."OnlyCols";
+      CREATE DOMAIN enum_deep.o_dd AS enum_deep.o_d;
+      CREATE TABLE enum_deep.films (id int PRIMARY KEY, qs enum_deep."SQL"[], o enum_deep.o_dd);
     `));
-    afterAll(() => t.pool.query('DROP SCHEMA enum_names, enum_twin, enum_norel CASCADE'));
+    afterAll(() => t.pool.query('DROP SCHEMA enum_names, enum_twin, enum_norel, enum_unused, enum_deep CASCADE'));
 
     const
       rename = (schema: string, name: string) =>
@@ -1727,6 +1750,11 @@ ${imports.map(line => `  ${line}\n`).join('')}  export type ${type};  // replace
       ['a schema with no relation, at the top level', { schemas: { enum_norel: all }, unprefixedSchema: 'enum_norel' },
         [declared('enum_norel', 'Table')]],
       ['a schema of other names', { schemas: { enum_twin: all } }, []],
+      ['a schema whose relations name none', { schemas: { enum_unused: all } }, []],
+      ['a schema whose relations name none, at the top level', { schemas: { enum_unused: all },
+        unprefixedSchema: 'enum_unused' }, []],
+      ['a schema that names them by an array and under domains', { schemas: { enum_deep: all } },
+        [inRelations('enum_deep', 'OnlyCols', onlyCols), inRelations('enum_deep', 'SQL', typedBy('SQL'))]],
     ])('notes each one %s', async (_, config, notes) => {
       expect(await warningsOf(config)).toEqual(notes);
     });
