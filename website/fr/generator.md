@@ -1,5 +1,5 @@
 ---
-english: 543bde7c8c63
+english: 0c8faf43ff44
 ---
 
 # Générateur
@@ -138,7 +138,7 @@ await generate({
 ```
 
 - Il ouvre son propre `pg.Pool` sur `config.db`, et le ferme avant de se résoudre.
-- Il n’envoie que des `SELECT`, sur `information_schema` et `pg_catalog` : un, d’abord, pour les domaines sur `text` des schémas qu’il génère et leurs `CHECK`, un pour les relations de chaque schéma, un pour ses enums, puis deux par relation, ses colonnes et ses index uniques, un pour les enums de chaque autre schéma d’où vient le type d’une colonne (`pg_catalog` compris), et un, `WITH RECURSIVE bases`, pour le type de base sous chaque domaine, la première fois que le type d’une colonne est un domaine sur un domaine ou un tableau d’un domaine.
+- Il n’envoie que des `SELECT`, sur `information_schema` et `pg_catalog` : un, d’abord, pour les domaines sur `text` des schémas qu’il génère et leurs `CHECK`, un pour les relations de chaque schéma, un pour ses enums, puis deux par relation, ses colonnes et ses index uniques, un pour les enums de chaque autre schéma d’où vient le type d’une colonne (`pg_catalog` compris), et un, `WITH RECURSIVE bases`, pour le type de base sous chaque domaine, la première fois que le type d’une colonne n’est ni un type qu’il traduit, comme `text` ou un enum, ni un domaine sur l’un d’eux : un domaine sur un domaine, un tableau d’un domaine, `tsvector`, `point`, un type composite.
 - Si la connexion ou une requête échoue, la promesse est rejetée avec l’erreur d’origine de `pg`, avant toute écriture ([`rejectOnQueryError`](#generate.rejectOnQueryError)).
 - Sur les autres erreurs, la promesse est rejetée : une écriture qui échoue (`ENOTDIR: not a directory, mkdir 'afile/zapatos'` quand `outDir` est un fichier), une [règle](#generate.schemas) mal formée.
 - À l’exécution, une clé qu’il ne connaît pas est ignorée : un ancien `srcMode`, un `outdir` mal orthographié. En TypeScript, un littéral objet qui en contient une ne compile pas (TS2353, ou TS2561 avec une suggestion pour un nom proche comme `outdir`).

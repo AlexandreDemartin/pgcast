@@ -29,8 +29,9 @@ export const refuseRemovedOptions = (config: object | null | undefined) => {
   for (const key of Object.keys(removedOptions)) {
     const value = (config as { [key: string]: unknown })[key], kept = removedOptions[key];
     if (value !== kept && value != null) {
-      throw Object.assign(new Error(`${key} was removed in 8.0, which always does what ${key}: ${JSON.stringify(kept)} did; ` +
-        `delete it from the generator's config: https://pgcast.dev/switching#from-8-0-${key}`), { [removedOptionRefused]: true });
+      const error = new Error(`${key} was removed in 8.0, which always does what ${key}: ${JSON.stringify(kept)} did; ` +
+        `delete it from the generator's config: https://pgcast.dev/switching#from-8-0-${key}`);
+      throw Object.defineProperty(error, removedOptionRefused, { value: true });  // not enumerable: a logged error prints as before
     }
   }
 };
