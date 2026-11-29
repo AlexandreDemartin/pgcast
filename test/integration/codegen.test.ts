@@ -932,6 +932,11 @@ ${imports.map(line => `  ${line}\n`).join('')}  export type ${type};  // replace
       let outDir: string;
       beforeEach(() => { outDir = mkdtempSync(join(projects, 'pgcast-unimported-')); });
       afterEach(() => rmSync(outDir, { recursive: true, force: true }));
+      // typed as an object from 7.x, which imports db for it
+      beforeAll(() => t.pool.query(`
+        CREATE DOMAIN placeholder_imports.pause AS interval;
+        ALTER TABLE placeholder_imports.sales ADD COLUMN pause placeholder_imports.pause;`));
+      afterAll(() => t.pool.query('ALTER TABLE placeholder_imports.sales DROP COLUMN pause; DROP DOMAIN placeholder_imports.pause'));
 
       // by name: 6.6.1 imported db for db.JSONValue alone, so PgNotes compiles
       const unimported = [['PgNotes_list', 'db.JSONValue[]', 'any[]'], ['PgRun_dates', 'db.DateRangeString', 'any'],
@@ -957,6 +962,14 @@ ${imports.map(line => `  ${line}\n`).join('')}  export type ${type};  // replace
         for (const [name, type] of unimported) expect.soft(readFileSync(path('zapatos', name), 'utf8')).toBe(old('zapatos', name, type));
         // check() gives the notes too, and counts a placeholder only when missing
         expect(await run({}, checkFiles)).toEqual(warnings);
+      });
+
+      // no release wrote these with no import: one on disk is the user's
+      it('is not noted over jsonb or an interval', async () => {
+        await run();
+        writeFileSync(path('zapatos', 'PgNotes'), old('zapatos', 'PgNotes', 'db.JSONValue'));
+        writeFileSync(path('zapatos', 'PgPause'), old('zapatos', 'PgPause', 'db.PostgresInterval'));
+        expect(await run()).toEqual([]);
       });
 
       // a CRLF checkout and a formatter's spacing leave it untouched; an added import or another type is an edit
