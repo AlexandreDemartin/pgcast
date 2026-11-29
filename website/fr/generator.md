@@ -1,5 +1,5 @@
 ---
-english: b36c54f15b99
+english: 88a65dc6b0cd
 ---
 
 # Générateur
@@ -79,7 +79,7 @@ npx pgcast --check
 
 | Code de sortie | Quand | Ce qu’il affiche |
 |---|---|---|
-| 0 | chaque fichier correspond | `The generated files in src/zapatos are up to date.` |
+| 0 | chaque fichier correspond | `The generated files in src/pgcast are up to date.` |
 | 1 | un fichier diffère ou manque | une ligne par fichier, puis comment les écrire |
 
 ```txt
@@ -113,7 +113,7 @@ if (!upToDate) process.exitCode = 1;
 ```
 
 - Elle prend la config de [`generate()`](#generate), et se résout avec `true` quand chaque fichier correspond. Le code de sortie, c’est à vous de le fixer.
-- Elle signale le résultat de la comparaison des fichiers uniquement via les écouteurs. [`warningListener`](#generate.warningListener) affiche une ligne par fichier différent ou manquant, avec `console.log` par défaut. Le message `The generated files in src/zapatos are up to date.` passe par [`progressListener`](#generate.progressListener). Seule la CLI affiche la dernière ligne, `Run the generator without --check to write them.`
+- Elle signale le résultat de la comparaison des fichiers uniquement via les écouteurs. [`warningListener`](#generate.warningListener) affiche une ligne par fichier différent ou manquant, avec `console.log` par défaut. Le message `The generated files in src/pgcast are up to date.` passe par [`progressListener`](#generate.progressListener). Seule la CLI affiche la dernière ligne, `Run the generator without --check to write them.`
 - Si une requête échoue, la promesse est rejetée avec l’erreur d’origine.
 
 ## `generate()` {#generate}
@@ -610,7 +610,7 @@ De la 7.2.0 à la fin de la série 7.x, un opt-in, `false` par défaut. À parti
 
 ### `progressListener` {#generate.progressListener}
 
-`boolean`, ou dans `generate()` une fonction `(s: string) => void` ; par défaut `false`. `true` affiche chaque étape avec `console.log` ; une fonction reçoit chaque ligne. Depuis [`check()`](#export-check), une ligne : `The generated files in src/zapatos are up to date.`
+`boolean`, ou dans `generate()` une fonction `(s: string) => void` ; par défaut `false`. `true` affiche chaque étape avec `console.log` ; une fonction reçoit chaque ligne. Depuis [`check()`](#export-check), une ligne : `The generated files in src/pgcast are up to date.`
 
 ```txt
 (Re)creating schema folder: src/pgcast/schema.d.ts
