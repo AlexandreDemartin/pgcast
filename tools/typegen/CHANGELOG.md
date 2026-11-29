@@ -7,6 +7,12 @@ All notable changes to `@pgcast/typegen` are documented here. Format: [Keep a Ch
 ### Changed
 
 - The README says that a package manager that installs no peers (npm `--legacy-peer-deps`, Yarn 1) leaves out the `@pgcast/pgcast` peer beside the `pgcast` alias, and to install it at the alias's version. [#1027](https://github.com/AlexandreDemartin/pgcast/issues/1027)
+- The README, the Typed SQL page and its examples import `Row` from `'./pgcast/queries.js'`, which resolves under `moduleResolution` `node`, `node16`, `nodenext` and `bundler`, as an ES module project refuses the extensionless import (TS2835). [#1041](https://github.com/AlexandreDemartin/pgcast/issues/1041)
+- The README's Development section says that CI also runs the suite on the peer floor `@pgcast/pgcast` 7.1.0 beside the lockfile's 8.x, and that one `npm install --no-save @pgcast/pgcast@7.1.0 pg@8.6.0` installs both peer floors locally. [#1029](https://github.com/AlexandreDemartin/pgcast/issues/1029)
+
+### Fixed
+
+- An import of the generated `queries.ts` that does not resolve, such as `'./pgcast/queries'` in an ES module project with `node16` or `nodenext`, stops the tool with exit 1 and one line naming the source file, the specifier and TypeScript's message, and leaves the file as it was; in `--check` too, and in a `--watch` round, which keeps watching. The tool used to find none of that file's queries, rewrite `queries.ts` without them and exit 0, after which `--check` said it was up to date. [#1041](https://github.com/AlexandreDemartin/pgcast/issues/1041)
 
 ## [0.2.1] - 2026-11-29
 
