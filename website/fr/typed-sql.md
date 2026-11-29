@@ -1,5 +1,5 @@
 ---
-english: 15ea7fa9559a
+english: 8b4d4d1257e0
 ---
 
 # SQL typé
@@ -57,7 +57,7 @@ Placez-vous dans le dossier de votre configuration pgcast. Pour vous connecter �
 npx --no-install pgcast-typegen
 ```
 
-L’outil parcourt le projet et demande à Postgres de décrire les requêtes nommées sans les exécuter. Commitez `<outDir>/pgcast/queries.ts` à côté du schéma. Avec `moduleNames: "zapatos"`, le fichier est `<outDir>/zapatos/queries.ts`, utilisé avec `zapatos/db`.
+L’outil parcourt le projet et demande à Postgres de décrire les requêtes nommées sans les exécuter. Commitez `<outDir>/zapatos/queries.ts` à côté du schéma. Avec `moduleNames: "pgcast"`, importez les types depuis le fichier généré `pgcast/queries.ts` et utilisez `pgcast/db`.
 
 `npx --no-install pgcast-typegen --help` affiche l’usage, `pgcast-typegen [--check | --watch] [--project <tsconfig>]`.
 

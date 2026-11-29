@@ -29,7 +29,7 @@ typegen/node_modules/.bin/pgcast-typegen --project typegen/tsconfig.json
 
 This command, with `--check` for the check, then replaces each `npx` command below. CI installs the folder with `npm ci --prefix typegen`.
 
-With pgcast 8, the generator writes `pgcast/*` by default, as the import paths below use. When switching from Zapatos, install `zapatos@npm:@pgcast/pgcast` instead, set `"moduleNames": "zapatos"` in `pgcastconfig.json`, the default through pgcast 7.x, and use `zapatos` in the import paths below.
+Set `"moduleNames": "pgcast"` in `pgcastconfig.json`. When switching from Zapatos, install `zapatos@npm:@pgcast/pgcast` instead, keep the default module names and use `zapatos` in the import paths below.
 
 For a worked example, see [Typed SQL](https://pgcast.dev/typed-sql).
 
@@ -48,7 +48,7 @@ npx pgcast-typegen
 
 The command scans `./tsconfig.json`, or the file given by `--project <tsconfig>`. From the working directory it reads `pgcastconfig.json`, falls back to `zapatosconfig.json`, then to the schema generator's defaults. String values expand `{{NAME}}` from the environment. Use `db` for pg connection settings or use pg's environment variables. Omit `query_timeout` so the describer can finish its rollback. `npx pgcast-typegen --help` prints the usage, `pgcast-typegen [--check | --watch] [--project <tsconfig>]`.
 
-The file is `<outDir>/pgcast/queries.ts` by default with pgcast 8. With `moduleNames: "zapatos"`, the default through pgcast 7.x, use `zapatos/db` and `<outDir>/zapatos/queries.ts`. A failed run preserves the previous file.
+The file is `<outDir>/zapatos/queries.ts` by default. With `moduleNames: "pgcast"`, use `pgcast/db` and `<outDir>/pgcast/queries.ts`. A failed run preserves the previous file.
 
 Named templates can interpolate a string literal as an identifier, `param(value, 'int4')` as `CAST($n AS "int4")`, or `param(value, false)` as `$n`. An identifier or cast can also use a template literal without substitutions. Import `sql` and `param` by name or through a namespace from `pgcast/db` or `zapatos/db`. Both must resolve to the same db installation.
 

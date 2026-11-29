@@ -53,7 +53,7 @@ From the directory with your pgcast config, connect to the migrated database usi
 npx --no-install pgcast-typegen
 ```
 
-The tool scans the project and asks Postgres to describe the named queries without running them. Commit `<outDir>/pgcast/queries.ts` beside your schema. With `moduleNames: "zapatos"`, the file is `<outDir>/zapatos/queries.ts`, used with `zapatos/db`.
+The tool scans the project and asks Postgres to describe the named queries without running them. Commit `<outDir>/zapatos/queries.ts` beside your schema. With `moduleNames: "pgcast"`, import from the generated `pgcast/queries.ts` and use `pgcast/db`.
 
 `npx --no-install pgcast-typegen --help` prints the usage, `pgcast-typegen [--check | --watch] [--project <tsconfig>]`.
 
