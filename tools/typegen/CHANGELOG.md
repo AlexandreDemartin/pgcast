@@ -4,6 +4,8 @@ All notable changes to `@pgcast/typegen` are documented here. Format: [Keep a Ch
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-11-29
+
 ### Changed
 
 - The README says `--help` prints the usage, and that `--check` with `--watch` prints it and exits 1.
