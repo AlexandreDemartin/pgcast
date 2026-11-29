@@ -76,14 +76,18 @@ const fixedTopLevelTypes = ['Schema', 'AllSchemas', ...schemaAggregateTypes, ...
 
 // the names an enum clashes with in its scope (warnAboutEnumsNamedAsTypes()): the types the declarations take there
 // whatever the relations, and those tables.ts declares in each relation's namespace beside its aggregates', which its
-// columns' types name unqualified. Constraint is not one: pgTypes.ts writes out an enum of that name by its labels
+// columns' types name unqualified, with what it breaks in a column's type and where a domain over an array of it
+// compares its placeholder with it in Selectable. Constraint is not one: pgTypes.ts writes out an enum of that name by
+// its labels
 const
+  overDomainArrays = `a column of a domain over an array of it takes its placeholder's type in Selectable, where pg ` +
+    `returns a string`,
   declaredInNamespace = new Set(schemaAggregateTypes),
   declaredAtTopLevel = new Set(fixedTopLevelTypes),
   declaredInRelations = new Map([
-    ['OnlyCols', 'its columns fail to compile (TS2314), and under skipLibCheck are any'],
-    ['SQL', `its columns are typed by their relation's SQL`],
-    ['SQLExpression', `its columns are typed by their relation's SQLExpression`],
+    ['OnlyCols', ['its columns fail to compile (TS2314), and under skipLibCheck are any']],  // a domain's too
+    ['SQL', [`its columns are typed by their relation's SQL`, overDomainArrays]],
+    ['SQLExpression', [`its columns are typed by their relation's SQLExpression`, overDomainArrays]],
   ]);
 
 // the names a union cannot take in its scope, beside its enums and other unions: the types the declarations take there,
@@ -259,7 +263,8 @@ const warnAboutSharedIdentifiers = (groups: IdentifierGroup[], config: CompleteC
 };
 
 interface EnumScope {
-  schema: string; unprefixed: boolean; enums: string[]; globalsNamed: Set<string>; ownEnumsNamed: Set<string>;
+  schema: string; unprefixed: boolean; enums: string[]; globalsNamed: Set<string>;
+  ownEnumsNamed: Map<string, Set<'column' | 'domain array'>>;
   hasRelations: boolean;
 }
 
@@ -294,11 +299,15 @@ const warnAboutEnumsNamedAsTypes = (scopes: EnumScope[], config: CompleteConfig)
           `may type its columns wrongly${rename}`);
         continue;
       }
-      const inRelations = declaredInRelations.get(type);
+      const inRelations = declaredInRelations.get(type), where = scope.ownEnumsNamed.get(type);
       if (inRelations !== undefined) {
-        if (scope.ownEnumsNamed.has(type)) {
+        if (where !== undefined) {
+          const
+            [inColumns, inDomains = inColumns] = inRelations,
+            breaks = [...new Set((['column', 'domain array'] as const).filter(kind => where.has(kind))
+              .map(kind => kind === 'column' ? inColumns : inDomains))].join(', and ');
           warn(`Note: enum ${label} is named ${type} in TypeScript, which ${schemaModule} declares in each ` +
-            `relation's namespace there, so the relation's type takes its place: ${inRelations}${rename}`);
+            `relation's namespace there, so the relation's type takes its place: ${breaks}${rename}`);
         }
         continue;
       }
@@ -389,7 +398,7 @@ const tsForQueries = async (config: CompleteConfig, queryFn: (q: pg.QueryConfig)
               .map(name => ({ schema, name })),
           enums = await enumsForSchema(schema),
           globalsNamed = new Set<string>(),
-          ownEnumsNamed = new Set<string>(),
+          ownEnumsNamed = new Map<string, Set<'column' | 'domain array'>>(),
           tableDefs = await Promise.all(tables.map(async table =>
             definitionForRelationInSchema(table, schema, enums, customTypes, config, queryFn, customTypeOrigins,
               enumsForSchema, undefined, customTypeImports, undefined, undefined,
