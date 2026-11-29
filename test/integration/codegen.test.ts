@@ -20,7 +20,8 @@ import ts from 'typescript';
 import * as pg from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, inject, it, vi, type MockInstance } from 'vitest';
 import {
-  check as checkFiles, definitionForRelationInSchema, enumDataForSchema, finaliseConfig, generate, relationsInSchema, tsForConfig, tsTypeForPgType,
+  check as checkDefault, definitionForRelationInSchema, enumDataForSchema, finaliseConfig, generate as generateDefault, relationsInSchema, tsForConfig,
+  tsTypeForPgType,
   type Config,
 } from '../../src/generate';
 import * as runtime from '../../src/db';
@@ -41,6 +42,24 @@ const queryTrap = `
 
 const snapshotDir = '../__snapshots__/codegen';
 const generatedDir = fileURLToPath(new URL('../generated', import.meta.url));
+
+/**
+ * The folder of this file's temporary folders: a project that installs this package as both `zapatos` and `pgcast`,
+ * so that `<moduleNames>/db` resolves from each, and no run there is stopped or noted for it.
+ */
+const projects = mkdtempSync(join(tmpdir(), 'pgcast-projects-'));
+mkdirSync(join(projects, 'node_modules'));
+for (const name of ['zapatos', 'pgcast']) {
+  symlinkSync(fileURLToPath(new URL('../..', import.meta.url)), join(projects, 'node_modules', name), 'dir');
+}
+afterAll(() => rmSync(projects, { recursive: true, force: true }));
+
+/**
+ * generate() and check() on 7.x's `zapatos/*`, which the fixture's files hold, unless the config sets `moduleNames`;
+ * 8.0's default, `pgcast/*`, is tested in describe('moduleNames').
+ */
+const generate = (config: Config) => generateDefault(config == null ? config : { moduleNames: 'zapatos', ...config });
+const checkFiles = (config: Config) => checkDefault(config == null ? config : { moduleNames: 'zapatos', ...config });
 
 type Schemas = NonNullable<Config['schemas']>;
 const all = { include: '*' as const, exclude: [] };
@@ -110,18 +129,18 @@ const db = () => ({ connectionString: urlForDatabase(inject('pgcastDb')!.url, t.
 const quiet = { warningListener: false, progressListener: false, debugListener: false } as const;
 const noDebug = () => void 0;
 
-const codegen = (config: Config) => tsForConfig(finaliseConfig({ ...config, ...quiet, db: db() }), noDebug);
+const codegen = (config: Config) => tsForConfig(finaliseConfig({ moduleNames: 'zapatos', ...config, ...quiet, db: db() }), noDebug);
 
 /** The same, on a server that refuses every connection: a run that rejects with its own error sent no query. */
 const unreachable = { connectionString: 'postgres://nobody@127.0.0.1:1/none' };
 const codegenWithoutQueries = (config: Config) =>
-  tsForConfig(finaliseConfig({ ...config, ...quiet, db: unreachable }), noDebug);
+  tsForConfig(finaliseConfig({ moduleNames: 'zapatos', ...config, ...quiet, db: unreachable }), noDebug);
 
 /** The warnings of a run, but the bigint note, which comes once per process. */
 const warningsOf = async (config: Config) => {
   const warnings: string[] = [];
   await tsForConfig(finaliseConfig({
-    ...config, ...quiet, warningListener: s => warnings.push(s), db: db(), outDir: 'src',
+    moduleNames: 'zapatos', ...config, ...quiet, warningListener: s => warnings.push(s), db: db(), outDir: 'src',
   }), noDebug);
   return warnings.filter(w => !w.startsWith('Note: this database has bigint'));
 };
@@ -2423,7 +2442,7 @@ export type cover = 'matt' | 'gloss';`);
   });
 
   it('keeps 7.x\'s placeholder of a name two types share (#42), with no note of a placeholder on disk', async () => {
-    const outDir = mkdtempSync(join(tmpdir(), 'pgcast-unions-shared-'));
+    const outDir = mkdtempSync(join(projects, 'pgcast-unions-shared-'));
     try {
       const both = { schemas: { union_a: all, union_b: all }, unprefixedSchema: null, outDir };
       const { ts: schema, customTypeSourceFiles: files } = await codegen(both);
@@ -2516,7 +2535,7 @@ export type cover = 'matt' | 'gloss';`);
 
   describe('a placeholder on disk', () => {
     let outDir: string;
-    beforeEach(() => { outDir = mkdtempSync(join(tmpdir(), 'pgcast-unions-')); });
+    beforeEach(() => { outDir = mkdtempSync(join(projects, 'pgcast-unions-')); });
     afterEach(() => rmSync(outDir, { recursive: true, force: true }));
 
     const note = (domain: string, union: string, placeholder: string) => `Note: ${domain} is typed by the values of its ` +
@@ -3644,7 +3663,7 @@ describe('removed options', () => {
     `delete it from the generator's config: https://pgcast.dev/switching#from-8-0-${key}`;
 
   let dir: string;
-  beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'pgcast-removed-')); });
+  beforeEach(() => { dir = mkdtempSync(join(projects, 'pgcast-removed-')); });
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
   describe.each(removed)('%s', (key, old, kept, written) => {
@@ -3786,7 +3805,7 @@ describe('schemas rules missing include or exclude', () => {
   });
 
   it('notes each rule missing a key through generate(), in rule order, naming its schema and the default it takes', async () => {
-    const outDir = mkdtempSync(join(tmpdir(), 'pgcast-schema-rules-'));
+    const outDir = mkdtempSync(join(projects, 'pgcast-schema-rules-'));
     try {
       const warnings: string[] = [];
       await generate({
@@ -3854,7 +3873,7 @@ describe('schemas rules with a string other than "*"', () => {
   });
 
   it('notes each string key through generate(), in rule order, after the note on a missing key', async () => {
-    const outDir = mkdtempSync(join(tmpdir(), 'pgcast-schema-rules-'));
+    const outDir = mkdtempSync(join(projects, 'pgcast-schema-rules-'));
     try {
       const warnings: string[] = [];
       await generate({
@@ -4056,7 +4075,7 @@ describe('names that Object.prototype also has', () => {
 
     it('applies the columnOptions of the CLI to a table named toString', async () => {
       const
-        dir = mkdtempSync(join(tmpdir(), 'pgcast-cli-')),
+        dir = mkdtempSync(join(projects, 'pgcast-cli-')),
         json = JSON.stringify({
           schemas: { proto_d: all }, unprefixedSchema: 'proto_d', schemaJSDoc: false,
           columnOptions: { '*': { name: { insert: 'excluded' }, length: { insert: 'excluded' } } },
@@ -4162,7 +4181,7 @@ ORDER BY lname, name`);
 
 describe('generate()', () => {
   let outDir: string;
-  beforeEach(() => { outDir = mkdtempSync(join(tmpdir(), 'pgcast-generate-')); });
+  beforeEach(() => { outDir = mkdtempSync(join(projects, 'pgcast-generate-')); });
   afterEach(() => rmSync(outDir, { recursive: true, force: true }));
 
   const run = () => generate({ ...main, ...quiet, db: db(), outDir });
@@ -4279,7 +4298,7 @@ describe('moduleNames', () => {
   afterAll(() => t.pool.query('DROP SCHEMA module_names CASCADE'));
 
   let outDir: string;
-  beforeEach(() => { outDir = mkdtempSync(join(tmpdir(), 'pgcast-module-names-')); });
+  beforeEach(() => { outDir = mkdtempSync(join(projects, 'pgcast-module-names-')); });
   afterEach(() => rmSync(outDir, { recursive: true, force: true }));
 
   const read = (root: string, file: string) => readFileSync(join(root, file), 'utf8');
@@ -4373,7 +4392,7 @@ describe('the CLI with --check (#556)', () => {
 
   let dir: string, outDir: string, log: MockInstance<typeof console.log>;
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), 'pgcast-check-'));  // the folder the CLI runs in: no config file
+    dir = mkdtempSync(join(projects, 'pgcast-check-'));  // the folder the CLI runs in: no config file
     outDir = join(dir, 'src');
     vi.stubEnv('PGCAST_CHECK_URL', db().connectionString);  // never in an argument
     log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
@@ -4387,7 +4406,7 @@ describe('the CLI with --check (#556)', () => {
   const
     json = (config: Config = {}) => JSON.stringify({
       db: { connectionString: '{{PGCAST_CHECK_URL}}' }, outDir, schemas: { generate_check: all }, warningListener: false,
-      ...config,
+      moduleNames: 'zapatos', ...config,
     }),
     schemaFile = 'zapatos/schema.d.ts',
     indexFile = 'zapatos/custom/index.d.ts',
@@ -4575,7 +4594,7 @@ describe('the CLI with --check (#556)', () => {
     const checked = async (config: Config = {}, listeners = true) => {
       const before = tree(), progress: string[] = [], warnings: string[] = [], out = (line: string) => line.split(outDir).join('<out>');
       const result = await checkFiles({
-        db: db(), outDir, schemas: { generate_check: all },
+        db: db(), outDir, schemas: { generate_check: all }, moduleNames: 'zapatos',
         ...listeners ? { progressListener: line => progress.push(out(line)), warningListener: line => warnings.push(out(line)) } : {},
         ...config,
       });
@@ -4663,7 +4682,7 @@ describe('the CLI with --check (#556)', () => {
     const root = fileURLToPath(new URL('../..', import.meta.url));
     let build: string;
     beforeAll(async () => {
-      build = mkdtempSync(join(tmpdir(), 'pgcast-cli-build-'));
+      build = mkdtempSync(join(projects, 'pgcast-cli-build-'));
       execFileSync(process.execPath, [join(root, 'node_modules/typescript/bin/tsc'), '-p', root, '--outDir', join(build, 'dist'), '--declaration', 'false']);
       const { bin } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { bin: Record<string, string> };
       for (const name of ['pgcast', 'zapatos']) symlinkSync(join(build, bin[name]), join(build, name));
