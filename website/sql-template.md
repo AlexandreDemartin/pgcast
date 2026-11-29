@@ -596,7 +596,7 @@ A new fragment on the same literals and expressions. For a query with one SQL fo
 
 A copy compiles as a nested fragment. A copy of `selectExactlyOne()` keeps `LIMIT $1`<!-- probe: db.selectExactlyOne('films', db.all).copy() --> with `1`, and run on its own rejects on no rows. `lateral` gives a copy of each subquery its parent's `parentTable`.
 
-From 8.0.0. A copy of `select()`, including the main query of `withCTEs()`, runs its `coalesce(json_agg(result), '[]')`<!-- probe: db.select('films', db.all).copy() --> and reads the array from the single row. You can assign a transform to that copy. If the select is prepared, its copy gets a separate name and keeps it across runs. To choose the name, use `q.copy({ preparedName: 'films_agg' })`<!-- tsc: (q => …)(db.select('films', db.all).prepared('films_p')) -->.
+From 8.0.0. A copy of `select()`, including the main query of `withCTEs()`, runs its `coalesce(json_agg(result), '[]')`<!-- probe: db.select('films', db.all).copy() --> and reads the array from the single row. You can assign a transform to that copy. If the select is prepared, its copies share a separate name, drawn by `prepared()`, and a copy given other `literals`, `expressions` or `parentTable` draws its own. To choose the name, use `q.copy({ preparedName: 'films_agg' })`<!-- tsc: (q => …)(db.select('films', db.all).prepared('films_p')) -->.
 
 ## `withCTEs()` {#withCTEs}
 
