@@ -4443,6 +4443,16 @@ describe('the check that <moduleNames>/db resolves (#1020)', () => {
       .catch((e: Error) => e) as Error).message)).toBe(stop);
   });
 
+  // finaliseConfig() takes the config's own keys: an inherited moduleNames names no folder, and counts as absent
+  it.each([
+    ['generate()', generateDefault], ['check()', checkDefault],
+  ] as const)('stops %s when moduleNames is only inherited, as finaliseConfig() reads it', async (_, run) => {
+    installedAs('zapatos');
+    const inherited = Object.assign(Object.create({ moduleNames: 'zapatos' }) as Config, { ...users, ...quiet, db: unreachable, outDir });
+    expect(out((await run(inherited).catch((e: Error) => e) as Error).message)).toBe(stop);
+    expect(existsSync(outDir)).toBe(false);
+  });
+
   it.each([[[]], [['--check']]])('stops the CLI with flags %j, its message alone on stdout, with code 1', async flags => {
     installedAs('zapatos');
     const json = JSON.stringify({ ...users, db: unreachable, outDir, warningListener: true });
