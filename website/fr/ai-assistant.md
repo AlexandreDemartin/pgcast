@@ -1,5 +1,5 @@
 ---
-english: 4e1d7fad2186
+english: 49018fd5d83b
 description: "Donnez à un assistant qui écrit vos requêtes cette doc, votre schéma généré et un court fichier de règles, pour qu’il les écrive à la manière de pgcast."
 ---
 
@@ -24,7 +24,7 @@ Collez une URL dans la conversation, ou laissez le fichier de règles ci-dessous
 
 ## Lui donner votre schéma {#give-it-your-schema}
 
-`npx pgcast` écrit `zapatos/schema.d.ts` dans votre [`outDir`](/fr/generator#generate.outDir) : `src/zapatos/schema.d.ts` dans le tutoriel. Il contient ce qu’un assistant devinerait sinon : les colonnes de chaque table, le type de chacune dans une ligne, un filtre, une insertion et une mise à jour ([Les fichiers qu’il écrit](/fr/generated-files#the-files-it-writes)), et sur chaque colonne un commentaire avec son type Postgres, si elle est `NOT NULL`, et sa valeur par défaut.
+`npx pgcast` écrit `pgcast/schema.d.ts` dans votre [`outDir`](/fr/generator#generate.outDir) : `src/pgcast/schema.d.ts` dans le tutoriel. Il contient ce qu’un assistant devinerait sinon : les colonnes de chaque table, le type de chacune dans une ligne, un filtre, une insertion et une mise à jour ([Les fichiers qu’il écrit](/fr/generated-files#the-files-it-writes)), et sur chaque colonne un commentaire avec son type Postgres, si elle est `NOT NULL`, et sa valeur par défaut.
 
 - Dites à l’assistant de le lire avant d’écrire une requête, et de ne jamais le modifier : la prochaine exécution le réécrit. Le fichier de règles ci-dessous fait les deux ; changez son chemin si votre `outDir` diffère.
 - Un `COMMENT ON COLUMN`, dans une migration, arrive aussi dans ce commentaire, sur une table, une vue, une vue matérialisée, une table distante ou une table partitionnée ([`schemaJSDoc`](/fr/generator#generate.schemaJSDoc)) : c’est là qu’il faut dire à l’assistant ce que signifie une colonne. Chaque relation montre les siens : une vue ne montre aucun de ceux de sa table.
@@ -32,26 +32,26 @@ Collez une URL dans la conversation, ou laissez le fichier de règles ci-dessous
 
 ## Ajouter le fichier de règles {#add-the-rules-file}
 
-Copiez-le dans votre projet, et changez `src/zapatos/schema.d.ts` si votre `outDir` diffère. Installé sous l’alias `pgcast`, avec [`moduleNames: "pgcast"`](/fr/generator#generate.moduleNames), changez-y quatre choses : « <span lang="en">installed under the `pgcast` alias</span> » dans sa première ligne, `'pgcast/db'` et `'pgcast/schema'` dans la règle des imports, avec « <span lang="en">never from `zapatos`</span> », et `src/pgcast/schema.d.ts`. Les URL et `npx pgcast` restent tels quels. Chaque règle se termine par la page qui la justifie, que l’assistant peut lire :
+Copiez-le dans votre projet, et changez `src/pgcast/schema.d.ts` si votre `outDir` diffère. Installé sous l’alias `zapatos`, avec [`moduleNames: "zapatos"`](/fr/generator#generate.moduleNames), changez-y quatre choses : « <span lang="en">installed under the `zapatos` alias</span> » dans sa première ligne, `'zapatos/db'` et `'zapatos/schema'` dans la règle des imports, avec « <span lang="en">never from `pgcast`</span> », et `src/zapatos/schema.d.ts`. Les URL et `npx pgcast` restent tels quels. Chaque règle se termine par la page qui la justifie, que l’assistant peut lire :
 
 ```md
 # Postgres with pgcast
 
-This project queries Postgres with pgcast, installed under the `zapatos` alias.
+This project queries Postgres with pgcast, installed under the `pgcast` alias.
 The index of its docs, each page with its URL and summary:
 https://pgcast.dev/llms.txt
 For an assistant that reads one whole file, every page in one:
 https://pgcast.dev/llms-full.txt
 
 - The database is the source of the types. Before writing a query on a table,
-  read its columns and their types in `src/zapatos/schema.d.ts`; never guess a
+  read its columns and their types in `src/pgcast/schema.d.ts`; never guess a
   column. Never edit that file: it is generated.
   https://pgcast.dev/generated-files#the-files-it-writes
 - After a migration, run `npx pgcast` to generate the types again, then fix
   what no longer compiles.
   https://pgcast.dev/first-query#when-the-schema-changes
-- Import the run-time code as `import * as db from 'zapatos/db'` and the types
-  as `import type * as s from 'zapatos/schema'`, never from `pgcast`.
+- Import the run-time code as `import * as db from 'pgcast/db'` and the types
+  as `import type * as s from 'pgcast/schema'`, never from `zapatos`.
   https://pgcast.dev/install
 - Prefer the shortcuts to hand-written SQL: `db.select()`, `db.selectOne()`,
   `db.count()` and the other aggregates, `db.insert()`, `db.upsert()`,
@@ -108,14 +108,14 @@ Placez-le là où votre assistant lit ses instructions :
 
 ```md [.cursor/rules/pgcast.mdc]
 ---
-description: Querying Postgres with pgcast (zapatos/db). Use when writing or changing a database query.
+description: Querying Postgres with pgcast (pgcast/db). Use when writing or changing a database query.
 alwaysApply: false
 ---
 ```
 
 ```md [.claude/skills/pgcast/SKILL.md]
 ---
-description: Querying Postgres with pgcast (zapatos/db). Use when writing or changing a database query.
+description: Querying Postgres with pgcast (pgcast/db). Use when writing or changing a database query.
 ---
 ```
 

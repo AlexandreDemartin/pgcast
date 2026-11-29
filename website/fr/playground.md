@@ -1,5 +1,5 @@
 ---
-english: 86fea58a34b5
+english: 298929dc4f32
 aside: false  # the panel takes the rail's width: code lines are long
 description: "Modifiez une requête sur le schéma de la doc et voyez, à la saisie, le SQL qu’écrit pgcast et le type du résultat ; Exécuter montre la réponse de Postgres."
 ---
@@ -35,6 +35,6 @@ Le playground exécute le code le plus récent de pgcast : il peut déjà conte
 
 ## Le schéma {#the-schema}
 
-Les tables que vous interrogez, tirées de [`schema.sql`](https://github.com/AlexandreDemartin/pgcast/blob/master/website/schema.sql), en lecture seule ici. Leurs types, `zapatos/schema`, sont ceux que pgcast en génère pour chaque page de cette doc.
+Les tables que vous interrogez, tirées de [`schema.sql`](https://github.com/AlexandreDemartin/pgcast/blob/master/website/schema.sql), en lecture seule ici. Leurs types, `pgcast/schema`, sont ceux que pgcast en génère pour chaque page de cette doc.
 
 <<< ../schema.sql

@@ -1,11 +1,11 @@
 ---
-english: 109768c2fc7e
-description: "Un type que le générateur ne sait pas traduire, comme point, et chaque domaine vous arrivent en placeholder dans zapatos/custom, que vous remplissez vous-même."
+english: daa884f93b37
+description: "Un type que le générateur ne sait pas traduire, comme point, et chaque domaine vous arrivent en placeholder dans pgcast/custom, que vous remplissez vous-même."
 ---
 
 # Types personnalisés
 
-Un type que le générateur ne sait pas traduire en TypeScript, comme `point`, et chaque domaine vous arrivent sous forme d’un placeholder dans `zapatos/custom`, que vous remplissez vous-même. Ici, nous remplissons `cinemas.location`, un `POINT`, et trouvons avec lui le cinéma le plus proche, puis nous typons le domaine `seat_label`, gardons les deux d’une génération à l’autre, et corrigeons un placeholder qui ne compile pas.
+Un type que le générateur ne sait pas traduire en TypeScript, comme `point`, et chaque domaine vous arrivent sous forme d’un placeholder dans `pgcast/custom`, que vous remplissez vous-même. Ici, nous remplissons `cinemas.location`, un `POINT`, et trouvons avec lui le cinéma le plus proche, puis nous typons le domaine `seat_label`, gardons les deux d’une génération à l’autre, et corrigeons un placeholder qui ne compile pas.
 {.lede}
 
 ## Trouver le placeholder {#find-the-placeholder}
@@ -13,15 +13,15 @@ Un type que le générateur ne sait pas traduire en TypeScript, comme `point`, e
 La première fois que le générateur rencontre un tel type, il écrit pour lui un placeholder, et le signale :
 
 ```txt
-Writing new custom type or domain placeholder file: src/zapatos/custom/PgPoint.d.ts
+Writing new custom type or domain placeholder file: src/pgcast/custom/PgPoint.d.ts
 ```
 
 Ce fichier lui donne `any` :
 
 ::: code-group
 
-```ts [src/zapatos/custom/PgPoint.d.ts]
-declare module 'zapatos/custom' {
+```ts [src/pgcast/custom/PgPoint.d.ts]
+declare module 'pgcast/custom' {
   export type PgPoint = any;  // replace with your custom type or interface as desired
 }
 ```
@@ -34,7 +34,7 @@ Le nom du fichier, `PgPoint`, vient de [`customTypesTransform`](/fr/generator#ge
 
 ## Le remplir {#fill-it-in}
 
-Les raccourcis renvoient chaque ligne en JSON, qui écrit un point comme Postgres l’affiche : `"(0.4,1.2)"`. Postgres accepte aussi cette chaîne en retour, comme valeur. Dans `src/zapatos/custom/PgPoint.d.ts`, remplacez donc `any` par cette forme, un type template literal :
+Les raccourcis renvoient chaque ligne en JSON, qui écrit un point comme Postgres l’affiche : `"(0.4,1.2)"`. Postgres accepte aussi cette chaîne en retour, comme valeur. Dans `src/pgcast/custom/PgPoint.d.ts`, remplacez donc `any` par cette forme, un type template literal :
 
 ::: code-group
 
@@ -42,7 +42,7 @@ Les raccourcis renvoient chaque ligne en JSON, qui écrit un point comme Postgre
 
 :::
 
-Gardez la modification dans `declare module 'zapatos/custom'` : le fichier est la déclaration du module. La position d’un cinéma est maintenant vérifiée pendant que vous l’écrivez :
+Gardez la modification dans `declare module 'pgcast/custom'` : le fichier est la déclaration du module. La position d’un cinéma est maintenant vérifiée pendant que vous l’écrivez :
 
 <CastPanel example="custom_types_insert">
 
@@ -119,7 +119,7 @@ const here: c.PgPoint = '(0.5,1)';
 
 ## Typer un domaine {#type-a-domain}
 
-Un domaine a aussi son placeholder, qui contient le type `Selectable` de son type de base au lieu de `any` : le type que renvoie `pg`, ou l’union de ses valeurs ([plus bas](#a-domain-of-values)). Ce même type est utilisé dans les cinq interfaces, `JSONSelectable` compris, sauf si le domaine porte sur un type [typé selon le contexte](/fr/generator#generate.domainsTypedByContext) (depuis la 7.0, [plus bas](#when-a-placeholder-does-not-compile)). Le placeholder d’un domaine imbriqué ou d’un tableau de domaines contient `any`, et la colonne suit le type de base du domaine au dernier niveau d’imbrication. `seat_label` est un `TEXT` avec un `CHECK`, donc `src/zapatos/custom/PgSeat_label.d.ts` contient `string`, qui convient aux cinq interfaces :
+Un domaine a aussi son placeholder, qui contient le type `Selectable` de son type de base au lieu de `any` : le type que renvoie `pg`, ou l’union de ses valeurs ([plus bas](#a-domain-of-values)). Ce même type est utilisé dans les cinq interfaces, `JSONSelectable` compris, sauf si le domaine porte sur un type [typé selon le contexte](/fr/generator#generate.domainsTypedByContext) (depuis la 7.0, [plus bas](#when-a-placeholder-does-not-compile)). Le placeholder d’un domaine imbriqué ou d’un tableau de domaines contient `any`, et la colonne suit le type de base du domaine au dernier niveau d’imbrication. `seat_label` est un `TEXT` avec un `CHECK`, donc `src/pgcast/custom/PgSeat_label.d.ts` contient `string`, qui convient aux cinq interfaces :
 
 ::: code-group
 
@@ -133,8 +133,8 @@ Un type template literal peut reprendre une partie du `CHECK`, une majuscule pui
 
 ::: code-group
 
-```ts [src/zapatos/custom/PgSeat_label.d.ts]
-declare module 'zapatos/custom' {
+```ts [src/pgcast/custom/PgSeat_label.d.ts]
+declare module 'pgcast/custom' {
   type PgSeat_labelRow = 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G' | 'H' | 'I'
     | 'J' | 'K' | 'L' | 'M' | 'N' | 'O' | 'P' | 'Q' | 'R'
     | 'S' | 'T' | 'U' | 'V' | 'W' | 'X' | 'Y' | 'Z';
@@ -143,8 +143,8 @@ declare module 'zapatos/custom' {
 ```
 
 ```ts [src/seats.ts]
-import * as db from 'zapatos/db';
-import type * as c from 'zapatos/custom';
+import * as db from 'pgcast/db';
+import type * as c from 'pgcast/custom';
 import type pg from 'pg';
 
 function isSeatLabel(seat: string): seat is c.PgSeat_label {
@@ -160,7 +160,7 @@ export async function bookSeat(pool: pg.Pool, screening_id: number, seat: string
 :::
 
 - `seat: 'f7'` ne compile alors plus, TS2322 dans une ligne typée `s.seat_bookings.Insertable` ; `'Z100'` compile toujours, et Postgres le refuse toujours.
-- Chaque type de `declare module 'zapatos/custom'` est exporté, `PgSeat_labelRow` aussi : un type auxiliaire nommé `Row` entrerait en conflit avec celui d’un autre placeholder (TS2300).
+- Chaque type de `declare module 'pgcast/custom'` est exporté, `PgSeat_labelRow` aussi : un type auxiliaire nommé `Row` entrerait en conflit avec celui d’un autre placeholder (TS2300).
 - Une `string` venue d’un formulaire ne convient plus (TS2322 dans une ligne typée, TS2769 dans l’appel) : vérifiez-la d’abord, avec le motif du `CHECK`, dans un type guard, comme le fait `src/seats.ts`.
 - Cette doc garde `PgSeat_label` tel que généré, `string`.
 
@@ -174,11 +174,11 @@ COMMENT ON DOMAIN certificate IS 'Who may see the film';
 ALTER TABLE films ADD COLUMN certificate certificate;
 ```
 
-À partir de la 8.0.0, le générateur lit les valeurs à chaque génération, déclare leur union dans `zapatos/schema` comme il déclare les labels d’un enum, et écrit le placeholder qui la nomme ; jusqu’à la 7.x, il le fait avec [`domainsTypedAsUnions`](/fr/generator#generate.domainsTypedAsUnions) activé :
+À partir de la 8.0.0, le générateur lit les valeurs à chaque génération, déclare leur union dans `pgcast/schema` comme il déclare les labels d’un enum, et écrit le placeholder qui la nomme ; jusqu’à la 7.x, il le fait avec [`domainsTypedAsUnions`](/fr/generator#generate.domainsTypedAsUnions) activé :
 
 ::: code-group
 
-```ts [src/zapatos/schema.d.ts]
+```ts [src/pgcast/schema.d.ts]
 /**
  * **certificate**
  * - Domain in database
@@ -191,9 +191,9 @@ export namespace every {
 }
 ```
 
-```ts [src/zapatos/custom/PgCertificate.d.ts]
-declare module 'zapatos/custom' {
-  import type { certificate } from 'zapatos/schema';
+```ts [src/pgcast/custom/PgCertificate.d.ts]
+declare module 'pgcast/custom' {
+  import type { certificate } from 'pgcast/schema';
   export type PgCertificate = certificate;  // replace with your custom type or interface as desired
 }
 ```
@@ -227,8 +227,8 @@ Le générateur écrit `PgProjection.d.ts` avec `db.JSONValue` et l’import don
 
 ::: code-group
 
-```ts [src/zapatos/custom/PgProjection.d.ts]
-declare module 'zapatos/custom' {
+```ts [src/pgcast/custom/PgProjection.d.ts]
+declare module 'pgcast/custom' {
   export interface PgProjection {
     format: '35mm' | '70mm' | 'digital';
     seats: number;
@@ -245,11 +245,11 @@ Une ligne typée `s.cinemas.Insertable` avec `screen: { format: 'VHS', seats: 12
 Le générateur écrit un placeholder une seule fois, quand il manque, et ne l’écrase jamais. Avec [`progressListener`](/fr/generator#generate.progressListener), les générations suivantes affichent :
 
 ```txt
-Custom type or domain declaration file already exists: src/zapatos/custom/PgPoint.d.ts
-Custom type or domain declaration file already exists: src/zapatos/custom/PgSeat_label.d.ts
+Custom type or domain declaration file already exists: src/pgcast/custom/PgPoint.d.ts
+Custom type or domain declaration file already exists: src/pgcast/custom/PgSeat_label.d.ts
 ```
 
-- Versionnez `zapatos/custom/` avec votre code : les fichiers que vous avez complétés sont à vous.
+- Versionnez `pgcast/custom/` avec votre code : les fichiers que vous avez complétés sont à vous.
 - Le placeholder ne suit pas la base, sauf s’il nomme une [union de valeurs](#a-domain-of-values). Recréez un domaine sur un autre type, et modifiez son fichier ; ou supprimez le fichier, et la génération suivante en écrit un neuf.
 - Rien n’est supprimé : renommez ou supprimez un domaine, et son ancien placeholder reste jusqu’à ce que vous le supprimiez.
 - Une colonne tableau est un type personnalisé à part entière : `point[]` reçoit `Pg_point.d.ts`, `any`, et `seat_label[]` reçoit `Pg_seat_label.d.ts`, `any` aussi.
@@ -257,17 +257,17 @@ Custom type or domain declaration file already exists: src/zapatos/custom/PgSeat
 
 ## Quand un placeholder ne compile pas {#when-a-placeholder-does-not-compile}
 
-Le placeholder d’un domaine contient le nom TypeScript de son type de base, et importe ce dont ce nom a besoin : `zapatos/db` pour un type `db.*`, `zapatos/schema` pour un enum. Zapatos 6.6.1 et pgcast jusqu’à la 6.6.2 n’importaient `zapatos/db` que pour `db.JSONValue`, et le générateur ne réécrit jamais un placeholder. Si l’un de ces placeholders ne compile pas, ajoutez l’import, ou supprimez le fichier et relancez la génération ([#184](https://github.com/AlexandreDemartin/pgcast/issues/184)) :
+Le placeholder d’un domaine contient le nom TypeScript de son type de base, et importe ce dont ce nom a besoin : `pgcast/db` pour un type `db.*`, `pgcast/schema` pour un enum. Zapatos 6.6.1 et pgcast jusqu’à la 6.6.2 n’importaient `zapatos/db` que pour `db.JSONValue`, et le générateur ne réécrit jamais un placeholder. Si l’un de ces placeholders ne compile pas, ajoutez l’import, ou supprimez le fichier et relancez la génération ([#184](https://github.com/AlexandreDemartin/pgcast/issues/184)) :
 
 | Type du placeholder | `tsc` dit | Ajoutez, dans `declare module` |
 |---|---|---|
-| `db.Int8String`, pour un domaine sur `bigint` ; de même pour `numeric`, `time` et les types range | TS2503, `Cannot find namespace 'db'.` | `import type * as db from 'zapatos/db';` |
-| `crew_job`, pour `CREATE DOMAIN lead_job AS crew_job`, sur un enum | TS2304, `Cannot find name 'crew_job'.` | `import type { crew_job } from 'zapatos/schema';` |
+| `db.Int8String`, pour un domaine sur `bigint` ; de même pour `numeric`, `time` et les types range | TS2503, `Cannot find namespace 'db'.` | `import type * as db from 'pgcast/db';` |
+| `crew_job`, pour `CREATE DOMAIN lead_job AS crew_job`, sur un enum | TS2304, `Cannot find name 'crew_job'.` | `import type { crew_job } from 'pgcast/schema';` |
 
-- Un enum hors de [`unprefixedSchema`](/fr/generator#generate.unprefixedSchema) est dans l’espace de noms de son schéma : le placeholder importe cet espace de noms, `import type { archive } from 'zapatos/schema';`, et contient `archive.format`. Un placeholder écrit auparavant contient `format` : ajoutez cet import et remplacez `format` par `archive.format`, car `import type { format }` y donne TS2305.
+- Un enum hors de [`unprefixedSchema`](/fr/generator#generate.unprefixedSchema) est dans l’espace de noms de son schéma : le placeholder importe cet espace de noms, `import type { archive } from 'pgcast/schema';`, et contient `archive.format`. Un placeholder écrit auparavant contient `format` : ajoutez cet import et remplacez `format` par `archive.format`, car `import type { format }` y donne TS2305.
 - Un enum dont le nom contient une majuscule ou est l’un des types propres à TypeScript (`"Date"`, `string`) ne reçoit toujours aucun import, comme dans Zapatos 6.6.1 : ce nom peut être celui d’un type global, qui compile.
-- Un placeholder qui prend le nom même de son enum ne peut pas l’importer sous ce nom : avec [`customTypesTransform`](/fr/generator#generate.customTypesTransform) à `'my_type'`, ou à une fonction qui garde le nom, `genre`, le placeholder d’une colonne de `films` du domaine `catalogue.genre` sur l’enum `genre`, le nomme sans import, `export type genre = import('zapatos/schema').genre;`. Zapatos 6.6.1 écrivait `genre`, TS2456 (`Type alias 'genre' circularly references itself.`), et pgcast de la 6.7.0 à la 6.9.0 l’importait en plus, TS2440 (`Import declaration conflicts with local declaration of 'genre'.`) : écrivez ce type dans un placeholder écrit auparavant, ou supprimez-le et relancez la génération ([#649](https://github.com/AlexandreDemartin/pgcast/issues/649)).
-- Avec [`customTypesTransform`](/fr/generator#generate.customTypesTransform) à `'my_type'`, ou à une fonction qui garde le nom, un placeholder qui prend le nom du schéma de son domaine, `tone` pour un domaine `tone.tone` sur l’enum `tone.mood`, importe l’espace de noms de ce schéma, `import type { tone }`. Quand `zapatos/schema` déclare aussi un type nommé `tone`, un enum ou une union d’[`unprefixedSchema`](/fr/generator#generate.unprefixedSchema), ou l’un des siens, comme `Table` ou `Selectable`, cet import l’apporte en plus, TS2440 (`Import declaration conflicts with local declaration of 'tone'.`) : le placeholder nomme alors le type sans import, `export type tone = import('zapatos/schema').tone.mood;`. pgcast de la 6.7.0 à la 6.10.0 écrivait l’import : écrivez ce type dans un placeholder écrit auparavant, ou supprimez-le et relancez la génération ([#661](https://github.com/AlexandreDemartin/pgcast/issues/661)).
+- Un placeholder qui prend le nom même de son enum ne peut pas l’importer sous ce nom : avec [`customTypesTransform`](/fr/generator#generate.customTypesTransform) à `'my_type'`, ou à une fonction qui garde le nom, `genre`, le placeholder d’une colonne de `films` du domaine `catalogue.genre` sur l’enum `genre`, le nomme sans import, `export type genre = import('pgcast/schema').genre;`. Zapatos 6.6.1 écrivait `genre`, TS2456 (`Type alias 'genre' circularly references itself.`), et pgcast de la 6.7.0 à la 6.9.0 l’importait en plus, TS2440 (`Import declaration conflicts with local declaration of 'genre'.`) : écrivez ce type dans un placeholder écrit auparavant, ou supprimez-le et relancez la génération ([#649](https://github.com/AlexandreDemartin/pgcast/issues/649)).
+- Avec [`customTypesTransform`](/fr/generator#generate.customTypesTransform) à `'my_type'`, ou à une fonction qui garde le nom, un placeholder qui prend le nom du schéma de son domaine, `tone` pour un domaine `tone.tone` sur l’enum `tone.mood`, importe l’espace de noms de ce schéma, `import type { tone }`. Quand `pgcast/schema` déclare aussi un type nommé `tone`, un enum ou une union d’[`unprefixedSchema`](/fr/generator#generate.unprefixedSchema), ou l’un des siens, comme `Table` ou `Selectable`, cet import l’apporte en plus, TS2440 (`Import declaration conflicts with local declaration of 'tone'.`) : le placeholder nomme alors le type sans import, `export type tone = import('pgcast/schema').tone.mood;`. pgcast de la 6.7.0 à la 6.10.0 écrivait l’import : écrivez ce type dans un placeholder écrit auparavant, ou supprimez-le et relancez la génération ([#661](https://github.com/AlexandreDemartin/pgcast/issues/661)).
 - Depuis la 7.0, si une table utilise un domaine qui repose sur un enum d’un autre schéma, le générateur écrit les labels de l’enum dans le placeholder de ce domaine à sa première génération, pourvu qu’aucun autre type ne porte le même nom de placeholder. En 7.x, avec [`typeEnumsAcrossSchemas: false`](/fr/generator#generate.typeEnumsAcrossSchemas), chaque table cherchait l’enum dans son propre schéma : si deux tables trouvaient des enums différents, importez celui sur lequel repose le domaine ; si une table ne trouvait aucun enum de ce nom, le placeholder recevait `any`, sauf si [un autre type partage ce placeholder](https://github.com/AlexandreDemartin/pgcast/issues/42). Zapatos 6.6.1 écrivait le nom de l’enum ou `any` selon [la table lue en dernier](https://github.com/AlexandreDemartin/pgcast/issues/455). Pour mettre à jour un placeholder existant, suivez le [guide de migration](/fr/switching).
 
 Pour `CREATE DOMAIN ticket_no AS bigint`, le placeholder contient `db.Int8String`, la chaîne que renvoie `pg`. Depuis la 7.0, le générateur le [type selon le contexte](/fr/generator#generate.domainsTypedByContext), ce qui donne le type `number` à la valeur renvoyée par [`select()`](/fr/select#select) avec le parser JSON par défaut. Avec `customJSONParsingForLargeNumbers: true` et le parser correspondant, affinez d’abord le type `number | db.Int8String`. [`insert()`](/fr/insert#insert) accepte `number | Int8String | bigint`.
@@ -276,9 +276,9 @@ Pour que les cinq interfaces utilisent plutôt le type du placeholder, comme ave
 
 ::: code-group
 
-```ts [src/zapatos/custom/PgTicket_no.d.ts]
-declare module 'zapatos/custom' {
-  import type * as db from 'zapatos/db';
+```ts [src/pgcast/custom/PgTicket_no.d.ts]
+declare module 'pgcast/custom' {
+  import type * as db from 'pgcast/db';
   export type PgTicket_no = number | db.Int8String;  // pg returns a string, the shortcuts a number
 }
 ```

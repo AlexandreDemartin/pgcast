@@ -1,5 +1,5 @@
 ---
-english: 63a12dafcf5b
+english: 43a2364929ee
 ---
 
 # Le catalogue
@@ -9,7 +9,7 @@ Chaque type que pgcast vous donne est lu dans votre base ; aucun n’est écrit
 
 <AtAGlance>
 
-- Le générateur lit le catalogue de votre base et écrit `zapatos/schema.d.ts` ; votre code n’est vérifié que par rapport à ce fichier.
+- Le générateur lit le catalogue de votre base et écrit `pgcast/schema.d.ts` ; votre code n’est vérifié que par rapport à ce fichier.
 - Chaque table apparaît cinq fois, une par contexte où passe une valeur : `Selectable`, `JSONSelectable`, `Whereable`, `Insertable`, `Updatable`.
 - Le résultat d’un raccourci est du JSON que Postgres construit, et son type est déduit de l’appel, jamais déclaré.
 
@@ -19,7 +19,7 @@ Chaque type que pgcast vous donne est lu dans votre base ; aucun n’est écrit
 
 Une base Postgres connaît sa propre forme, et la garde dans son catalogue : les tables système de `pg_catalog`, et les vues standard d’`information_schema` construites dessus.
 
-Quand vous lancez `npx pgcast`, le générateur pose à ces tables quelques questions pour chaque schéma, et écrit les réponses en TypeScript dans `zapatos/schema.d.ts`. Il ne se reconnecte plus ensuite : à partir de là, votre code n’est vérifié que par rapport à ce fichier.
+Quand vous lancez `npx pgcast`, le générateur pose à ces tables quelques questions pour chaque schéma, et écrit les réponses en TypeScript dans `pgcast/schema.d.ts`. Il ne se reconnecte plus ensuite : à partir de là, votre code n’est vérifié que par rapport à ce fichier.
 
 <CatalogFlow />
 
@@ -37,7 +37,7 @@ Quand vous lancez `npx pgcast`, le générateur pose à ces tables quelques ques
 
 Le générateur lit chaque enum dans son propre schéma, et le premier label de `every.crew_job` est `director`, comme dans la déclaration `CREATE TYPE crew_job` : ce sont les réglages par défaut de la 7.0, et le seul comportement à partir de la 8.0. Voir [`typeEnumsAcrossSchemas`](/fr/generator#generate.typeEnumsAcrossSchemas) et [`enumOrder`](/fr/generator#generate.enumOrder).
 
-Pour voir les requêtes elles-mêmes, réglez [`debugListener`](/fr/generator#generate.debugListener). Un domaine, comme `seat_label`, et un type que le générateur ne sait pas traduire, comme `point`, reçoivent chacun un placeholder dans `zapatos/custom/`, à vous de le remplir ([Types personnalisés](/fr/custom-types)).
+Pour voir les requêtes elles-mêmes, réglez [`debugListener`](/fr/generator#generate.debugListener). Un domaine, comme `seat_label`, et un type que le générateur ne sait pas traduire, comme `point`, reçoivent chacun un placeholder dans `pgcast/custom/`, à vous de le remplir ([Types personnalisés](/fr/custom-types)).
 
 Et ce que le catalogue ne voit pas, comme une colonne qu’un trigger remplit, vous le dites dans la configuration : [`columnOptions`](/fr/generator#generate.columnOptions) l’omet d’`Insertable` ou d’`Updatable`, ou la rend facultative dans `Insertable`.
 
@@ -56,7 +56,7 @@ CREATE VIEW film_titles AS SELECT id, title FROM films;
 ```
 
 ```ts
-// zapatos/schema.d.ts, its JSDoc left out
+// pgcast/schema.d.ts, its JSDoc left out
 export namespace film_titles {
   export type Table = 'film_titles';
   export interface Selectable {

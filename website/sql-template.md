@@ -169,7 +169,7 @@ In [`vals({…})`](#vals), so as an `insert()`, `upsert()` or `update()` value, 
 
 > `` `db.raw()`, `db.cols()` and `db.vals()` have no meaning as a value in `vals({…})`, so as an `insert()`, `upsert()` or `update()` value, nor in a `sql` template of your own (`VALUES (…)` or a filter's `IN (…)`): to write SQL, use a `sql` fragment value (in `update()`, `db.self` there stands for the column); to write a value, give the value itself, or `db.param()`. ``<!-- message -->
 
-The type refuses them there and as an `insert()` or `update()` value, on every column it types (a column typed `any`, as a `zapatos/custom` placeholder is, takes anything); it takes them in `vals({…})` of a `sql` template:
+The type refuses them there and as an `insert()` or `update()` value, on every column it types (a column typed `any`, as a `pgcast/custom` placeholder is, takes anything); it takes them in `vals({…})` of a `sql` template:
 
 ```ts twoslash
 // @errors: 2345
@@ -241,7 +241,7 @@ As a filter value, and as a value in `vals({…})` (so in a write), `cols()` thr
 
 > `` `db.cols()` takes an object or an array, not `string`: for one column, write `db.cols([name])`; for a row of `insert()`, `upsert()` or `update()`, give an object. ``<!-- message -->
 
-The type takes it, as Zapatos 6.6.1's did, so that a generic helper (`<T>(row: T) => db.cols(row)`) still compiles. In [`upsert()`](/insert#upsert-options) `updateValues`, it refuses a primitive (`null` and `undefined` only with `strictNullChecks`), and a `Date`, a `Buffer` or a [`PostgresInterval`](/value-types#PostgresInterval), unless the column is typed `any`, as a `zapatos/custom` placeholder left as generated is. Zapatos 6.6.1 compiled a string's character indexes, `cols('title')` to `"0", "1", "2", "3", "4"`, any other primitive to nothing, and threw a `TypeError` on `null`.
+The type takes it, as Zapatos 6.6.1's did, so that a generic helper (`<T>(row: T) => db.cols(row)`) still compiles. In [`upsert()`](/insert#upsert-options) `updateValues`, it refuses a primitive (`null` and `undefined` only with `strictNullChecks`), and a `Date`, a `Buffer` or a [`PostgresInterval`](/value-types#PostgresInterval), unless the column is typed `any`, as a `pgcast/custom` placeholder left as generated is. Zapatos 6.6.1 compiled a string's character indexes, `cols('title')` to `"0", "1", "2", "3", "4"`, any other primitive to nothing, and threw a `TypeError` on `null`.
 
 A built-in with no own enumerable key (a `Date`, a `Map`, a `Promise`…) throws while compiling too, and so does a `Buffer`:
 
@@ -342,8 +342,8 @@ Only the built-ins listed above throw, those of the realm that runs pgcast, matc
 - a `Date`, an iterator or a namespace object from another realm, such as `vm.runInNewContext('new Date(0)')` or `vm.runInNewContext('Math')`, gives `TRUE`;
 - an instance of a class that extends a built-in keeps its own keys: `new Frames(1)`, with `class Frames extends Uint8Array {}`, gives `("0" = $1)`;
 - an iterator with own keys compiles them: a generator given `{ id: 1 }`, or a class that extends `Iterator` with a field `id = 1`, gives `("id" = $1)`;
-- a `Temporal` or `Intl` object of a polyfill, other than a `Segments`, gives `TRUE` when the polyfill is installed on `globalThis` after `zapatos/db` is imported, or imported without installing it (`import { Temporal } from '@js-temporal/polyfill'`), as `zapatos/db` reads the prototypes and namespaces when it loads; installed before, it throws, and the native one it replaces, where the runtime has one, gives `TRUE`;
-- a polyfill's `Segments` gives `TRUE` unless its prototype has no `constructor` of its own and inherits `Object.prototype` directly, as ECMA-402's does, which rules out a class-based polyfill. `zapatos/db` reads that prototype from the `Intl.Segmenter` present the first time a filter's prototype has no `constructor` of its own (never a plain object's, an array's or a class instance's), not when it loads: if such a polyfill is installed before then, its `Segments` throws, and the native one gives `TRUE`, as it does under a class-based one; if it is installed after, its `Segments` gives `TRUE`, and the native one throws;
+- a `Temporal` or `Intl` object of a polyfill, other than a `Segments`, gives `TRUE` when the polyfill is installed on `globalThis` after `pgcast/db` is imported, or imported without installing it (`import { Temporal } from '@js-temporal/polyfill'`), as `pgcast/db` reads the prototypes and namespaces when it loads; installed before, it throws, and the native one it replaces, where the runtime has one, gives `TRUE`;
+- a polyfill's `Segments` gives `TRUE` unless its prototype has no `constructor` of its own and inherits `Object.prototype` directly, as ECMA-402's does, which rules out a class-based polyfill. `pgcast/db` reads that prototype from the `Intl.Segmenter` present the first time a filter's prototype has no `constructor` of its own (never a plain object's, an array's or a class instance's), not when it loads: if such a polyfill is installed before then, its `Segments` throws, and the native one gives `TRUE`, as it does under a class-based one; if it is installed after, its `Segments` gives `TRUE`, and the native one throws;
 - an object made from a namespace, `Object.create(Math)`, or one behind a `Proxy`, `new Proxy(Math, {})`, gives `TRUE`.
 
 ## `self` {#self}

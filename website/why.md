@@ -17,7 +17,7 @@ So Zapatos makes three choices, and pgcast keeps all three: the types come from 
 
 ## Types cast from the database
 
-Postgres already knows your schema: each column, its type, whether it can be null, whether it has a default, the comment you gave it. The generator asks the catalog (`pg_catalog` and `information_schema`) and writes `zapatos/schema.d.ts`.
+Postgres already knows your schema: each column, its type, whether it can be null, whether it has a default, the comment you gave it. The generator asks the catalog (`pg_catalog` and `information_schema`) and writes `pgcast/schema.d.ts`.
 
 That file holds the types of each table, view, materialised view and foreign table, a union of strings for each enum, and a placeholder for each domain or type it can't map on its own ([Custom types](/custom-types)). No row type is written by hand, so none can disagree with its table.
 
@@ -98,7 +98,7 @@ pgcast's tests check the SQL each call compiles, run it on Postgres 14, 16, 18 a
 
 These docs are the latest addition. Every example compiles against the library at build: its SQL comes from its own `.compile()`, its type from TypeScript, and an example that no longer fits fails the build.
 
-What stays is everything you import. The module names are still `zapatos/db` and `zapatos/schema`, the API is Zapatos's, and so is the behaviour, but for the fixes: installed under the `zapatos` alias, pgcast needs no change to your imports ([Switch from Zapatos](/switching)).
+What stays is everything you import. The API is Zapatos's, and so is the behaviour, but for the fixes. Installed under the `zapatos` alias, pgcast keeps the module names `zapatos/db` and `zapatos/schema`, with `moduleNames: 'zapatos'` from 8.0.0, and needs no change to your imports ([Switch from Zapatos](/switching)).
 
 ::: info Coming
 The aim is Zapatos going the last mile: the conditions Postgres offers and raw SQL, each with a typed form, so that real code never falls back on `db.raw`, a hand-written row type or a cast. Foreign-key joins have theirs today: a [lateral](/lateral), its parent column checked by `db.parent<s.films.Column>('id')`. A function stays a `sql` fragment, its result's type written by hand ([Call a Postgres function](/raw-sql#call-a-postgres-function)), and a CTE goes before a shortcut through `db.withCTEs()` ([Put a CTE before a shortcut](/raw-sql#put-a-cte-before-a-shortcut)). Each comes under the same rules, and the [roadmap](https://github.com/AlexandreDemartin/pgcast#roadmap) gives their order.

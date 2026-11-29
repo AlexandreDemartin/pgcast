@@ -1,5 +1,5 @@
 ---
-english: b9cb8d2eb7db
+english: 0cd139021ec5
 ---
 
 # Fichiers générés
@@ -10,7 +10,7 @@ Les fichiers qu’écrit le générateur et ce que chacun contient, le canary qu
 ## Les fichiers qu’il écrit {#the-files-it-writes}
 
 ```txt
-src/zapatos/
+src/pgcast/
 ├── schema.d.ts            written again on each run
 └── custom/
     ├── index.d.ts         written again on each run
@@ -22,18 +22,18 @@ src/zapatos/
 
 | Fichier | Écrit | Contient |
 |---|---|---|
-| `schema.d.ts` | à chaque exécution | `declare module 'zapatos/schema'` : un espace de noms par relation, son `Table`, `Selectable`, `JSONSelectable`, `Whereable`, `Insertable`, `Updatable`, `UniqueIndex`, `Column`, `OnlyCols`, `SQLExpression` et `SQL` ; chaque enum, et son tuple `every.<name>` ; `Schema` et le tuple `AllSchemas` ; par schéma et sur l’ensemble, les unions (`Table`, `Selectable`…) et les tuples `AllBaseTables`, `AllForeignTables`, `AllViews`, `AllMaterializedViews` et `AllTablesAndViews` ; les lookups `*ForTable<T>` ; le canary de version |
-| `custom/index.d.ts` | à chaque exécution, quand il y a un type personnalisé | un `declare module 'zapatos/custom'` vide |
+| `schema.d.ts` | à chaque exécution | `declare module 'pgcast/schema'` : un espace de noms par relation, son `Table`, `Selectable`, `JSONSelectable`, `Whereable`, `Insertable`, `Updatable`, `UniqueIndex`, `Column`, `OnlyCols`, `SQLExpression` et `SQL` ; chaque enum, et son tuple `every.<name>` ; `Schema` et le tuple `AllSchemas` ; par schéma et sur l’ensemble, les unions (`Table`, `Selectable`…) et les tuples `AllBaseTables`, `AllForeignTables`, `AllViews`, `AllMaterializedViews` et `AllTablesAndViews` ; les lookups `*ForTable<T>` ; le canary de version ; puis `declare module 'zapatos/schema'`, qui réexporte le tout, car les déclarations de `pgcast/db` importent `zapatos/schema` |
+| `custom/index.d.ts` | à chaque exécution, quand il y a un type personnalisé | un `declare module 'pgcast/custom'` vide |
 | `custom/<Name>.d.ts` | une fois : jamais écrasé | un placeholder, `export type PgSeat_label = string;`, à modifier vous-même |
 
 </div>
 
-- Un placeholder contient le type `Selectable` du type de base du domaine : `string` pour `seat_label`, un `text` ; `Date` pour un domaine `date` ; `db.JSONValue` pour un domaine `json` ou `jsonb`, avec son `import type * as db from 'zapatos/db'`. Un type que le générateur ne sait pas convertir (`point`) reçoit `any`. Pour le compléter : [Types personnalisés](/fr/custom-types).
-- Un type de base converti en un autre type `db.*` (`int8`, `numeric`, `time`, les types range…) reçoit le même import : `export type PgTicket_no = db.Int8String;` vient avec `import type * as db from 'zapatos/db';`. Un domaine sur un enum l’importe : `import type { genre } from 'zapatos/schema';` au-dessus de `export type PgGenre_d = genre;`. Zapatos 6.6.1 n’importait `db` que pour `db.JSONValue`, donc ses placeholders sur ces types ne compilaient pas ([#184](https://github.com/AlexandreDemartin/pgcast/issues/184)) : [Quand un placeholder ne compile pas](/fr/custom-types#when-a-placeholder-does-not-compile).
+- Un placeholder contient le type `Selectable` du type de base du domaine : `string` pour `seat_label`, un `text` ; `Date` pour un domaine `date` ; `db.JSONValue` pour un domaine `json` ou `jsonb`, avec son `import type * as db from 'pgcast/db'`. Un type que le générateur ne sait pas convertir (`point`) reçoit `any`. Pour le compléter : [Types personnalisés](/fr/custom-types).
+- Un type de base converti en un autre type `db.*` (`int8`, `numeric`, `time`, les types range…) reçoit le même import : `export type PgTicket_no = db.Int8String;` vient avec `import type * as db from 'pgcast/db';`. Un domaine sur un enum l’importe : `import type { genre } from 'pgcast/schema';` au-dessus de `export type PgGenre_d = genre;`. Zapatos 6.6.1 n’importait `db` que pour `db.JSONValue`, donc ses placeholders sur ces types ne compilaient pas ([#184](https://github.com/AlexandreDemartin/pgcast/issues/184)) : [Quand un placeholder ne compile pas](/fr/custom-types#when-a-placeholder-does-not-compile).
 - Rien n’est supprimé : un placeholder dont le type a disparu reste, et `custom/` aussi une fois qu’il ne reste plus de type personnalisé.
-- `schema.d.ts` déclare `schemaVersionCanary`, `version: 104`. Un `zapatos/db` qui attend une autre version ne compile pas à cet endroit : relancez la génération ([`SchemaVersionCanary`](#SchemaVersionCanary)).
-- Chaque fichier est un `declare module` des noms `zapatos/*`, donc votre `tsconfig.json` doit l’inclure : `"include": ["src"]`, avec `outDir` à `"./src"`.
-- Avec [`moduleNames`](/fr/generator#generate.moduleNames) à `"pgcast"`, l’arborescence est `src/pgcast/` et les noms `pgcast/*` ; le reste de cette section est identique.
+- `schema.d.ts` déclare `schemaVersionCanary`, `version: 104`. Un `pgcast/db` qui attend une autre version ne compile pas à cet endroit : relancez la génération ([`SchemaVersionCanary`](#SchemaVersionCanary)).
+- Chaque fichier est un `declare module` des noms `pgcast/*`, donc votre `tsconfig.json` doit l’inclure : `"include": ["src"]`, avec `outDir` à `"./src"`.
+- Avec [`moduleNames`](/fr/generator#generate.moduleNames) à `"zapatos"`, l’arborescence est `src/zapatos/` et les noms `zapatos/*`, sans réexport ; le reste de cette section est identique.
 
 ### L’avertissement sur l’ancienne arborescence {#the-old-layout-warning}
 
@@ -53,7 +53,7 @@ Pourquoi les types ont cette forme, avec un `timestamptz` qui est un `Date` dans
 interface SchemaVersionCanary { version: 104 }
 ```
 
-La version du format du schéma généré que lit ce `zapatos/db`. Le `zapatos/schema` généré déclare `interface schemaVersionCanary extends db.SchemaVersionCanary { version: 104 }`, donc un schéma écrit pour un autre format ne compile pas :
+La version du format du schéma généré que lit ce `pgcast/db`. Le `pgcast/schema` généré déclare `interface schemaVersionCanary extends db.SchemaVersionCanary { version: 104 }`, donc un schéma écrit pour un autre format ne compile pas :
 
 ```txt
 error TS2430: Interface 'schemaVersionCanary' incorrectly extends interface 'SchemaVersionCanary'.

@@ -50,7 +50,7 @@ The command scans `./tsconfig.json`, or the file given by `--project <tsconfig>`
 
 The file is `<outDir>/zapatos/queries.ts` by default. With `moduleNames: "pgcast"`, use `pgcast/db` and `<outDir>/pgcast/queries.ts`. A failed run preserves the previous file.
 
-Named templates can interpolate a string literal as an identifier, `param(value, 'int4')` as `CAST($n AS "int4")`, or `param(value, false)` as `$n`. An identifier or cast can also use a template literal without substitutions. Import `sql` and `param` by name or through a namespace from `zapatos/db` or `pgcast/db`. Both must resolve to the same db installation.
+Named templates can interpolate a string literal as an identifier, `param(value, 'int4')` as `CAST($n AS "int4")`, or `param(value, false)` as `$n`. An identifier or cast can also use a template literal without substitutions. Import `sql` and `param` by name or through a namespace from `pgcast/db` or `zapatos/db`. Both must resolve to the same db installation.
 
 Static templates use their cooked SQL directly. For interpolated templates, the application's `@pgcast/pgcast` compiler and db import must match the generator's peer version. Value expressions stay unevaluated.
 

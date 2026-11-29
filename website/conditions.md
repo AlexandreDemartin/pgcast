@@ -6,7 +6,7 @@
 ## `conditions` {#conditions}
 
 ```ts
-db.conditions.eq(value)  // or: import { conditions as dc } from 'zapatos/db'
+db.conditions.eq(value)  // or: import { conditions as dc } from 'pgcast/db'
 ```
 
 Each member is a [`sql`](/sql-template#sql) fragment written around [`db.self`](/sql-template#self), or a function that returns one. As the value of a key of a [Whereable](/sql-template#whereable), `self` is that key's column, and the condition sits in its own parentheses inside the Whereable's: `{ release_year: db.conditions.gte(2000) }` gives `(("release_year" >= $1))`<!-- probe: db.sql`${{ release_year: db.conditions.gte(2000) }}` -->.
@@ -649,7 +649,7 @@ So does any other value that is no string, which `pg` would send as its text or 
 interface TsvectorColumn
 ```
 
-The `T` of [`websearchToTsquery()`](#conditions.websearchToTsquery) unless given: a type that only a column typed `any` takes. It exists only in the type, with no value. A project built with `declaration: true` writes it in its `.d.ts` by this name, but not a spread of one, whose members name a symbol `zapatos/db` does not export: TS4023.
+The `T` of [`websearchToTsquery()`](#conditions.websearchToTsquery) unless given: a type that only a column typed `any` takes. It exists only in the type, with no value. A project built with `declaration: true` writes it in its `.d.ts` by this name, but not a spread of one, whose members name a symbol `pgcast/db` does not export: TS4023.
 
 ## Dates and times {#dates}
 
