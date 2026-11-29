@@ -304,6 +304,28 @@ it.each([
     message: expect.stringMatching(new RegExp(`^Import ${specifier} of the generated queries does not resolve: ${code.source}`)) }]);
 });
 
+it('probes the file system as much for 20 files of a directory as for 2, when they import the same modules', () => {
+  put('node_modules/pkg/package.json', { name: 'pkg', types: 'index.d.ts' });
+  put('node_modules/pkg/index.d.ts', 'export declare const v: number;');
+  let depth = 0, probes = 0;
+  const count = (exists: (path: string) => boolean) => (path: string) => { if (depth) probes++; return exists(path); };
+  const counted: typeof ts = { ...compiler, sys: { ...compiler.sys, fileExists: count(compiler.sys.fileExists),
+    directoryExists: count(compiler.sys.directoryExists) }, resolveModuleName: (...args) => {
+    depth++;
+    try { return compiler.resolveModuleName(...args); } finally { depth--; }
+  } };
+  const probed = (files: number) => {
+    const names = Array.from({ length: files }, (_, i) => `src/f${i}.ts`);
+    names.forEach((name, i) => put(name, [row.replace('./', '../'), "import { v } from 'pkg';", "import { w } from 'absent';", named,
+      query('q' + i), 'void [v, w];'].join('\n')));
+    probes = 0;
+    const result = scan(counted, put('tsconfig.json', { files: names, compilerOptions: { types: [] } }), join(dir, 'generated/queries.ts'));
+    expect(result.queries).toHaveLength(files);
+    return probes;
+  };
+  expect(probed(20)).toBe(probed(2));
+});
+
 it('reports a missing reference and keeps scanning the root', () => {
   put('a.ts', [row, named, query('films')].join('\n'));
   const config = put('tsconfig.json', { files: ['a.ts'], references: [{ path: './absent' }] }),
