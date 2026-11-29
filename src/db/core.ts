@@ -478,7 +478,7 @@ export class SQLFragment<RunResult = pg.QueryResult['rows'], Constraint = never>
   /**
    * Performs a shallow copy of this SQLFragment, optionally overriding some of its properties.
    * A select's copy uses the aggregate transform. If the select is prepared, its copies share a separate name,
-   * drawn by `prepared()`, and a copy given other `literals`, `expressions` or `parentTable` draws its own.
+   * drawn by `prepared()`, and a copy given other `literals`, `expressions`, `parentTable` or `noop` draws its own.
    * Other copies keep the original transform and name.
    * It compiles as the fragment does nested in another: a copy of `select()` compiles its aggregate.
    * @param override The properties to override
@@ -503,7 +503,8 @@ export class SQLFragment<RunResult = pg.QueryResult['rows'], Constraint = never>
     }, overrideRest);
     if (this[aggregateResultTransform] && copy.preparedName != null && !('preparedName' in overrideRest)) {
       // one text, one name: a copy in a request path prepares one statement per connection, not one per call
-      const sameText = literals === this.literals && expressions === this.expressions && copy.parentTable === this.parentTable;
+      const sameText = literals === this.literals && expressions === this.expressions && copy.parentTable === this.parentTable &&
+        copy.noop === this.noop;
       copy.preparedName = sameText && this[aggregatePreparedName] !== undefined && this[aggregatePreparedName] !== copy.preparedName ?
         this[aggregatePreparedName] : nextPreparedNameBut(copy.preparedName);
     }
