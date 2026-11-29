@@ -23,6 +23,7 @@ Each change of this table is a lever of #812, with its keep-or-revert test and i
 
 - A third round finding a deeper hole in one part cuts it to a Deferred section, its blockers checked against what stays (#746); a design on several conditional types writes its hunt grid before the first review (#751).
 - A round that accepts a cost above the Epic's **Done when** amends that **Done when** in the same round, naming the exception and where it is accepted; the range review rereads each absolute criterion ("at or under Zapatos 6.6.1") against the final baseline (#924's literal cost reached #919's range review as a blocker).
+- A fix round that merges several reviews (about 25 docs items, 4 code items and a sweep of kept minors) is split: one builder run for the code, one for the docs and replays, one for the minors (#1011). Its brief names the probe file holding each open item (#976), where each finding is written (the review tables give its place and verdict, `docs/LEARNINGS.md` § Minors kept the finding), and every line holding a claim it rewords, a CHANGELOG entry's own sentences included (#1011).
 
 ## CI-only criterion
 
