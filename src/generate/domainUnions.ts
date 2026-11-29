@@ -84,8 +84,8 @@ export const unionTypesForDomains = (unions: DomainUnion[], schemaPrefix: string
  * Note each placeholder on disk that holds what an earlier release wrote untouched, in the order of the unions: the
  * base type, `string` (`untouched`), which still types its columns, or the union named with an import that
  * `zapatos/schema` also declares as a type of the placeholder's own name, as 6.10.0 wrote it (`importing`), which fails
- * to compile (TS2440). Whitespace aside, so that a CRLF checkout or a formatter leaves it untouched; an edited one is
- * the user's.
+ * to compile (TS2440). Whitespace aside, so that a CRLF checkout or a formatter's spacing leaves it untouched; any
+ * other change, a formatter's quotes included, makes it the user's.
  */
 export const warnAboutPlaceholdersOnDisk = (placeholders: (readonly [name: string, domain: string, union: string])[],
   files: Record<string, string>, config: CompleteConfig, importing: Record<string, string>,

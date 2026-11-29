@@ -9,7 +9,13 @@ What the agents returned during the chapter and what waits for its end. Written 
 ## Learnings
 
 Candidates for a check, a rule or a skill line.
+- #1021 — replay a "7.x did" claim with each opt-in alone and together, so the change lands in the entry of the opt-in that made it (the wrapped form and qualified ORDER BY came from shortcutsUseJson, not topLevelSelectAsRows) — builder
+- #1021 — the orchestrator's brief and builder-common disagreed on who marks a PR ready; the brief template should state it once (the orchestrator does) — builder
+- #1021 — a check that a generated file is untouched compares it whitespace aside (a CRLF checkout, a formatter's spacing), and a test pins line endings as their own case from the first build — branch-reviewer
 
 ## Minors kept
 
 Minor review defects, each tagged `form` or `defect` (skill `review-comments`), taken up by the end-of-chapter review.
+- #1021 `defect` — a placeholder whose line endings an editor turned to CRLF counts as edited and gets no note (pinned by a test, flagged under Look at) — builder
+- #1021 `form` — the brief missed custom-types.md's line describing the placeholder note; the wording sweep found it — builder
+- #1021 `defect` — whitespace aside treats a line break as a space, so a break put inside a placeholder's trailing `//` comment (which then fails to compile) still counts as untouched; left as is, the compile error shows it — branch-reviewer
