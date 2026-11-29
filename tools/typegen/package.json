@@ -24,7 +24,7 @@
     "test:types": "npm --prefix ../.. run check:floor && node ../../node_modules/.cache/pgcast-ts41/node_modules/typescript/bin/tsc -p test/types/tsconfig.floor.json && tsc -p test/types && npm run build && node --test test/types/bytea.cjs"
   },
   "peerDependencies": {
-    "@pgcast/pgcast": ">=7.1.0 <8",
+    "@pgcast/pgcast": ">=7.1.0 <9",
     "pg": ">=8.6.0 <9",
     "typescript": ">=4.1 <7"
   },
