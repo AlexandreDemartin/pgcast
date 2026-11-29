@@ -1451,6 +1451,8 @@ const withListOf = (query: SQLFragment<any, any>): WithList | undefined => {
   const literals = query['literals'], clause = query['expressions'][0] as { [withList]?: WithList } | undefined;
   return !query.noop && literals.length === 2 && literals[0] === '' && literals[1] === '' ? clause?.[withList] : undefined;
 };
+// a CTE name as pg sends it: unquoted, a lone surrogate as U+FFFD
+const sentName = (quoted: string) => Buffer.from(quoted.slice(1, -1).replace(/""/g, '"')).toString();
 
 /**
  * Put CTEs before a query, keeping its result:
@@ -1460,8 +1462,10 @@ const withListOf = (query: SQLFragment<any, any>): WithList | undefined => {
  * list built at run time needs no branch. Each key is one name, as a
  * `lateral` key is: its `"` doubled, but a `""` escaped by hand kept as written
  * (`a""b` and `a"b` both give `"a""b"`), never split on `.`. Around another
- * `withCTEs()`, one `WITH`: these CTEs, then its own, then its main query; a
- * name given at both levels throws as the query compiles.
+ * `withCTEs()`, one `WITH`: these CTEs, then its own, then its main query. Two
+ * keys that Postgres reads as one name, equal once quoted or in their first 63
+ * characters, at one level or at both, throw as the query compiles; two equal
+ * only in the 63 bytes Postgres keeps in one encoding are left to Postgres.
  *
  * The result is a copy of `query`: it resolves to what `query` does, and is
  * written in parentheses as an `extras` or `insert()` value where `query` is.
@@ -1485,8 +1489,17 @@ export const withCTEs = <Q extends SQLFragment<any, any>>(ctes: { [name: string]
         list: WithList = inner ?
           { names: [...names, ...inner.names], parts: [...parts, ...inner.parts], main: inner.main } :
           { names, parts, main: inWith(main) },
-        twice = inner?.names.find(name => names.includes(name));
-      return twice !== undefined ? refusedSQL(`This \`withCTEs()\` and the \`withCTEs()\` of its query both name a CTE ${twice}, and pgcast writes their CTEs in one \`WITH\`, where Postgres refuses a name twice (42712): rename one of them.`) :
+        // two names Postgres reads as one it refuses in one WITH (42712): refused as the query compiles, at one level
+        // and across levels, when equal as sent or in their first 63 characters, so in the 63 bytes Postgres keeps of
+        // a name in any server encoding, a character taking one at least; two equal only in the bytes of one encoding
+        // (32 × é and a letter, in UTF8) are left to Postgres, as pgcast does not know it here
+        given = list.names.map(sentName), kept = given.map(name => Array.from(name).slice(0, 63).join('')),
+        here = kept.slice(0, names.length),
+        twice = here.find((name, i) => here.indexOf(name) !== i),
+        across = kept.slice(names.length).find(name => here.includes(name)),
+        shown = (name: string) => `"${name.replace(/"/g, '""')}"${given.some((g, i) => g !== name && kept[i] === name) ? " (their first 63 characters; Postgres keeps at most a name's first 63 bytes)" : ''}`;
+      return twice !== undefined ? refusedSQL(`This \`withCTEs()\` gives two CTEs the name ${shown(twice)}, which Postgres refuses in one \`WITH\` (42712): rename one of them.`) :
+        across !== undefined ? refusedSQL(`This \`withCTEs()\` and the \`withCTEs()\` of its query both name a CTE ${shown(across)}, and pgcast writes their CTEs in one \`WITH\`, where Postgres refuses a name twice (42712): rename one of them.`) :
         Object.assign(sql`WITH ${mapWithSeparator(list.parts, sql`, `, part => part)} ${list.main}`, { [withList]: list });
     },
     result = Object.assign(entries.length === 0 ? query.copy() as Q :
