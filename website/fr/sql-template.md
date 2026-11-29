@@ -1,5 +1,5 @@
 ---
-english: 6b9cf58ce027
+english: 2c55c7a302ea
 ---
 
 # Template SQL
@@ -600,7 +600,7 @@ La copie est un nouveau fragment qui reprend les mêmes littéraux et expression
 
 Une copie se compile comme un fragment imbriqué. Une copie de `selectExactlyOne()` garde `LIMIT $1`<!-- probe: db.selectExactlyOne('films', db.all).copy() --> avec `1`, et la promesse d’une copie exécutée seule est rejetée en l’absence de lignes. `lateral` donne à la copie de chaque sous-requête le `parentTable` de son parent.
 
-À partir de la 8.0.0. Une copie de `select()`, y compris quand la sélection est la requête principale de `withCTEs()`, exécute son `coalesce(json_agg(result), '[]')`<!-- probe: db.select('films', db.all).copy() --> et extrait le tableau de l’unique ligne. Vous pouvez définir une transformation sur cette copie. Si la requête de sélection est préparée, la copie reçoit son propre nom et le conserve d’une exécution à l’autre. Pour le choisir, écrivez `q.copy({ preparedName: 'films_agg' })`<!-- tsc: (q => …)(db.select('films', db.all).prepared('films_p')) -->.
+À partir de la 8.0.0. Une copie de `select()`, y compris quand la sélection est la requête principale de `withCTEs()`, exécute son `coalesce(json_agg(result), '[]')`<!-- probe: db.select('films', db.all).copy() --> et extrait le tableau de l’unique ligne. Vous pouvez définir une transformation sur cette copie. Si la requête de sélection est préparée, ses copies partagent un nom distinct, généré par `prepared()`, et une copie qui reçoit d’autres `literals`, `expressions`, `parentTable` ou `noop` reçoit son propre nom. Pour le choisir, écrivez `q.copy({ preparedName: 'films_agg' })`<!-- tsc: (q => …)(db.select('films', db.all).prepared('films_p')) -->.
 
 ## `withCTEs()` {#withCTEs}
 

@@ -1345,6 +1345,25 @@ ${imports.map(line => `  ${line}\n`).join('')}  export type ${type};  // replace
           db.insert('union_twin.certs', { id: 1, label: 'PG' });`, { skipLibCheck })).toEqual([]);
         expect((await codegen(twin)).customTypeSourceFiles.PgAge_rating).toBe(stringPlaceholder('PgAge_rating'));
       });
+
+      it('notes that the other declarations clash, beside two enums of its name', async () => {
+        await t.pool.query(`
+          CREATE SCHEMA union_trio;
+          CREATE TYPE union_trio."age rating" AS ENUM ('U');
+          CREATE TYPE union_trio."age-rating" AS ENUM ('PG');
+          CREATE DOMAIN union_trio.age_rating AS text CHECK (VALUE IN ('12'));
+          CREATE TABLE union_trio.certs (id int PRIMARY KEY, rating union_trio.age_rating);
+        `);
+        try {
+          expect((await warningsOf({ schemas: { union_trio: all } })).filter(w => w.includes('named age_rating'))).toEqual([
+            'Note: domain "union_trio"."age_rating", enum "union_trio"."age rating" and enum "union_trio"."age-rating" are all ' +
+            'named age_rating in TypeScript, so the domain is not typed by its CHECK: its placeholder types its columns as a string, ' +
+            'and the other declarations clash. To type them apart, rename one of them in the database.',
+          ]);
+        } finally {
+          await t.pool.query('DROP SCHEMA union_trio CASCADE');
+        }
+      });
     });
 
     // declared, the union would take a name of the generator's own: an aggregate type (TS2300, and `Table` would be
@@ -3655,17 +3674,33 @@ describe('removed options', () => {
       expect(queries).toEqual([]);
     });
 
-    it.each(['pgcastconfig.json', 'zapatosconfig.json'])('rejects the CLI, with or without --check, on the key in %s', async file => {
-      writeFileSync(join(dir, file), JSON.stringify({ db: unreachable, outDir: join(dir, 'src'), [key]: old }));
-      await expect(runCli([], dir)).rejects.toThrow(message);
-      await expect(runCli(['--check'], dir)).rejects.toThrow(message);
-      expect(readdirSync(dir)).toEqual([file]);
-    });
+    // the message alone on stdout, as a failed query is printed, and exit code 1: no stack
+    const refusedCli = async (args: string[]) => {
+      const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      try {
+        expect(await runCli(args, dir)).toBe(1);
+        expect(log.mock.calls).toEqual([[message]]);
+        expect(error).not.toHaveBeenCalled();
+      } finally {
+        log.mockRestore();
+        error.mockRestore();
+      }
+    };
 
-    it('rejects the CLI on the key in its JSON argument, over a file that lacks it', async () => {
+    it.each([[['pgcastconfig.json']], [['zapatosconfig.json']], [['pgcastconfig.json', 'zapatosconfig.json']]])(
+      'refuses the CLI, with or without --check, on the key in %j: its message alone, exit code 1', async files => {
+        for (const file of files) writeFileSync(join(dir, file), JSON.stringify({ db: unreachable, outDir: join(dir, 'src'), [key]: old }));
+        await refusedCli([]);
+        await refusedCli(['--check']);
+        expect(readdirSync(dir).sort()).toEqual([...files].sort());
+      });
+
+    it('refuses the CLI on the key in its JSON argument, over a file that lacks it: its message alone, exit code 1', async () => {
       writeFileSync(join(dir, 'pgcastconfig.json'), JSON.stringify({ db: unreachable, outDir: join(dir, 'src') }));
-      await expect(runCli([JSON.stringify({ [key]: old })], dir)).rejects.toThrow(message);
-      await expect(runCli(['--check', JSON.stringify({ [key]: old })], dir)).rejects.toThrow(message);
+      await refusedCli([JSON.stringify({ [key]: old })]);
+      await refusedCli(['--check', JSON.stringify({ [key]: old })]);
+      await refusedCli([JSON.stringify({ [key]: old }), '--ignored']);
       expect(readdirSync(dir)).toEqual(['pgcastconfig.json']);
     });
 
@@ -4786,10 +4821,11 @@ describe('the CLI with --check (#556)', () => {
             expectExit(child([join(build, name), ...flags, ...args]), code);
             expect(existsSync(outDir)).toBe(false);
           }
-          // which 7.x ignored, and 8.0 refuses before any query, on stderr as any other config error
+          // which 7.x ignored, and 8.0 refuses before any query: its message alone on stdout, as a failed query's, no stack
           const refused = child([join(build, name), ...flags, '{"rejectOnQueryError":false}']);
-          expect(refused).toMatchObject({ status: 1, stdout: '' });
-          expect(refused.stderr).toContain('rejectOnQueryError was removed in 8.0');
+          expect(refused).toMatchObject({ status: 1, stderr: '' });
+          expect(refused.stdout).toBe('rejectOnQueryError was removed in 8.0, which always does what rejectOnQueryError: true did; ' +
+            'delete it from the generator\'s config: https://pgcast.dev/switching#from-8-0-rejectOnQueryError\n');
         }
       }
     }, 30_000);

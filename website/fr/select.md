@@ -1,5 +1,5 @@
 ---
-english: 585d87da7888
+english: 0e336c216cea
 ---
 
 # Lectures {#select-and-the-aggregates}
@@ -66,9 +66,9 @@ Le SQL de chaque ligne du tableau est ce que compile la bibliothèque construite
 
 ### Le JSON construit {#json-functions}
 
-À partir de la 8.0.0, chaque ligne et le tableau sont construits avec les fonctions `json`, qui gardent le texte tel que Postgres l’écrit, là où `jsonb` le parse et le trie : sur 1000 studios avec un `lateral` de 20 films chacun, 37 ms au lieu de 110 ([décision 018](https://github.com/AlexandreDemartin/pgcast/blob/master/docs/decisions/018-json-output.md)). Pendant toute la 7.x, ils étaient en `jsonb`, sauf si [`shortcutsUseJson`](/fr/runtime-config#Config.shortcutsUseJson) était réglé ([migration vers la 8.0](/fr/switching#from-8-0-shortcutsUseJson)).
+À partir de la 8.0.0, chaque ligne et le tableau sont construits avec les fonctions `json`, qui gardent le texte tel que Postgres l’écrit, là où `jsonb` le parse et le trie : sur 1000 studios avec un `lateral` de 20 films chacun, un tiers du temps ([Performance](/fr/performance#when-the-json-costs), [décision 018](https://github.com/AlexandreDemartin/pgcast/blob/master/docs/decisions/018-json-output.md)). Pendant toute la 7.x, ils étaient en `jsonb`, sauf si [`shortcutsUseJson`](/fr/runtime-config#Config.shortcutsUseJson) était réglé ([migration vers la 8.0](/fr/switching#from-8-0-shortcutsUseJson)).
 
-- Les clés d’une ligne viennent dans l’ordre de la table, puis `extras`, puis les clés de `lateral`.
+- Les clés d’une ligne viennent dans l’ordre de `columns`, sinon de la table, puis `extras`, puis les clés de `lateral`.
 - Un résultat imbriqué est du `json` : une fonction ou un opérateur `jsonb` appliqué dessus, ou tout ce qui le compare ou le trie, échoue avec 42883, là où son cast, `::jsonb`, ou un champ, `->>`, fonctionne ([migration vers la 8.0](/fr/switching#from-8-0-shortcutsUseJson)).
 
 | Option | SQL |
@@ -154,7 +154,7 @@ Un raccourci de lecture y est une sous-requête : `select()`, `selectOne()`, `s
 - **Un objet** : chaque clé devient une clé du résultat, qui contient le résultat de sa sous-requête : un tableau pour `select()`, un objet ou `null` pour `selectOne()`, un nombre pour `count()`, ou `null` quand sa requête ne renvoie aucune ligne ([`count()`](/fr/aggregates#count)). Un `count()` dont le `groupBy` donne plusieurs groupes fait revenir la ligne parente une fois par groupe sous un `select()` extérieur ; sous `selectOne()` ou `selectExactlyOne()`, une seule fois, avec le compte de l’un des groupes. Les clés sont jointes dans l’ordre alphabétique ; chacune est un seul identifiant, `"lateral_<key>"`.
 - **Une seule sous-requête** : son résultat est transmis à la place de chaque ligne. `columns` et `extras` n’ont alors rien à quoi s’ajouter, et le type les refuse, avec `strictNullChecks` activé.
   - Quand vous appelez `.run()` sur la requête extérieure `selectOne()`, `selectExactlyOne()` ou [`selectRows()`](#selectRows), `pg` lit la colonne `result` transmise avec le parseur configuré pour son type. Un `select()` extérieur convertit chaque valeur en JSON, `to_json(result)`, et les renvoie dans un tableau. Un template `sql` garde son annotation de type de résultat dans les deux cas.
-  - Par défaut, quand [`count()`](/fr/aggregates#count) compte deux lignes, `pg` renvoie la chaîne `"2"`. Il lit aussi les résultats de type `bigint` ou `numeric` de `sum()` et `avg()` comme des chaînes. Avec `Number` comme parseur d’`int8`, le même compte donne `2`. `count()` est typé `number`. Par défaut, `sum()` et `avg()` sont typés `number | null`.
+  - Par défaut, quand [`count()`](/fr/aggregates#count) compte deux lignes, `pg` renvoie la chaîne `"2"`. Il lit aussi les résultats de type `bigint` ou `numeric` de `sum()` et `avg()` comme des chaînes. Avec `Number` comme parseur d’`int8`, le même compte donne `2`. `count()` est typé `number`, et `sum()` et `avg()` sont typés `number | null`.
   - N’appliquez `Number()` qu’à une chaîne. Un agrégat dont la requête ne renvoie aucune ligne donne `null`, tout comme `sum()` et `avg()` quand aucune ligne ne correspond. Sans ligne parente, `selectOne()` donne `undefined`.
   - Avec les signatures typées par colonne, supposons que l’unique `lateral` de `selectOne()` ou de `selectExactlyOne()` puisse être soit le minimum d’une date, soit un compte. Si vous imbriquez la requête sous une clé, la date est une chaîne JSON typée `Date`. Si vous passez la requête à `selectRows()`, TypeScript accepte aussi le cas du compte, que le parseur par défaut de `pg` renvoie sous forme de chaîne.
 - **`null`** : `lateral: null`, ou une clé dont la sous-requête vaut `null` ou `undefined`, lève une erreur à la compilation, si bien que `.run()` est rejetée avant toute requête : "`` `lateral: null` has no meaning: for no lateral join, leave `lateral` out; to join, give it a `select()`, `selectOne()` or `count()` query, or an object of them. ``<!-- message -->", ou "`` The `lateral` key 'cast' is `null`, not a query: leave the key out, or give it a `select()`, `selectOne()` or `count()` query. ``<!-- message -->". Zapatos 6.6.1 levait une `TypeError` à l’appel.

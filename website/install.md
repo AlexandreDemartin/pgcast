@@ -52,6 +52,8 @@ pgcast's own types go back to TypeScript 4.1, the first with template literal ty
 npm install --save-dev --save-exact @types/node@ts4.1
 ```
 
+The error codes these pages quote are TypeScript 5.9's; an older one may give another.
+
 ::: warning Stale schema
 `skipLibCheck` skips your generated `schema.d.ts` too. After an upgrade of pgcast, a schema you haven't regenerated no longer fails on `schemaVersionCanary` ([When the schema changes](/first-query#when-the-schema-changes)): run `npx pgcast` each time, and [`npx pgcast --check`](/generator#check) in CI, which fails while a generated file is stale.
 :::

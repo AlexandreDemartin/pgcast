@@ -1088,6 +1088,22 @@ describe('selectRows', () => {
       }
     });
 
+    it('prepares one statement for the copies of a prepared select, on one connection, as 7.3.0 did', async () => {
+      const statements = async () => (await t.client.query('SELECT count(*)::int AS n FROM pg_prepared_statements')).rows[0].n;
+      const q = db.select('accounts', { owner_id: 1 }, { columns: ['id'], order: byId }).prepared('accounts_copied');
+      const before = await statements();
+      for (let i = 0; i < 12; i++) expect(await run(q.copy())).toEqual([{ id: 1 }, { id: 2 }]);
+      expect(await statements()).toBe(before + 1);
+      for (let i = 0; i < 12; i++) expect(await run(q)).toEqual([{ id: 1 }, { id: 2 }]);
+      expect(await statements()).toBe(before + 2);
+    });
+
+    it.each([false, true])('runs a forced no-op copy of a prepared select beside its copy, on one connection (no-op first: %s)', async noopFirst => {
+      const q = db.select('accounts', { owner_id: 1 }, { columns: ['id'], order: byId }).prepared();
+      const runs = [() => run(q.copy()), () => q.copy({ noop: true }).run(t.client, true)];
+      for (const r of noopFirst ? runs.reverse() : runs) expect(await r()).toEqual([{ id: 1 }, { id: 2 }]);
+    });
+
     it.each([[1, [{ id: 1 }, { id: 2 }]], [2, [{ id: 3 }]], [-1, []]] as const)(
       'pairs compile() with the receiving fragment\'s transform for owner %s', async (owner_id, rows) => {
         const q = db.select('accounts', { owner_id }, { columns: ['id'], order: byId });

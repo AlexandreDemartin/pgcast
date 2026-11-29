@@ -423,12 +423,13 @@ describe('the writes\' RETURNING (note 018 § 2)', () => {
     expect(failure(db.insert('users', [], { returning: null } as any))).toBe('compiled');
   });
 
-  it('a key a row cannot alias is refused beside every column, not beside returning; over 50 keys, $action included, too', () => {
+  it('a key a row cannot alias is refused beside every column, not beside returning; over 50 keys, an upsert\'s $action included, too', () => {
     const
       failure = (q: db.SQLFragment<any, any>) => { try { q.compile(); return 'compiled'; } catch (err) { return (err as Error).message; } },
       refused = (key: string, problem: string) => `The key ${JSON.stringify(key)} cannot be a column alias, which an \`extras\` key beside every column becomes: ${problem}. Give \`returning\`, whose keys stay parameters.`,
       extras = (n: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`k${i}`, 'id'])),
-      tooMany = (keys: number) => `This row is built with one \`json_build_object()\`, which Postgres limits to 100 arguments: its ${keys} keys (\`returning\`, \`extras\` and \`$action\` together) take ${keys * 2}. Give 50 keys at most, or leave \`returning\` out: every column then comes with the extras and \`$action\` as column aliases.`;
+      tooMany = (keys: number) => `This row is built with one \`json_build_object()\`, which Postgres limits to 100 arguments: its ${keys} keys (\`returning\`, \`extras\` and \`$action\` together) take ${keys * 2}. Give 50 keys at most, or leave \`returning\` out: every column then comes with the extras and \`$action\` as column aliases.`,
+      tooManyNoAction = (keys: number) => `This row is built with one \`json_build_object()\`, which Postgres limits to 100 arguments: its ${keys} keys (\`returning\` and \`extras\` together) take ${keys * 2}. Give 50 keys at most, or leave \`returning\` out: every column then comes with the extras as column aliases.`;
     expect(failure(db.insert('users', row, { extras: { '': 'id' } }))).toBe(refused('', 'it is empty'));
     expect(failure(db.update('users', { display_name: 'B' }, { id: 1 }, { extras: { 'a\0b': 'id' } }))).toBe(refused('a\0b', 'it holds a NUL'));
     expect(failure(db.upsert('users', row, 'email', { extras: { ['x'.repeat(64)]: 'id' } }))).toBe(refused('x'.repeat(64), "it takes 64 bytes in UTF-8, over Postgres's 63"));
@@ -437,6 +438,10 @@ describe('the writes\' RETURNING (note 018 § 2)', () => {
     expect(failure(db.upsert('users', row, 'email', { returning: ['id'], extras: extras(48) }))).toBe('compiled');
     expect(failure(db.upsert('users', row, 'email', { returning: ['id'], extras: extras(49) }))).toBe(tooMany(51));
     expect(failure(db.insert('users', row, { returning: ['id'], extras: extras(49) }))).toBe('compiled');
+    // insert(), update() and deletes() report no $action, so their refusal names none
+    expect(failure(db.insert('users', row, { returning: ['id'], extras: extras(50) }))).toBe(tooManyNoAction(51));
+    expect(failure(db.update('users', { display_name: 'B' }, { id: 1 }, { returning: ['id'], extras: extras(50) }))).toBe(tooManyNoAction(51));
+    expect(failure(db.deletes('accounts', { id: 1 }, { returning: ['id'], extras: extras(50) }))).toBe(tooManyNoAction(51));
     expect(failure(db.upsert('users', row, 'email', { extras: extras(60) }))).toBe('compiled');
   });
 });

@@ -10,6 +10,7 @@ import type { Parameter, ParentColumn, SQLFragment } from './core';
 // carried by copy(), whatever runResultTransform the query runs.
 export const jsonResult = Symbol('jsonResult');
 export const aggregateResultTransform = Symbol('aggregateResultTransform');
+export const aggregatePreparedName = Symbol('aggregatePreparedName');
 
 // no longer used in src/db (core.ts and shortcuts.ts declare their own), and kept: the declarations a package emitted
 // under node10 resolution, against Zapatos 6.6.1 or against pgcast before #578, name it as `zapatos/dist/db/utils`
@@ -19,8 +20,8 @@ export type NoInfer<T> = [T][T extends any ? 0 : never];  // https://github.com/
 /**
  * The type of a domain's column in one context of the generated schema: `InContext`, its base type's type there, while
  * its placeholder `Custom` is still exactly `Generated`, the type the generator wrote in it; otherwise `Custom`, in
- * every context. So an `any` stays `any`, and an
- * `any[]` stays `any[]`, such as a placeholder Zapatos 6.6.1 wrote over `int8[]` with no import.
+ * every context. So an `any` stays `any`, and an `any[]` stays `any[]`, such as a placeholder Zapatos 6.6.1 wrote over
+ * `int8[]` with no import.
  */
 export type DomainInContext<Custom, Generated, InContext> =
   (<T>() => T extends Custom ? 1 : 2) extends (<T>() => T extends Generated ? 1 : 2) ? InContext : Custom;

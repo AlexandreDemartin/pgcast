@@ -1,5 +1,5 @@
 ---
-english: 983d6b6c11b3
+english: 432ac6efb8e9
 description: "Ce que zapatos/db vous laisse régler à l’exécution : setConfig(), chaque option de Config et les écouteurs, puis les opt-ins que la 8.0 retire."
 ---
 
@@ -250,9 +250,9 @@ Pendant toute la 7.x, avec `false`, `.run()` appliquait `Number()` au résultat,
 
 De la 7.3.0 à la fin de la 7.x, la valeur par défaut était `false`. À partir de la 8.0.0, la clé est supprimée et pgcast se comporte toujours comme avec `true` ([migration vers la 8.0](/fr/switching#from-8-0-shortcutsUseJson)).
 
-[`select()`](/fr/select#select), [`selectOne()`](/fr/select#selectOne), [`selectExactlyOne()`](/fr/select#selectExactlyOne) et [`selectRows()`](/fr/select#selectRows) construisent chaque ligne avec `to_json` et `json_build_object`, et `select()` son tableau avec `json_agg` : `to_json("films".*)`<!-- probe: db.select('films', db.all) -->. [`insert()`](/fr/insert#insert), [`upsert()`](/fr/insert#upsert), [`update()`](/fr/insert#update) et [`deletes()`](/fr/insert#deletes) font de même dans leur `RETURNING`. Le SQL de chacun : [lectures](/fr/select#json-functions) et [écritures](/fr/insert#json-functions).
+[`select()`](/fr/select#select), [`selectOne()`](/fr/select#selectOne), [`selectExactlyOne()`](/fr/select#selectExactlyOne) et [`selectRows()`](/fr/select#selectRows) construisent chaque ligne avec `to_json` et `json_build_object`, et un `select()` imbriqué son tableau avec `json_agg` : `to_json("films".*)`<!-- probe: db.select('films', db.all) -->. [`insert()`](/fr/insert#insert), [`upsert()`](/fr/insert#upsert), [`update()`](/fr/insert#update) et [`deletes()`](/fr/insert#deletes) font de même dans leur `RETURNING`. Le SQL de chacun : [lectures](/fr/select#json-functions) et [écritures](/fr/insert#json-functions).
 
-Pendant toute la 7.x, `false` les construisait avec leurs équivalents `jsonb`, qui parsent et trient le JSON : sur 1000 studios avec un `lateral` de 20 films chacun, 110 ms au lieu de 37 ([décision 018](https://github.com/AlexandreDemartin/pgcast/blob/master/docs/decisions/018-json-output.md)). Ce qui change pour un code écrit pour `false` : [migration vers la 8.0](/fr/switching#from-8-0-shortcutsUseJson).
+Pendant toute la 7.x, `false` les construisait avec leurs équivalents `jsonb`, qui parsent et trient le JSON : sur 1000 studios avec un `lateral` de 20 films chacun, trois fois plus de temps ([Performance](/fr/performance#when-the-json-costs), [décision 018](https://github.com/AlexandreDemartin/pgcast/blob/master/docs/decisions/018-json-output.md)). Ce qui change pour un code écrit pour `false` : [migration vers la 8.0](/fr/switching#from-8-0-shortcutsUseJson).
 
 ### `topLevelSelectAsRows` {#Config.topLevelSelectAsRows}
 
@@ -260,7 +260,7 @@ De la 7.3.0 à la fin de la 7.x, la valeur par défaut était `false`. À partir
 
 Un [`select()`](/fr/select#select) exécuté ou compilé seul, ou comme requête principale de [`withCTEs()`](/fr/sql-template#withCTEs), envoie la requête de [`selectRows()`](/fr/select#selectRows), une ligne par résultat, `SELECT to_json("films".*) AS result FROM "films" WHERE ("studio_id" = $1)`<!-- probe: db.select('films', { studio_id: 1000 }) -->, et `.run()` donne le tableau. Imbriqué, copié avec [`.copy()`](/fr/sql-template#copy), et dans [`cursor()`](/fr/transaction#cursor), il garde son agrégat. Le SQL de chacun : [`select()`](/fr/select#the-sql-it-writes).
 
-Pendant toute la 7.x, `false` envoyait l’agrégat aussi pour un `select()` exécuté seul, `SELECT coalesce(json_agg(result), '[]') AS result FROM (…) AS "sq_films"`<!-- probe: db.select('films', { studio_id: 1000 }).copy() -->, une seule valeur contenant tout le tableau : sur 10 000 lignes de 4,6 Ko, l’agrégat `json` prend 340 ms là où les lignes en prennent 240 ([décision 018](https://github.com/AlexandreDemartin/pgcast/blob/master/docs/decisions/018-json-output.md)). Ce qui change pour un code écrit pour `false` : [migration vers la 8.0](/fr/switching#from-8-0-topLevelSelectAsRows).
+Pendant toute la 7.x, `false` envoyait l’agrégat aussi pour un `select()` exécuté seul, `SELECT coalesce(json_agg(result), '[]') AS result FROM (…) AS "sq_films"`<!-- probe: db.select('films', { studio_id: 1000 }).copy() -->, une seule valeur contenant tout le tableau : sur 10 000 lignes de 4,6 Ko, l’agrégat `json` prend 340 ms là où les lignes en prennent 242 ([décision 018](https://github.com/AlexandreDemartin/pgcast/blob/master/docs/decisions/018-json-output.md)). Ce qui change pour un code écrit pour `false` : [migration vers la 8.0](/fr/switching#from-8-0-topLevelSelectAsRows).
 
 ### `queryListener` {#Config.queryListener}
 
@@ -372,7 +372,7 @@ declare module 'zapatos/db' {
 ```
 
 - À partir de la 8.0.0, une déclaration restée de la 7.x compile toujours et ne change aucun type : `sum()`, `avg()`, `min()` et `max()` sont typés par colonne, quoi qu’elle contienne.
-- Sans une telle déclaration, nommer `db.ConfigTypes` ne compile plus (TS2694).
+- Sans une telle déclaration, ni nommer `db.ConfigTypes` (TS2694) ni l’importer (TS2305) ne compile plus.
 
 ## `SQLQuery` {#SQLQuery}
 

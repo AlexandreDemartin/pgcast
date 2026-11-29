@@ -8,6 +8,7 @@ All notable changes to `@pgcast/typegen` are documented here. Format: [Keep a Ch
 
 - The README says `--help` prints the usage, and that `--check` with `--watch` prints it and exits 1.
 - The README's Development section says how to test a change to the root package.
+- The `@pgcast/pgcast` peer range is `>=7.1.0 <9`, so that the tool installs beside pgcast 8.0.
 
 ## [0.2.0] - 2026-11-22
 

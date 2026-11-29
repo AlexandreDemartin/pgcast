@@ -53,6 +53,8 @@ Then it ends with the cause:
 
 If a connection or query fails, the CLI prints `*** error <n> ***` and the error to stdout, then exits with code 1, including with `--check`. From 8.0.0, both CLI names do it themselves, where through 7.x they set [`rejectOnQueryError`](#generate.rejectOnQueryError) to `false` over the config file and the JSON argument.
 
+A key 8.0 removed, in the config file or the JSON argument, stops it before any query: the CLI prints the key's message alone to stdout, `rejectOnQueryError was removed in 8.0, which always does what rejectOnQueryError: true did; …`, with no stack, then exits with code 1.
+
 ### Environment variables {#environment-variables}
 
 <code v-pre>{{NAME}}</code> in a string of the config is replaced by `process.env.NAME`, before anything else runs.
@@ -132,7 +134,7 @@ await generate({
 ```
 
 - It opens a `pg.Pool` of its own on `config.db`, and ends it before resolving.
-- It sends only `SELECT`s, on `information_schema` and `pg_catalog`: one, first, for the domains over `text` of the schemas it generates and their `CHECK`s, one for the relations of each schema, one for its enums, then two per relation, its columns and its unique indexes, and one for the enums of each other schema a column's type comes from (`pg_catalog` included).
+- It sends only `SELECT`s, on `information_schema` and `pg_catalog`: one, first, for the domains over `text` of the schemas it generates and their `CHECK`s, one for the relations of each schema, one for its enums, then two per relation, its columns and its unique indexes, one for the enums of each other schema a column's type comes from (`pg_catalog` included), and one, `WITH RECURSIVE bases`, for the base type under every domain, the first time a column's type is neither one it maps, as `text` or an enum, nor a domain over one: a domain over a domain, an array of a domain, `tsvector`, `point`, a composite type.
 - A connection or query error rejects the promise with the original `pg` error, before any files are written ([`rejectOnQueryError`](#generate.rejectOnQueryError)).
 - Other errors reject it: a write that fails (`ENOTDIR: not a directory, mkdir 'afile/zapatos'` when `outDir` is a file), a malformed [rule](#generate.schemas).
 - At run time, a key it doesn't know is ignored: an old `srcMode`, a misspelt `outdir`. In TypeScript, an object literal with one fails to compile (TS2353, or TS2561 with a suggestion for a near-miss such as `outdir`).

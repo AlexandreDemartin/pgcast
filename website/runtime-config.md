@@ -227,7 +227,7 @@ From 6.7.0 through 7.x, the default was `false`. From 8.0.0, the key is removed 
 
 A [`selectExactlyOne()`](/select#selectExactlyOne) asks for one row, `LIMIT $2`<!-- probe: db.selectExactlyOne('films', { id: 1000 }) --> with `1`, and gives the first that matches, as in Zapatos 6.6.1: "at least one row" is how Zapatos reads it, nested in a `lateral` on a `NOT NULL` foreign key ([decision 003](https://github.com/AlexandreDemartin/pgcast/blob/master/docs/decisions/003-fixes-and-deprecation.md)).
 
-Through 7.x, `true` made one run on its own ask for two rows and reject on a second with a [`NotExactlyOneError`](/select#NotExactlyOneError), and with a [`lock`](/select#lock) lock that second row too ([decision 019](https://github.com/AlexandreDemartin/pgcast/blob/master/docs/decisions/019-one-behaviour.md)).
+Through 7.x, `true` made a `selectExactlyOne()` run on its own ask for two rows and reject on a second with a [`NotExactlyOneError`](/select#NotExactlyOneError), and with a [`lock`](/select#lock) lock that second row too ([decision 019](https://github.com/AlexandreDemartin/pgcast/blob/master/docs/decisions/019-one-behaviour.md)).
 
 ### `aggregatesTypedByColumn` {#Config.aggregatesTypedByColumn}
 
@@ -245,9 +245,9 @@ Through 7.x, `false` applied `Number()` to the result, without a warning: an emp
 
 From 7.3.0 through 7.x, the default was `false`. From 8.0.0, the key is removed and pgcast always behaves as `true` ([8.0 migration](/switching#from-8-0-shortcutsUseJson)).
 
-[`select()`](/select#select), [`selectOne()`](/select#selectOne), [`selectExactlyOne()`](/select#selectExactlyOne) and [`selectRows()`](/select#selectRows) build each row with `to_json` and `json_build_object`, and `select()` its array with `json_agg`: `to_json("films".*)`<!-- probe: db.select('films', db.all) -->. So do [`insert()`](/insert#insert), [`upsert()`](/insert#upsert), [`update()`](/insert#update) and [`deletes()`](/insert#deletes) in their `RETURNING`. The SQL of each: [reads](/select#json-functions) and [writes](/insert#json-functions).
+[`select()`](/select#select), [`selectOne()`](/select#selectOne), [`selectExactlyOne()`](/select#selectExactlyOne) and [`selectRows()`](/select#selectRows) build each row with `to_json` and `json_build_object`, and a nested `select()` its array with `json_agg`: `to_json("films".*)`<!-- probe: db.select('films', db.all) -->. So do [`insert()`](/insert#insert), [`upsert()`](/insert#upsert), [`update()`](/insert#update) and [`deletes()`](/insert#deletes) in their `RETURNING`. The SQL of each: [reads](/select#json-functions) and [writes](/insert#json-functions).
 
-Through 7.x, `false` built them with their `jsonb` twins, which parse and sort the JSON: on 1000 studios with a `lateral` of 20 films each, 110 ms in place of 37 ([decision 018](https://github.com/AlexandreDemartin/pgcast/blob/master/docs/decisions/018-json-output.md)). What code written for `false` sees change: [8.0 migration](/switching#from-8-0-shortcutsUseJson).
+Through 7.x, `false` built them with their `jsonb` twins, which parse and sort the JSON: on 1000 studios with a `lateral` of 20 films each, three times as long ([Performance](/performance#when-the-json-costs), [decision 018](https://github.com/AlexandreDemartin/pgcast/blob/master/docs/decisions/018-json-output.md)). What code written for `false` sees change: [8.0 migration](/switching#from-8-0-shortcutsUseJson).
 
 ### `topLevelSelectAsRows` {#Config.topLevelSelectAsRows}
 
@@ -255,7 +255,7 @@ From 7.3.0 through 7.x, the default was `false`. From 8.0.0, the key is removed 
 
 A [`select()`](/select#select) run or compiled on its own, or as the main query of [`withCTEs()`](/sql-template#withCTEs), sends [`selectRows()`](/select#selectRows)'s query, one row per result, `SELECT to_json("films".*) AS result FROM "films" WHERE ("studio_id" = $1)`<!-- probe: db.select('films', { studio_id: 1000 }) -->, and `.run()` gives the array. Nested, copied with [`.copy()`](/sql-template#copy), and in [`cursor()`](/transaction#cursor), it keeps its aggregate. The SQL of each: [`select()`](/select#the-sql-it-writes).
 
-Through 7.x, `false` sent the aggregate on its own too, `SELECT coalesce(json_agg(result), '[]') AS result FROM (…) AS "sq_films"`<!-- probe: db.select('films', { studio_id: 1000 }).copy() -->, one value holding the whole array: on 10,000 rows of 4.6 KB, the `json` aggregate takes 340 ms where the rows take 240 ([decision 018](https://github.com/AlexandreDemartin/pgcast/blob/master/docs/decisions/018-json-output.md)). What code written for `false` sees change: [8.0 migration](/switching#from-8-0-topLevelSelectAsRows).
+Through 7.x, `false` sent the aggregate on its own too, `SELECT coalesce(json_agg(result), '[]') AS result FROM (…) AS "sq_films"`<!-- probe: db.select('films', { studio_id: 1000 }).copy() -->, one value holding the whole array: on 10,000 rows of 4.6 KB, the `json` aggregate takes 340 ms where the rows take 242 ([decision 018](https://github.com/AlexandreDemartin/pgcast/blob/master/docs/decisions/018-json-output.md)). What code written for `false` sees change: [8.0 migration](/switching#from-8-0-topLevelSelectAsRows).
 
 ### `queryListener` {#Config.queryListener}
 
@@ -367,7 +367,7 @@ declare module 'zapatos/db' {
 ```
 
 - From 8.0.0, a declaration left from 7.x still compiles and changes no type: `sum()`, `avg()`, `min()` and `max()` are typed by column whatever it holds.
-- With no such declaration, naming `db.ConfigTypes` no longer compiles (TS2694).
+- With no such declaration, naming `db.ConfigTypes` no longer compiles (TS2694), nor importing it (TS2305).
 
 ## `SQLQuery` {#SQLQuery}
 

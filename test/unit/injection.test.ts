@@ -1034,6 +1034,18 @@ describe('shortcut options', () => {
     expect(select.values).toEqual([...input]);
   });
 
+  it('a columns or returning list past the type is read once per index, so a key names its own column', () => {
+    // a Proxy whose [0] answers `id`, then `title`: read twice, the key `id` named the column `title`
+    const alternating = () => {
+      let reads = 0;
+      return new Proxy(['id'], { get: (target, k, receiver) => k === '0' ? (reads++ % 2 === 0 ? 'id' : 'title') : Reflect.get(target, k, receiver) });
+    };
+    expect(db.select('users', all, { columns: alternating() } as any).compile())
+      .toEqual({ text: 'SELECT json_build_object($1::text, "id") AS result FROM "users"', values: ['id'] });
+    expect(db.deletes('users', { id: 1 }, { returning: alternating() } as any).compile())
+      .toEqual({ text: 'DELETE FROM "users" WHERE ("id" = $1) RETURNING json_build_object($2::text, "id") AS result', values: [1, 'id'] });
+  });
+
   it('order.by', () => {
     expect(matrix(v => db.select('users', all, { order: { by: v, direction: 'ASC' } } as any))).toMatchInlineSnapshot(`
       {
@@ -2446,8 +2458,8 @@ describe('cols and vals given a built-in', () => {
       update: [v => db.update('users', wrap(v) as any, { id: 1 }), bufferColsThrows],
       // a row among others: 6.6.1 spread it into a plain object first, so its own keys reached the text (#543)
       insertRows: [v => db.insert('users', [{ email: 'a@b', display_name: 'A' }, wrap(v) as any]), bufferValsThrows],
-      // updateColumns, as the rows' keys differ
-      upsertRows: [v => db.upsert('users', [wrap(v) as any, { email: 'a@b', display_name: 'A' }], 'email', { updateColumns: ['display_name'] }), bufferColsThrows],
+      // updateColumns, as the rows' keys differ, naming the hostile key so that it reaches DO UPDATE SET
+      upsertRows: [v => db.upsert('users', [wrap(v) as any, { email: 'a@b', display_name: 'A' }], 'email', { updateColumns: [v, 'email', 'display_name'] as any }), bufferColsThrows],
       updateValuesCols: [v => db.upsert('users', { email: 'a@b', display_name: 'A' }, 'email', { updateValues: { display_name: cols(wrap(v)) } }), bufferColsThrows],
       updateValuesVals: [v => db.upsert('users', { email: 'a@b', display_name: 'A' }, 'email', { updateValues: { display_name: vals(wrap(v)) } }), bufferValsThrows],
       lateral: [v => db.select('users', all, { lateral: { n: sql`SELECT ${cols(wrap(v))}` } }), bufferColsThrows],
