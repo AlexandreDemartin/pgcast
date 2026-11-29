@@ -33,7 +33,7 @@ src/pgcast/
 
 ### The old layout warning {#the-old-layout-warning}
 
-Zapatos before 3.0 copied its source into yours. After writing, when `outExt` is not `".ts"`, the generator looks for that layout: `zapatos/schema.ts`, a `zapatos/src` folder, or a file under `zapatos/custom` that does not end in `.d.ts`. If it finds one, it warns, through [`warningListener`](/generator#generate.warningListener), with the steps to convert:
+Zapatos before 3.0 copied its source into yours. After writing, when `outExt` is not `".ts"`, the generator looks for that layout: `zapatos/schema.ts`, a `zapatos/src` folder, or, directly in `zapatos/custom`, an `index.ts` or a `Pg<Name>.ts`, the only files that layout wrote there. From 8.0.0, another file there, such as a test of your own, `films.test.ts`, is left alone; through 7.x, any file there not ending in `.d.ts` gave the warning. If it finds one, it warns, through [`warningListener`](/generator#generate.warningListener), with the steps to convert:
 
 ```txt
 *** IMPORTANT: ZAPATOS NO LONGER COPIES ITS SOURCE TO YOUR SOURCE TREE ***

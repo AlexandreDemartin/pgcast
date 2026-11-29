@@ -37,7 +37,7 @@ src/pgcast/
 
 ### L’avertissement sur l’ancienne arborescence {#the-old-layout-warning}
 
-Avant la 3.0, Zapatos copiait sa source dans la vôtre. Une fois les fichiers écrits, quand `outExt` n’est pas `".ts"`, le générateur cherche cette arborescence : `zapatos/schema.ts`, un dossier `zapatos/src`, ou un fichier sous `zapatos/custom` qui ne se termine pas par `.d.ts`. S’il en trouve une, il avertit, via [`warningListener`](/fr/generator#generate.warningListener), avec les étapes de la migration :
+Avant la 3.0, Zapatos copiait sa source dans la vôtre. Une fois les fichiers écrits, quand `outExt` n’est pas `".ts"`, le générateur cherche cette arborescence : `zapatos/schema.ts`, un dossier `zapatos/src`, ou, directement dans `zapatos/custom`, un `index.ts` ou un `Pg<Name>.ts`, les seuls fichiers que cette arborescence y écrivait. À partir de la 8.0.0, un autre fichier à cet endroit, comme un test à vous, `films.test.ts`, est ignoré ; jusqu’à la 7.x, tout fichier à cet endroit qui ne se terminait pas par `.d.ts` déclenchait l’avertissement. S’il en trouve une, il avertit, via [`warningListener`](/fr/generator#generate.warningListener), avec les étapes de la migration :
 
 ```txt
 *** IMPORTANT: ZAPATOS NO LONGER COPIES ITS SOURCE TO YOUR SOURCE TREE ***
