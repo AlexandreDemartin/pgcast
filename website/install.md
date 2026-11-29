@@ -86,6 +86,8 @@ From 8.0.0, the generator writes `pgcast/*` by default ([`moduleNames`](/generat
 
 The `^8` range selects pgcast 8.x. Yarn 2 and later require a range in an alias. Yarn 1 and Bun before 1.4 only save a range if you specify one.
 
+Under Plug'n'Play, Yarn 4's default, there is no `node_modules`: `npx pgcast` fails, and `tsc` can't resolve `pgcast/db` or `pg` (TS2307). Set `nodeLinker: node-modules` in `.yarnrc.yml` before `yarn add`, and these pages' commands work as written. `yarn pgcast` runs the generator under either.
+
 ### Under the `zapatos` alias
 
 Starting from Zapatos 6.6.1? Use the [commands pinned to 6.x](/switching#swap-the-package) to see its migration warnings. Already on pgcast 6.x? Follow the [7.0 migration guide](/switching#from-7-0); on 7.x, the [8.0 migration](/switching#from-8-0). From 8.0.0, keep your `zapatos/*` imports with `"moduleNames": "zapatos"` in the generator's config ([`moduleNames`](/switching#from-8-0-moduleNames)).

@@ -1,5 +1,5 @@
 ---
-english: 22d2484d46d9
+english: 5b327abff9d6
 description: "Un type que le générateur ne sait pas traduire, comme point, et chaque domaine vous arrivent en placeholder dans pgcast/custom, que vous remplissez vous-même."
 ---
 
@@ -262,7 +262,7 @@ Le placeholder d’un domaine contient le nom TypeScript de son type de base, et
 | Type du placeholder | `tsc` dit | Ajoutez, dans `declare module` |
 |---|---|---|
 | `db.Int8String`, pour un domaine sur `bigint` ; de même pour `numeric`, `time` et les types range | TS2503, `Cannot find namespace 'db'.` | `import type * as db from 'pgcast/db';` |
-| `crew_job`, pour `CREATE DOMAIN lead_job AS crew_job`, sur un enum | TS2304, `Cannot find name 'crew_job'.` | `import type { crew_job } from 'pgcast/schema';` |
+| `crew_job`, pour `CREATE DOMAIN lead_job AS crew_job`, sur un enum | TS2304, `Cannot find name 'crew_job'.`, ou, quand un type de nom proche est à portée, TS2552, `Cannot find name 'crew_job'. Did you mean 'PgCrew_job'?` | `import type { crew_job } from 'pgcast/schema';` |
 
 - Un enum hors de [`unprefixedSchema`](/fr/generator#generate.unprefixedSchema) est dans l’espace de noms de son schéma : le placeholder importe cet espace de noms, `import type { archive } from 'pgcast/schema';`, et contient `archive.format`. Un placeholder écrit auparavant contient `format`, qu’aucune note ne nomme : ajoutez cet import et remplacez `format` par `archive.format`, car `import type { format }` y donne TS2305.
 - Un enum dont le nom contient une majuscule ou est l’un des types propres à TypeScript (`"Date"`, `string`) ne reçoit toujours aucun import, comme dans Zapatos 6.6.1 : ce nom peut être celui d’un type global, qui compile.

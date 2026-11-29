@@ -21,7 +21,7 @@ import { moduleNamesOf } from './moduleNames';
 import { onFailedQuery } from './queryErrors';
 import type { ExitOnFailedQuery } from './queryErrors';
 import { refuseRemovedOptions } from './removedOptions';
-import { jsdocText, tsIdentifier } from './quote';
+import { jsdocText, tsIdentifier, tsOwnTypes } from './quote';
 import type { CompleteConfig } from './config';
 import type { SchemaVersionCanary } from "../db/canary";
 import { Relation, relationsInSchema } from './relations';
@@ -90,8 +90,7 @@ const
 // and those they name unqualified, pgTypes.ts's and OnlyCols's global ones and TypeScript's own (TS2457); at the top
 // level, the imports db and c too
 const
-  unqualifiedTypes = ['Buffer', 'Date', 'Pick', 'any', 'bigint', 'boolean', 'never', 'number', 'object', 'string', 'symbol',
-    'undefined', 'unknown'],
+  unqualifiedTypes = ['Buffer', 'Date', 'Pick', ...tsOwnTypes],
   takenInNamespace = new Set([...schemaAggregateTypes, ...unqualifiedTypes]),
   takenAtTopLevel = new Set([...fixedTopLevelTypes, ...unqualifiedTypes, 'db', 'c']);
 
@@ -259,13 +258,17 @@ const warnAboutSharedIdentifiers = (groups: IdentifierGroup[], config: CompleteC
   }
 };
 
-interface EnumScope { schema: string; unprefixed: boolean; enums: string[]; globalsNamed: Set<string>; hasRelations: boolean }
+interface EnumScope {
+  schema: string; unprefixed: boolean; enums: string[]; globalsNamed: Set<string>; ownEnumsNamed: Set<string>;
+  hasRelations: boolean;
+}
 
 /**
- * Warn about each enum whose TypeScript name is a type the declarations take in its scope, which clashes with it, one
- * each relation's namespace declares, which takes its place in its columns' types, or a global type they name there,
- * whose place it takes. The top level is the scope of each schema's namespace too, but one that declares an enum of
- * that name. The output stays as Zapatos 6.6.1 wrote it (#1006).
+ * Warn about each enum whose TypeScript name is one of TypeScript's own types, which no type alias takes, a type the
+ * declarations take in its scope, which clashes with it, one each relation's namespace declares, which takes its place
+ * in the types of the columns that name it, or a global type they name there, whose place it takes. The top level is
+ * the scope of each schema's namespace too, but one that declares an enum of that name. The output stays as Zapatos
+ * 6.6.1 wrote it (#1006, #1040).
  */
 const warnAboutEnumsNamedAsTypes = (scopes: EnumScope[], config: CompleteConfig) => {
   const
@@ -277,7 +280,14 @@ const warnAboutEnumsNamedAsTypes = (scopes: EnumScope[], config: CompleteConfig)
       const
         label = `"${scope.schema}"."${name}"`,
         type = tsIdentifier(name, 'type'),
-        rename = `. To type them apart, rename the enum in the database (ALTER TYPE ${label} RENAME TO ...).`;
+        alter = `rename the enum in the database (ALTER TYPE ${label} RENAME TO ...).`,
+        rename = `. To type them apart, ${alter}`;
+      if (tsOwnTypes.includes(type)) {
+        warn(`Note: enum ${label} is named ${type} in TypeScript, the name of one of its own types, which a type alias ` +
+          `cannot take: the declarations fail to compile (TS2457), and under skipLibCheck its columns are TypeScript's ` +
+          `${type}. To type them by its labels, ${alter}`);
+        continue;
+      }
       if ((scope.unprefixed ? declaredAtTopLevel : declaredInNamespace).has(type)) {
         warn(`Note: enum ${label} is named ${type} in TypeScript, which ${schemaModule} already declares there, so the ` +
           `two clash: the declarations fail to compile (TS2300), and under skipLibCheck one of the two is lost, which ` +
@@ -286,7 +296,7 @@ const warnAboutEnumsNamedAsTypes = (scopes: EnumScope[], config: CompleteConfig)
       }
       const inRelations = declaredInRelations.get(type);
       if (inRelations !== undefined) {
-        if (scope.hasRelations) {
+        if (scope.ownEnumsNamed.has(type)) {
           warn(`Note: enum ${label} is named ${type} in TypeScript, which ${schemaModule} declares in each ` +
             `relation's namespace there, so the relation's type takes its place: ${inRelations}${rename}`);
         }
@@ -379,10 +389,11 @@ const tsForQueries = async (config: CompleteConfig, queryFn: (q: pg.QueryConfig)
               .map(name => ({ schema, name })),
           enums = await enumsForSchema(schema),
           globalsNamed = new Set<string>(),
+          ownEnumsNamed = new Set<string>(),
           tableDefs = await Promise.all(tables.map(async table =>
             definitionForRelationInSchema(table, schema, enums, customTypes, config, queryFn, customTypeOrigins,
               enumsForSchema, undefined, customTypeImports, undefined, undefined,
-              domainRoots, undefined, undefined, undefined, customTypeHolders, globalsNamed))),
+              domainRoots, undefined, undefined, undefined, customTypeHolders, globalsNamed, ownEnumsNamed))),
           schemaIsUnprefixed = schema === config.unprefixedSchema,
           schemaKeyOnUnions = keyOnUnions.filter(union => union.schema === schema),
           schemaUnions = schemaKeyOnUnions.filter(union => !union.otherEquality),
@@ -431,7 +442,7 @@ const tsForQueries = async (config: CompleteConfig, queryFn: (q: pg.QueryConfig)
           topLevelNames = schemaIsUnprefixed ? relationNames : [],
           topLevelTypes = schemaIsUnprefixed ? identifierGroups[0].names.map(({ name }) => typeOf(name)) : [],
           enumScope: EnumScope = { schema, unprefixed: schemaIsUnprefixed, enums: Object.keys(enums).sort(), globalsNamed,
-            hasRelations: tables.length > 0 };
+            ownEnumsNamed, hasRelations: tables.length > 0 };
         return { schemaDef, tables, unmatched, identifierGroups, topLevelNames, topLevelTypes, typedUnions, leftOut, enumScope };
       }))
     ),

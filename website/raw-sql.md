@@ -357,7 +357,7 @@ A `selectExactlyOne()` as the query keeps its check. At the top level as nested,
 From 8.0.0, `withCTEs()` around another `withCTEs()` writes one `WITH`, its own CTEs first, so a function can add its CTEs to a query that already has some: `WITH "recent" AS (SELECT 1), "rich" AS (SELECT 2) SELECT * FROM rich`<!-- probe: db.withCTEs({ recent: db.sql`SELECT 1` }, db.withCTEs({ rich: db.sql`SELECT 2` }, db.sql`SELECT * FROM rich`)) -->. Through 7.x, it wrote two, which Postgres refused (42601).
 
 - An inner CTE can read an outer one, and a third level or a `{}` between them changes nothing.
-- A name at both levels, or two equal in their first 63 characters, throws "This `withCTEs()` and the `withCTEs()` of its query both name a CTE …, and pgcast writes their CTEs in one `WITH`, where Postgres refuses a name twice (42712): rename one of them."<!-- message -->, before any query.
+- Two names, one at each level, equal in their first 63 characters, throw "This `withCTEs()` and the `withCTEs()` of its query both name a CTE …, and pgcast writes their CTEs in one `WITH`, where Postgres refuses a name twice (42712): rename one of them."<!-- message -->, before any query.
 - A `sql` fragment that starts with a `WITH` of its own, even around a `withCTEs()` result, is written as given, and refused (42601).
 
 The result is never a prepared statement, whatever the query was, `{}` included, so that one name never stands for two texts: call [`prepared()`](/sql-template#prepared) on the result. A list built at run time gives a text per list: name each apart.
