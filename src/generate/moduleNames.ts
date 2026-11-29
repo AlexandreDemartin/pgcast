@@ -5,8 +5,10 @@ Released under the MIT licence: see LICENCE file
 */
 
 import * as fs from 'fs';
+import { createRequire } from 'module';
 import * as path from 'path';
-import type { CompleteConfig } from './config';
+import type { CompleteConfig, Config } from './config';
+import { removedOptionRefused } from './removedOptions';
 
 // kept out of zapatos/generate's exports, like enumOrder.ts
 
@@ -19,6 +21,47 @@ export const moduleNamesOf = (config: CompleteConfig): ModuleNames => {
     throw new Error(`moduleNames must be 'pgcast' (the default) or 'zapatos', not '${names}'`);
   }
   return names;
+};
+
+/** Whether `<names>/db` resolves from the folder of `names` in `outDir`, where the schema imports it. */
+const dbResolves = (outDir: string, names: ModuleNames) => {
+  try {
+    createRequire(path.resolve(outDir, names, 'schema.d.ts')).resolve(names + '/db');
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * Before any query, look up `<moduleNames>/db` from the folder the schema goes to, as TypeScript resolves its import.
+ * Throw when `moduleNames` is not set and only `zapatos/db` resolves, as on 7.x's `zapatos` alias, naming the line to
+ * add; otherwise, a failed lookup is a note through `warningListener`: a tsconfig `paths` entry is out of its sight.
+ */
+export const checkModuleNamesResolve = (suppliedConfig: Config | null | undefined, config: CompleteConfig) => {
+  const
+    names = moduleNamesOf(config),
+    other = names === 'zapatos' ? 'pgcast' : 'zapatos',
+    folderPath = path.join(config.outDir, names);
+
+  if (dbResolves(config.outDir, names)) return;
+
+  const otherResolves = dbResolves(config.outDir, other);
+  if (suppliedConfig?.moduleNames == null && otherResolves) {
+    const error = new Error(`${names}/db does not resolve from ${folderPath}, but ${other}/db does: 8.0 writes ${names}/* ` +
+      `when moduleNames is not set. Add "moduleNames": "${other}" to the generator's config (pgcastconfig.json or ` +
+      `zapatosconfig.json), or install the package as ${names}@npm:@pgcast/pgcast: https://pgcast.dev/switching#from-8-0-moduleNames`);
+    throw Object.defineProperty(error, removedOptionRefused, { value: true });  // the CLI prints its message alone
+  }
+
+  const warn = config.warningListener === true ? console.log : config.warningListener || (() => void 0);
+  warn(`Note: ${names}/db does not resolve from ${folderPath}, ` + (otherResolves ?
+    `but ${other}/db does, so the schema's import of ${names}/db can fail to compile (TS2307). Set "moduleNames": ` +
+    `"${other}" in the generator's config (pgcastconfig.json or zapatosconfig.json), or install the package as ` +
+    `${names}@npm:@pgcast/pgcast: https://pgcast.dev/generator#generate.moduleNames` :
+    `nor does ${other}/db, so the schema's import of ${names}/db can fail to compile (TS2307). Install the package as ` +
+    `${names}@npm:@pgcast/pgcast, not as plain @pgcast/pgcast; a tsconfig "paths" entry for ${names}/db also works, ` +
+    `which this note cannot see.`));
 };
 
 /**
