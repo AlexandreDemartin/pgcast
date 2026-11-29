@@ -17,7 +17,7 @@ const removedOptions: { [key: string]: unknown } = {
   domainsTypedAsUnions: true,
 };
 
-/** Set on the error `refuseRemovedOptions()` throws, for the CLI to print its message alone. */
+/** Set on the error `refuseRemovedOptions()` throws, and on `checkModuleNamesResolve()`'s, for the CLI to print its message alone. */
 export const removedOptionRefused = Symbol('removedOptionRefused');
 
 /**

@@ -80,7 +80,8 @@ export const usage = `Usage: pgcast [--check] [config]
        zapatos [--check] [config]
 
 Reads the config file of this folder, pgcastconfig.json else zapatosconfig.json, if there,
-then writes the types of zapatos/schema, read from the database.
+then writes the types of pgcast/schema, or of zapatos/schema with moduleNames: 'zapatos',
+read from the database.
 
   config      a JSON object merged over the file's config, key by key: '{"outDir": "./src"}'
   --check     writes nothing, and exits with 1 if a file it would write differs or is missing

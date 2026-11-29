@@ -10,7 +10,7 @@ Compatibility is best effort (decision [019](../../../docs/decisions/019-one-beh
 - **6.x** is a drop-in for Zapatos 6.6.1: a project moves to `zapatos@npm:@pgcast/pgcast` without changing a line (note 002).
 - **A minor or a patch** keeps what working code relies on, bar decision 003's fixes (§ Fixing an existing bug).
 - **A major** may change behaviour, SQL text or types when that buys better performance or typing, within the philosophy, with a migration guide in English and French.
-- **Always**: types derived from the database; the `zapatos/*` module names (decision 002).
+- **Always**: types derived from the database; the `zapatos/*` module names under `moduleNames: 'zapatos'`, and the ambient `zapatos/schema` that `src/db` imports (decision 002).
 
 Cases that serve a minority of steps are in [reference.md](reference.md), read when this core names them.
 
@@ -29,7 +29,7 @@ A break is a stop point in a minor or a patch, and at a major when the major's d
 - Removing or renaming an export, a parameter, an option.
 - Narrowing an accepted type, widening a returned type.
 - Changing the SQL produced by default, even if "equivalent".
-- Renaming a `zapatos/*` string (note 002): a stop point at a major too.
+- Renaming a `zapatos/*` string of `moduleNames: 'zapatos'`, or the ambient `zapatos/schema` of `src/db` (note 002): a stop point at a major too.
 
 ## Not breaking
 

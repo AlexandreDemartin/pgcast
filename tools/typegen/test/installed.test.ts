@@ -32,7 +32,7 @@ it('generates importable rows with the installed bin for both module names', () 
       symlinkSync('@pgcast/pgcast', join(app, 'node_modules', name), 'dir');
       writeFileSync(join(app, 'users.ts'), source.replace(/zapatos/g, name));
       writeFileSync(join(app, 'pgcastconfig.json'), JSON.stringify({
-        db: { connectionString: '{{TYPEGEN_DB}}' }, outDir: 'generated', moduleNames: name === 'pgcast' ? name : undefined,
+        db: { connectionString: '{{TYPEGEN_DB}}' }, outDir: 'generated', moduleNames: name,
         schemas: { public: { include: ['users'] } },
       }));
       run('npx', ['--no-install', 'pgcast']);

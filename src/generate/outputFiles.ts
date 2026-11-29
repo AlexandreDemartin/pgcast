@@ -11,7 +11,7 @@ import * as path from 'path';
 import { finaliseConfig } from './config';
 import type { CompleteConfig, Config } from './config';
 import * as legacy from './legacy';
-import { moduleNamesOf, warnAboutOtherModuleNames } from './moduleNames';
+import { checkModuleNamesResolve, moduleNamesOf, warnAboutOtherModuleNames, warnAboutPlaceholdersOfOtherModuleNames } from './moduleNames';
 import { warnAboutSchemaRules } from './schemaRules';
 import { tsForConfig } from './tsOutput';
 import { header } from './header';
@@ -53,6 +53,7 @@ declare module '${folderName}/custom' { }
 /** The notes `generate()` gives after its writes, through `warningListener`. */
 export const warnAfterOutput = (suppliedConfig: Config, config: CompleteConfig) => {
   warnAboutOtherModuleNames(config);
+  warnAboutPlaceholdersOfOtherModuleNames(config);
   warnAboutSchemaRules(suppliedConfig, config);
   legacy.srcWarning(config);
 };
@@ -66,8 +67,10 @@ export const staleFiles = async (suppliedConfig: Config) => {
   const
     config = finaliseConfig(suppliedConfig),
     debug = config.debugListener === true ? console.log :
-      config.debugListener || (() => void 0),
+      config.debugListener || (() => void 0);
 
+  checkModuleNamesResolve(suppliedConfig, config);  // before any query
+  const
     { folderTargetPath, schema, customTypesIndex, placeholders } = await outputFiles(config, debug),
 
     contentOf = (file: OutputFile) => fs.existsSync(file.path) ? fs.readFileSync(file.path, 'utf8') : undefined,
