@@ -62,15 +62,16 @@ export const checkModuleNamesResolve = (suppliedConfig: Config | null | undefine
   if (({ ...suppliedConfig }).moduleNames == null && otherResolves) {  // own keys, as finaliseConfig() reads them
     const error = new Error(`${names}/db does not resolve from ${folderPath}, but ${other}/db does: 8.0 writes ${names}/* ` +
       `when moduleNames is not set. Add "moduleNames": "${other}" to the generator's config (pgcastconfig.json, zapatosconfig.json, ` +
-      `or the object given to generate()), or install the package as ${names}@npm:@pgcast/pgcast: https://pgcast.dev/switching#from-8-0-moduleNames`);
+      `the CLI's argument, or the object given to generate() or check()), or install the package as ${names}@npm:@pgcast/pgcast: ` +
+      `https://pgcast.dev/switching#from-8-0-moduleNames`);
     throw Object.defineProperty(error, removedOptionRefused, { value: true });  // the CLI prints its message alone
   }
 
   const warn = config.warningListener === true ? console.log : config.warningListener || (() => void 0);
   warn(`Note: ${names}/db does not resolve from ${folderPath}, ` + (otherResolves ?
     `but ${other}/db does, so the schema's import of ${names}/db can fail to compile (TS2307). Set "moduleNames": ` +
-    `"${other}" in the generator's config (pgcastconfig.json, zapatosconfig.json, or the object given to ` +
-    `generate()), or install the package as ` +
+    `"${other}" in the generator's config (pgcastconfig.json, zapatosconfig.json, the CLI's argument, or the object ` +
+    `given to generate() or check()), or install the package as ` +
     `${names}@npm:@pgcast/pgcast: https://pgcast.dev/generator#generate.moduleNames` :
     `nor does ${other}/db, so the schema's import of ${names}/db can fail to compile (TS2307). Install the package as ` +
     `${names}@npm:@pgcast/pgcast, not as plain @pgcast/pgcast; a tsconfig "paths" entry for ${names}/db also works, ` +
@@ -106,9 +107,9 @@ export const warnAboutOtherModuleNames = (config: CompleteConfig) => {
 
 /**
  * Warn about each placeholder in `<moduleNames>/custom/` that declares the other name's `custom` module, as one moved
- * from the other folder unchanged does: the schema reads none of its types, which fail to compile (TS2694), or are
- * `any` under `skipLibCheck`. A file that also declares its own name's is left alone: it may keep the other on
- * purpose, or in a comment. The generator never rewrites a placeholder on disk.
+ * from the other folder unchanged does: the schema reads none of its types, which fail to compile (TS2694), or, in a
+ * `.d.ts` under `skipLibCheck`, are `any`. A file that also declares its own name's is left alone: it may keep the
+ * other on purpose, or in a comment. The generator never rewrites a placeholder on disk.
  */
 export const warnAboutPlaceholdersOfOtherModuleNames = (config: CompleteConfig) => {
   const
@@ -134,7 +135,7 @@ export const warnAboutPlaceholdersOfOtherModuleNames = (config: CompleteConfig) 
     if (!match || ownDeclaration.test(text)) continue;
     const line = text.slice(0, match.index).split('\n').length;
     warn(`Note: ${filePath} declares '${other}/custom' on line ${line}, but the schema reads '${names}/custom': ` +
-      `the columns it types fail to compile (TS2694), and are any under skipLibCheck. ` +
+      `the columns it types fail to compile (TS2694), and, in a .d.ts under skipLibCheck, are any. ` +
       `Rename it on that line: declare module '${names}/custom'.`);
   }
 };
