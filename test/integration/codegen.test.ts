@@ -945,10 +945,16 @@ ${imports.map(line => `  ${line}\n`).join('')}  export type ${type};  // replace
       const unimported = [['PgNotes_list', 'db.JSONValue[]', 'any[]'], ['PgRun_dates', 'db.DateRangeString', 'any'],
         ['PgShow_time', 'db.TimeString', 'any'], ['PgTakings', 'db.NumericString', 'any'],
         ['PgTicket_no', 'db.Int8String', 'any']] as const;
-      const note = (name: string, type: string, any: string) => `Note: the placeholder ` +
-        `${join(outDir, 'zapatos/custom', name)}.d.ts, written before, names ${type} with no import of zapatos/db: it ` +
-        `fails to compile (TS2503), and under skipLibCheck its columns are ${any}. Add import type * as db from ` +
-        `'zapatos/db'; inside its declare module, or delete it: the next run writes it with that import.`;
+      // in unprefixedSchema 6.6.1 named the enum bare too, with no import of zapatos/schema
+      const unprefixed = { unprefixedSchema: 'placeholder_imports' };
+      const unimportedEnums = [['PgGenre_d', 'genre', 'any'], ['PgGenres_d', 'genre[]', 'any[]']] as const;
+      const note = (name: string, type: string, any: string) => {
+        const [module, code, line] = type.startsWith('db.') ? ['db', 2503, `import type * as db from 'zapatos/db';`] :
+          ['schema', 2304, `import type { ${type.replace(/\[\]$/, '')} } from 'zapatos/schema';`];
+        return `Note: the placeholder ${join(outDir, 'zapatos/custom', name)}.d.ts, written before, names ${type} with no ` +
+          `import of zapatos/${module}: it fails to compile (TS${code}), and under skipLibCheck its columns are ${any}. ` +
+          `Add ${line} inside its declare module, or delete it: the next run writes it with that import.`;
+      };
       const run = async (config: Config = {}, gen: (config: Config) => Promise<unknown> = generate) => {
         const warnings: string[] = [];
         await gen({ ...sales, ...quiet, warningListener: s => warnings.push(s), db: db(), outDir, ...config });
@@ -967,11 +973,21 @@ ${imports.map(line => `  ${line}\n`).join('')}  export type ${type};  // replace
         expect(await run({}, checkFiles)).toEqual(warnings);
       });
 
-      // no release wrote these with no import: one on disk is the user's
-      it('is not noted over jsonb or an interval', async () => {
+      it('is named by a note over an enum in unprefixedSchema, by name with the others', async () => {
+        await run(unprefixed);
+        const both = [...unimportedEnums, ...unimported];
+        for (const [name, type] of both) writeFileSync(path('zapatos', name), old('zapatos', name, type));
+        expect(await run(unprefixed)).toEqual(both.map(([name, type, any]) => note(name, type, any)));
+      });
+
+      // no release wrote these with no import: one on disk is the user's. In another schema 6.6.1 named the enum bare
+      // too, which no import makes compile there: the docs give its fix
+      it('is not noted over jsonb, an interval, or an enum of another schema', async () => {
         await run();
         writeFileSync(path('zapatos', 'PgNotes'), old('zapatos', 'PgNotes', 'db.JSONValue'));
         writeFileSync(path('zapatos', 'PgPause'), old('zapatos', 'PgPause', 'db.PostgresInterval'));
+        writeFileSync(path('zapatos', 'PgGenre_d'), old('zapatos', 'PgGenre_d', 'genre'));
+        writeFileSync(path('zapatos', 'PgGenres_d'), old('zapatos', 'PgGenres_d', 'placeholder_imports.genre[]'));
         expect(await run()).toEqual([]);
       });
 
@@ -1009,6 +1025,22 @@ ${imports.map(line => `  ${line}\n`).join('')}  export type ${type};  // replace
           expect(errors.filter(e => e.startsWith('custom.d.ts'))).toEqual(skipLibCheck ? [] :
             Array(unimported.length).fill("custom.d.ts TS2503 Cannot find namespace 'db'."));
         });
+
+      it.each([false, true])('over an enum, fails to compile, and types its column any, skipLibCheck %s', async skipLibCheck => {
+        const config = { ...sales, ...unprefixed };
+        const probe = (refused: string) => `
+          import type * as s from 'zapatos/schema';
+          ${refused} not a label of genre
+          export const western: s.sales.Selectable['genre'] = 'western';
+          ${refused} not an array of labels
+          export const westerns: s.sales.JSONSelectable['genres'] = ['western'];`;
+        expect(await probeErrors(config, probe('// @ts-expect-error'), { skipLibCheck })).toEqual([]);
+        const edits = Object.fromEntries(unimportedEnums.map(([name, type]) => [name, old('zapatos', name, type)]));
+        const errors = await probeErrors(config, probe('//'), { skipLibCheck }, edits);
+        expect(errors.filter(e => !e.startsWith('custom.d.ts'))).toEqual([]);
+        expect(errors.filter(e => e.startsWith('custom.d.ts'))).toEqual(skipLibCheck ? [] :
+          Array(unimportedEnums.length).fill("custom.d.ts TS2304 Cannot find name 'genre'."));
+      });
     });
 
     // a placeholder that takes its enum's name cannot import it by that name (TS2440), as a union's cannot
