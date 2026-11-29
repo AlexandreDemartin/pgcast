@@ -257,7 +257,7 @@ A domain's placeholder holds its base type's TypeScript name, and imports what t
 | Placeholder type | `tsc` says | Add, inside `declare module` |
 |---|---|---|
 | `db.Int8String`, for a domain over `bigint`; `numeric`, `time` and the ranges alike | TS2503, `Cannot find namespace 'db'.` | `import type * as db from 'pgcast/db';` |
-| `crew_job`, for `CREATE DOMAIN lead_job AS crew_job`, over an enum | TS2304, `Cannot find name 'crew_job'.` | `import type { crew_job } from 'pgcast/schema';` |
+| `crew_job`, for `CREATE DOMAIN lead_job AS crew_job`, over an enum | TS2304, `Cannot find name 'crew_job'.`, or, where a type of a close name is in scope, TS2552, `Cannot find name 'crew_job'. Did you mean 'PgCrew_job'?` | `import type { crew_job } from 'pgcast/schema';` |
 
 - An enum outside [`unprefixedSchema`](/generator#generate.unprefixedSchema) is in its schema's namespace: the placeholder imports that, `import type { archive } from 'pgcast/schema';`, and holds `archive.format`. One written before holds `format`, which no note names: add that import and change `format` to `archive.format`, as `import type { format }` gives TS2305 there.
 - An enum whose name has a capital letter or is one of TypeScript's own types (`"Date"`, `string`) still gets no import, as in Zapatos 6.6.1: that name may be a global type, which compiles.
