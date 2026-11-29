@@ -1,4 +1,4 @@
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 const sent: string[] = [];
 const showPool = {  // what a driver's adapter gives, or a test's fake

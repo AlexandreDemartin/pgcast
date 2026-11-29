@@ -1,4 +1,4 @@
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 import type pg from 'pg';
 declare const pool: pg.Pool;
 await db.insert('seat_bookings', { screening_id: 1000, seat: 'F8', customer: 'Hollis Brightwater' }).run(pool);

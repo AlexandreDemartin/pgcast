@@ -1,10 +1,10 @@
 // Copyright (C) 2026 Alexandre Demartin
 // The playground's runner (decision 005): a module worker, started afresh for each run, that imports the reader's
-// code as the TypeScript worker emits it. `zapatos/db` is pgcast's runtime, bundled in. As you type, `pool` only
+// code as the TypeScript worker emits it. `pgcast/db` is pgcast's runtime, bundled in. As you type, `pool` only
 // records each query and gives no rows back, as cast.data.ts's at build; on a Run, it is Postgres, PGlite on the docs
 // schema (pglite.ts), imported then only. A worker has no DOM and no access to the page.
-import './globals.ts';  // first: zapatos/db reads `Buffer` as it loads
-import * as db from 'zapatos/db';
+import './globals.ts';  // first: pgcast/db reads `Buffer` as it loads
+import * as db from 'pgcast/db';
 import { layOut, normalised, valuesShown } from '../panel.ts';
 import { configOf, poolOf, type QueryConfig } from './pool.ts';
 
@@ -89,13 +89,13 @@ let error: string | undefined;
 addEventListener('unhandledrejection', event => { event.preventDefault(); error ??= message(event.reason); });
 
 onmessage = async ({ data: { js, postgres: onPostgres } }: MessageEvent<Code>) => {
-  // `zapatos/db` in the reader's code becomes a module of this worker's own `db`: a worker cannot import a bare name
+  // `pgcast/db` in the reader's code becomes a module of this worker's own `db`: a worker cannot import a bare name
   const
     names = Object.keys(db).filter(name => name !== 'default'),
     shim = module(`const db = globalThis.pgcastDb;\nexport const { ${names.join(', ')} } = db;\n` +
       'export default db.default;'),
-    // the quote it had: a string that holds `from 'zapatos/db'` keeps its own quotes closed (a blob: URL has none)
-    code = js.replace(/(\bfrom\s*|\bimport\s*\(?\s*)(['"])zapatos\/db\2/g,
+    // the quote it had: a string that holds `from 'pgcast/db'` keeps its own quotes closed (a blob: URL has none)
+    code = js.replace(/(\bfrom\s*|\bimport\s*\(?\s*)(['"])pgcast\/db\2/g,
       (_, before, quote) => before + quote + shim + quote);
 
   try {

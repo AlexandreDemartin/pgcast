@@ -306,8 +306,8 @@ jobs:
         # --intent-to-add: a new file the generator writes (a custom type placeholder) shows in the diff too.
         run: |
           npm run docs:schema -- --queries
-          git add --intent-to-add zapatos
-          git diff --exit-code -- zapatos
+          git add --intent-to-add pgcast
+          git diff --exit-code -- pgcast
       - name: Each deprecation message of src/ has its CHANGELOG.md line, and no entry is written twice
         # check:agents runs them too; here they also cover a change to CHANGELOG.md alone
         run: node scripts/check-deprecations.mjs && node scripts/check-changelog-entries.mjs

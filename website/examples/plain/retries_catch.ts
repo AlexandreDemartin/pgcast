@@ -1,4 +1,4 @@
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 import type pg from 'pg';
 declare const pool: pg.Pool;
 const bookSeats = (txnClientOrPool: pg.Pool | db.TxnClientForSerializable,

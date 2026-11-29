@@ -1,10 +1,10 @@
 // @filename: examples/typed_sql_films.ts
-import * as db from 'zapatos/db';
-import type * as s from 'zapatos/schema';
+import * as db from 'pgcast/db';
+import type * as s from 'pgcast/schema';
 import type pg from 'pg';
 declare const pool: pg.Pool;
 // ---cut---
-import type { Row } from '../zapatos/queries';
+import type { Row } from '../pgcast/queries';
 
 function filmsByStudio(studioId: number) {
   return db.sql<s.films.SQL, Row<'films-by-studio'>[]>`SELECT title, tagline

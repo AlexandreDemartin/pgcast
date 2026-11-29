@@ -1,5 +1,5 @@
 // Copyright (C) 2026 Alexandre Demartin
-// Fails the docs build when an export of zapatos/db or zapatos/generate, or an option of either Config, has neither an
+// Fails the docs build when an export of pgcast/db or pgcast/generate, or an option of either Config, has neither an
 // entry in a Reference page nor a line in reference-pending.json (README.md § The reference). The names are read with
 // TypeScript from the built library's declarations, as a user's project resolves them. Run by `npm run docs:build`.
 import { existsSync, readFileSync } from 'node:fs';
@@ -11,7 +11,7 @@ import { outline } from './.vitepress/outline.ts';
 const
   pendingFile = 'reference-pending.json',
   options = { module: ts.ModuleKind.Preserve, moduleResolution: ts.ModuleResolutionKind.Bundler, types: [] },
-  [dbFile, generateFile] = ['zapatos/db', 'zapatos/generate'].map(name => {
+  [dbFile, generateFile] = ['pgcast/db', 'pgcast/generate'].map(name => {
     const { resolvedModule } = ts.resolveModuleName(name, fileURLToPath(import.meta.url), options, ts.sys);
     if (!resolvedModule) throw new Error(`Cannot resolve ${name}: run \`npm ci && npm run build\` at the root first`);
     return resolvedModule.resolvedFileName;

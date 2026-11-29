@@ -1,4 +1,4 @@
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 declare function test(name: string, fn: () => void): void;
 declare const assert: { deepEqual(actual: unknown, expected: unknown): void };
 // The function of « Test the query a function builds », which the build checks against that block

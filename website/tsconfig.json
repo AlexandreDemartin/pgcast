@@ -11,5 +11,5 @@
     "skipLibCheck": false,
     "types": []
   },
-  "include": ["zapatos", "examples", "first-query.d.ts"]
+  "include": ["pgcast", "examples", "zapatos-alias.d.ts"]
 }

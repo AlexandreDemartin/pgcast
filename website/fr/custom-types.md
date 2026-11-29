@@ -1,5 +1,5 @@
 ---
-english: 25e8fb2ccf8f
+english: 99e8d59d4209
 description: "Un type que le générateur ne sait pas traduire, comme point, et chaque domaine vous arrivent en placeholder dans zapatos/custom, que vous remplissez vous-même."
 ---
 
@@ -38,7 +38,7 @@ Les raccourcis renvoient chaque ligne en JSON, qui écrit un point comme Postgre
 
 ::: code-group
 
-<<< ../zapatos/custom/PgPoint.d.ts#module{ts} [src/zapatos/custom/PgPoint.d.ts]
+<<< ../pgcast/custom/PgPoint.d.ts#module{ts} [src/pgcast/custom/PgPoint.d.ts]
 
 :::
 
@@ -123,7 +123,7 @@ Un domaine a aussi son placeholder, qui contient le type `Selectable` de son typ
 
 ::: code-group
 
-<<< ../zapatos/custom/PgSeat_label.d.ts#module{ts} [src/zapatos/custom/PgSeat_label.d.ts]
+<<< ../pgcast/custom/PgSeat_label.d.ts#module{ts} [src/pgcast/custom/PgSeat_label.d.ts]
 
 :::
 

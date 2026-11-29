@@ -1,5 +1,5 @@
 // Copyright (C) 2026 Alexandre Demartin
-// Fails the docs build when the built zapatos/db, which the playground bundles, calls a static method of `Buffer` that
+// Fails the docs build when the built pgcast/db, which the playground bundles, calls a static method of `Buffer` that
 // the playground's stand-in (.vitepress/playground/globals.ts) lacks: `docs:examples` runs in Node, with the real
 // `Buffer`, so such a gap shows only on a Run in the browser (#898). TypeScript parses each file of `dist/db`, so that
 // `ArrayBuffer.isView`, a comment and a string are no call; only the stand-in's own statics count, as those it inherits
@@ -33,10 +33,10 @@ for (const file of readdirSync(dist).filter(file => file.endsWith('.js'))) {
 const missing = [...calls].filter(([name]) => !Object.hasOwn(standIn, name));
 if (missing.length > 0) {
   console.error(`The Buffer check failed: the playground's stand-in (.vitepress/playground/globals.ts) lacks a static ` +
-    `method that zapatos/db calls:\n  ${missing.map(([name, where]) => `Buffer.${name}, called in ${where.join(', ')}`)
+    `method that pgcast/db calls:\n  ${missing.map(([name, where]) => `Buffer.${name}, called in ${where.join(', ')}`)
       .join('\n  ')}`);
   process.exitCode = 1;
 } else {
-  console.log(`The playground's Buffer has the ${calls.size} static methods zapatos/db calls (${
+  console.log(`The playground's Buffer has the ${calls.size} static methods pgcast/db calls (${
     [...calls.keys()].sort().join(', ')}).`);
 }

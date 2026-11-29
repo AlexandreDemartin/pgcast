@@ -33,7 +33,7 @@ The shortcuts return each row as JSON, which writes a point as Postgres prints i
 
 ::: code-group
 
-<<< ./zapatos/custom/PgPoint.d.ts#module{ts} [src/zapatos/custom/PgPoint.d.ts]
+<<< ./pgcast/custom/PgPoint.d.ts#module{ts} [src/pgcast/custom/PgPoint.d.ts]
 
 :::
 
@@ -118,7 +118,7 @@ A domain gets a placeholder too, which holds its base type's `Selectable` type i
 
 ::: code-group
 
-<<< ./zapatos/custom/PgSeat_label.d.ts#module{ts} [src/zapatos/custom/PgSeat_label.d.ts]
+<<< ./pgcast/custom/PgSeat_label.d.ts#module{ts} [src/pgcast/custom/PgSeat_label.d.ts]
 
 :::
 

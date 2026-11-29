@@ -1,4 +1,4 @@
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 import type pg from 'pg';
 declare const pool: pg.Pool;  // at build, cast.data.ts passes a pool that records the query
 // Page 1 as the reader asks for it, run on a pool that gives back its rows, so that the build records only the next page
