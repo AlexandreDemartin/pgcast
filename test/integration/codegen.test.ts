@@ -2535,7 +2535,7 @@ export type cover = 'matt' | 'gloss';`);
       for (const name of read) writeFileSync(join(outDir, 'zapatos/custom', name + '.d.ts'), stringPlaceholder(name));
     };
 
-    it('is kept, and named by a note, once per run, in the order of the domains, when it is not what the run writes', async () => {
+    it('is kept, and named by a note, once per run, in the order of the domains, when it holds what Zapatos 6.6.1 and 7.x wrote', async () => {
       await writeStrings();
       const warnings = await run({});
       expect(notesOf(warnings)).toEqual([
@@ -2551,6 +2551,34 @@ export type cover = 'matt' | 'gloss';`);
       expect(await checkFiles({ ...unionsOnly, ...quiet, warningListener: s => checked.push(s), db: db(), outDir }))
         .toBe(true);
       expect(checked).toEqual(warnings);
+    });
+
+    // a CRLF checkout and a formatter's spacing leave it untouched; a quote style or a type is an edit
+    it('is noted whitespace aside, and not once edited: it is the user\'s', async () => {
+      await writeStrings();
+      const edit = (name: string, from: string, to: string) =>
+        writeFileSync(join(outDir, 'zapatos/custom', name + '.d.ts'), stringPlaceholder(name).replace(from, to));
+      edit('PgCover', `PgCover = string;`, `PgCover = import('zapatos/schema').cover;`);
+      edit('PgEdition', `PgEdition = string;`, `PgEdition = 'G';`);
+      edit('PgQuirk', `'zapatos/custom'`, `"zapatos/custom"`);
+      writeFileSync(join(outDir, 'zapatos/custom/PgShelf.d.ts'), stringPlaceholder('PgShelf').replace(/\n/g, '\r\n'));
+      writeFileSync(join(outDir, 'zapatos/custom/PgBook_format.d.ts'),
+        stringPlaceholder('PgBook_format').replace(`string;  //`, `string; //`).replace(/^  /gm, '    ') + '\n');
+      expect(notesOf(await run({}))).toEqual([
+        note('unions.book_format', 'book_format', 'PgBook_format'), note('unions.shelf', 'shelf', 'PgShelf'),
+      ]);
+    });
+
+    it('is noted under moduleNames \'pgcast\' when it holds what a release wrote there', async () => {
+      await run({ moduleNames: 'pgcast' });
+      const file = join(outDir, 'pgcast/custom/PgCover.d.ts');
+      writeFileSync(file, stringPlaceholder('PgCover').replace(`'zapatos/custom'`, `'pgcast/custom'`));
+      expect(notesOf(await run({ moduleNames: 'pgcast' }))).toEqual([`Note: unions.cover is typed by the values of its ` +
+        `CHECK as cover in pgcast/schema, but its placeholder ${file}, written before, still types its columns. To type ` +
+        `them by the database, delete it: the next run writes it naming the union.`]);
+      // the zapatos/custom text in a pgcast/custom folder is not what a release wrote there
+      writeFileSync(file, stringPlaceholder('PgCover'));
+      expect(notesOf(await run({ moduleNames: 'pgcast' }))).toEqual([]);
     });
 
     // 6.10.0 imported union_mark's namespace, and with it union_top's enum union_mark, under the placeholder's name
