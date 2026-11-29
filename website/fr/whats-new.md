@@ -1,10 +1,10 @@
 ---
-english: c0e339b3314a
+english: 5da67d2de49d
 ---
 
 # Nouveautés
 
-Ce que pgcast ajoute à Zapatos 6.6.1, une ligne par ajout : la version qui l’a apporté, et un lien vers l’entrée ou le guide qui l’explique. Ce qui a changé dans le comportement de Zapatos lui-même est [à la fin](#what-changed).
+Ce que pgcast ajoute à Zapatos 6.6.1, une ligne par ajout : la version qui l’a apporté, et un lien vers l’entrée ou le guide qui l’explique. Ce que la 8.0 gagne sur la 7.x est [mesuré vers la fin](#over-7), et ce qui a changé dans le comportement de Zapatos lui-même est [à la fin](#what-changed).
 {.lede}
 
 ## Requêtes et raccourcis {#queries-and-shortcuts}
@@ -80,6 +80,44 @@ L’outil est `@pgcast/typegen`, un paquet à part, avec ses propres versions, q
 | [Assistants IA](/fr/ai-assistant) : la doc en `llms.txt`, chaque page à copier, et un fichier de règles pour votre projet | 6.7.0 |
 | Des versions publiées depuis la CI, chacune avec une attestation de provenance npm qui la relie à son commit | 6.8.0 |
 | [Un signalement privé](/fr/security#report-a-flaw) d’une faille, et une politique de sécurité | 6.7.0 |
+
+## La 8.0 face à la 7.x {#over-7}
+
+Ce que la 8.0.0 gagne sur la 7.3.0 avec ses valeurs par défaut, les deux mesurées sur une même machine, dans une même session, sur une base locale : les temps varient selon la machine, les rapports se sont maintenus sur deux exécutions.
+
+### Vitesse {#over-7-speed}
+
+Ces gains viennent de deux changements de la 8.0 réunis : les [fonctions `json`](/fr/switching#from-8-0-shortcutsUseJson) et les [lignes au premier niveau](/fr/switching#from-8-0-topLevelSelectAsRows).
+
+<div class="stack">
+
+| Gain | 7.x (ses valeurs par défaut) | 8.0 |
+|---|---|---|
+| Un `select()` de 1000 studios, chacun avec un `lateral` de ses 20 films | 84 ms | environ 4× plus rapide, 21 ms |
+| 10 000 petites lignes, avec `columns` | 22 ms | de 1,5 à 2× plus rapide, 11 ms |
+| 10 000 lignes de 4,6 Ko | 861 ms | environ 3× plus rapide, 264 ms |
+| 2000 lignes de 115 Ko | échoue au-delà des 256 Mo de `jsonb_agg` (54000) | ses lignes, en 1,3 s |
+
+</div>
+
+Mesuré par [`bench:runtime`](https://github.com/AlexandreDemartin/pgcast/blob/master/scripts/bench-runtime.mjs), scénarios `lateral`, `columns`, `jsonb4k` et `jsonb115k`.
+
+### Types {#over-7-types}
+
+Les trois premiers gains viennent des [types de valeurs nommés par un alias](/fr/switching#from-8-0-valuesTypedAsAliases), le quatrième des [valeurs d’un domaine typées comme leur union](/fr/switching#from-8-0-domainsTypedAsUnions).
+
+<div class="stack">
+
+| Gain | 7.x (ses valeurs par défaut) | 8.0 |
+|---|---|---|
+| Un `schema.d.ts` plus petit | 178 Ko pour la fixture des tests, 6,2 Mo pour 280 tables | un quart de moins, 138 Ko et 4,6 Mo |
+| La mémoire de `tsc` sur ces 280 tables | de 237 à 283 Mo | environ un quart de moins, de 173 à 215 Mo, dans le même temps de vérification |
+| Le survol de `release_year` dans `s.films.Whereable` par un éditeur | `number \| db.Parameter<number> \| …`, cinq types écrits en entier | `db.WhereableValue<number>` ([Types de valeurs](/fr/value-types#WhereableValue)) |
+| Un domaine `certificate`, `CHECK (VALUE IN ('U', 'PG', '12', '15', '18'))` | `insert()` accepte `certificate: '12A'` | le refuse (TS2769), accepte `'PG'` |
+
+</div>
+
+Vérifié par les fichiers générés, [`bench:types:large`](https://github.com/AlexandreDemartin/pgcast/blob/master/scripts/bench-types-large.mjs), et `tsc` sur le schéma de la doc et l’[exemple du générateur](/fr/generator#generate.domainsTypedAsUnions).
 
 ## Ce qui a changé {#what-changed}
 
