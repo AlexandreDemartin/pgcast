@@ -1,6 +1,6 @@
 ---
 name: codegen-output
-description: 'Changing the codegen output (src/generate): fixture snapshots, opt-in, version canary, justified diff, zapatos/* strings. USE FOR: pg_catalog introspection, a new generated type or constant, a codegen config option, --check, --watch, tools/typegen. DO NOT USE FOR: runtime types of src/db (type-tests), API compat (backward-compat).'
+description: 'Changing the codegen output (src/generate): fixture snapshots, opt-in, version canary, justified diff, module names. USE FOR: pg_catalog introspection, a new generated type or constant, a codegen config option, --check, --watch, tools/typegen. DO NOT USE FOR: runtime types of src/db (type-tests), API compat (backward-compat).'
 ---
 
 # Codegen output
@@ -20,5 +20,5 @@ Before changing the typed SQL tool, `tools/typegen` (decision 012): [reference.m
 - **The generated output compiles**: `npm run typecheck` compiles the fixture's output; a claim about it is replayed with `skipLibCheck` both ways and with 6.6.1's placeholders on disk; parsing and compiling are two checks. A fix to one mode (a plain run, `--check`, `--watch`) greps the others for the same code path ([reference.md](reference.md) § Compiling the output).
 - **The docs schema follows**: after the root `npm run build`, `cd website && npm run docs:schema`, and commit what changes in `website/zapatos/`; the `docs` job fails on a stale one.
 - **Canary**: an incompatible change of format increments `SchemaVersionCanary` (`src/db/canary.ts` and `src/generate/tsOutput.ts`): a stop point.
-- **`zapatos/*` strings** unchanged (note 002).
+- **Module names**: `pgcast/*` by default from 8.0, `zapatos/*` under `moduleNames: 'zapatos'`, byte for byte as 7.x; their strings and the ambient `zapatos/schema` of `src/db` unchanged (note 002).
 - **Comments**: a `COMMENT ON` text goes into a JSDoc; `*/` is neutralised in the whole string by one quoting helper per kind of string (`src/generate/quote.ts`), line ends first; what TypeScript reads is checked with its own parser, and any doubt keeps master's layout ([reference.md](reference.md) § Comments).
