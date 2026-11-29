@@ -1,5 +1,5 @@
 ---
-english: 15ea7fa9559a
+english: 41bd429434ed
 ---
 
 # SQL typé
@@ -41,7 +41,7 @@ Les étapes 3 et 4 lancent alors cette commande, avec `--check` pour l’étape 
 
 ## 2. Nommer la requête {#name-the-query}
 
-Importez `Row` depuis le fichier que l’outil va générer. Donnez un nom littéral à la requête dans le second argument de type de `db.sql`. Ici, `Row<'films-by-studio'>` décrit un film et `[]` indique que `.run(pool)` renvoie un tableau de ces films.
+Importez `Row` depuis le fichier que l’outil va générer, avec son suffixe `.js` : il se résout dans un projet CommonJS comme dans un module ES, et un module ES (`"type": "module"` avec `node16` ou `nodenext`) l’exige. À partir de la 0.2.2, un import de ce fichier qui ne se résout pas arrête l’outil avec le code 1, et le fichier reste tel quel. Donnez un nom littéral à la requête dans le second argument de type de `db.sql`. Ici, `Row<'films-by-studio'>` décrit un film et `[]` indique que `.run(pool)` renvoie un tableau de ces films.
 
 <CastPanel example="typed_sql_films">
 

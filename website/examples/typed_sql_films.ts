@@ -4,7 +4,7 @@ import type * as s from 'pgcast/schema';
 import type pg from 'pg';
 declare const pool: pg.Pool;
 // ---cut---
-import type { Row } from '../pgcast/queries';
+import type { Row } from '../pgcast/queries.js';
 
 function filmsByStudio(studioId: number) {
   return db.sql<s.films.SQL, Row<'films-by-studio'>[]>`SELECT title, tagline

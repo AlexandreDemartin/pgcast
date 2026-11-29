@@ -37,7 +37,7 @@ Steps 3 and 4 then run this command, with `--check` for step 4. CI installs the 
 
 ## 2. Name the query {#name-the-query}
 
-Import `Row` from the file the tool will generate. Put a literal query name in the second type argument of `db.sql`. Here `Row<'films-by-studio'>` describes one film, and `[]` gives the result of `.run(pool)` its array type.
+Import `Row` from the file the tool will generate, with its `.js` suffix: it resolves in CommonJS and ES module projects alike, and an ES module project (`"type": "module"` with `node16` or `nodenext`) needs it. From 0.2.2, an import of that file that does not resolve stops the tool with exit 1, and the file stays as it was. Put a literal query name in the second type argument of `db.sql`. Here `Row<'films-by-studio'>` describes one film, and `[]` gives the result of `.run(pool)` its array type.
 
 <CastPanel example="typed_sql_films">
 
