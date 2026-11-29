@@ -6,6 +6,10 @@ pgcast is forked from [Zapatos 6.6.1](https://github.com/jawj/zapatos/tree/v6.6.
 
 ## [Unreleased]
 
+### Fixed
+
+- An enum named as a type the generator declares in its scope, an aggregate of its schema (`Table`, `Selectable` … `AllTablesAndViews`) or, at the top level, a fixed one (`Schema`, `SelectableForTable` …), is left out of the enums, with a note, and its columns typed by its labels through its placeholder, where both were declared, which failed to compile (TS2300) and under `skipLibCheck` lost one of the two, since Zapatos 6.6.1; one named `Date`, `Buffer` or `Pick` keeps its output, with a note where its scope names that global type ([Generator](https://pgcast.dev/generator#generate.warningListener)).
+
 ## [8.0.0] - 2026-11-29
 
 ### Changed
