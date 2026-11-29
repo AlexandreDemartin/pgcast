@@ -5,9 +5,10 @@
 // guides hold and quote. No database: generate(), check(), tsForConfig() and the CLI are in integration/codegen.
 
 import { readFileSync } from 'node:fs';
+import { inspect } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import { finaliseConfig } from '../../src/generate/config';
-import { refuseRemovedOptions } from '../../src/generate/removedOptions';
+import { refuseRemovedOptions, removedOptionRefused } from '../../src/generate/removedOptions';
 
 // [key, the value 8.0 keeps, how it is written in the message, values refused]
 const removed: [string, unknown, string, unknown[]][] = [
@@ -49,6 +50,15 @@ describe.each(removed)('%s', (key, kept, written, refused) => {
     expect(page.split('\n').filter(line => line.startsWith('### ') && line.endsWith(` {#from-8-0-${key}}`))).toHaveLength(1);
     expect(page).toContain(messageOf(key, written));
   });
+});
+
+it('marks its error for the CLI with a key that a script logging it does not see', () => {
+  let error: any;
+  try { refuseRemovedOptions({ rejectOnQueryError: false }); } catch (e) { error = e; }
+  expect(error[removedOptionRefused]).toBe(true);
+  expect(Object.keys(error)).toEqual([]);
+  expect(Object.getOwnPropertySymbols({ ...error })).toEqual([]);
+  expect(inspect(error)).not.toContain('removedOptionRefused');
 });
 
 it('lets a key that was never an option through', () => {
