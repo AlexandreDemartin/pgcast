@@ -10,6 +10,7 @@ import type { Parameter, ParentColumn, SQLFragment } from './core';
 // carried by copy(), whatever runResultTransform the query runs.
 export const jsonResult = Symbol('jsonResult');
 export const aggregateResultTransform = Symbol('aggregateResultTransform');
+export const aggregatePreparedName = Symbol('aggregatePreparedName');
 
 // no longer used in src/db (core.ts and shortcuts.ts declare their own), and kept: the declarations a package emitted
 // under node10 resolution, against Zapatos 6.6.1 or against pgcast before #578, name it as `zapatos/dist/db/utils`

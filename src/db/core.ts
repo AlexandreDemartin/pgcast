@@ -7,7 +7,7 @@ Released under the MIT licence: see LICENCE file
 import type * as pg from 'pg';
 
 import { getConfig, SQLQuery } from './config';
-import { aggregateResultTransform, builtinName, identifier, isBuiltin, isKeylessBuiltin, isPOJO, isRefusedBuffer, jsonResult, space } from './utils';
+import { aggregatePreparedName, aggregateResultTransform, builtinName, identifier, isBuiltin, isKeylessBuiltin, isPOJO, isRefusedBuffer, jsonResult, space } from './utils';
 
 import type {
   Updatable,
@@ -385,6 +385,10 @@ export function sql<
 
 let preparedNameSeq = 0;
 const nextPreparedName = () => `_zapatos_prepared_${preparedNameSeq++}`;
+const nextPreparedNameBut = (name: string) => {
+  const next = nextPreparedName();
+  return next === name ? nextPreparedName() : next;  // an explicit name can match the sequence
+};
 
 // one or more double-quoted identifiers joined by `.`, as Postgres lexes them: `"a"`, `"a"."b"`, `"a""b"`;
 // whitespace may surround a dot, as in the aggregate rule of shortcuts.ts, but a comment may not
@@ -457,6 +461,7 @@ export class SQLFragment<RunResult = pg.QueryResult['rows'], Constraint = never>
 
   // A top-level select runs its rows query. Its shallow copy runs the nested aggregate.
   protected [aggregateResultTransform]?: (qr: pg.QueryResult) => any;
+  protected [aggregatePreparedName]?: string;  // set by prepared(): the name its copies share
 
   protected [jsonResult]?: boolean;  // set by select(): its result is json
 
@@ -472,7 +477,8 @@ export class SQLFragment<RunResult = pg.QueryResult['rows'], Constraint = never>
 
   /**
    * Performs a shallow copy of this SQLFragment, optionally overriding some of its properties.
-   * A select's copy uses the aggregate transform. If the select is prepared, its copy gets a separate name.
+   * A select's copy uses the aggregate transform. If the select is prepared, its copies share a separate name,
+   * drawn by `prepared()`, and a copy given other `literals`, `expressions` or `parentTable` draws its own.
    * Other copies keep the original transform and name.
    * It compiles as the fragment does nested in another: a copy of `select()` compiles its aggregate.
    * @param override The properties to override
@@ -496,8 +502,10 @@ export class SQLFragment<RunResult = pg.QueryResult['rows'], Constraint = never>
       parenthesisedInExtras: this.parenthesisedInExtras
     }, overrideRest);
     if (this[aggregateResultTransform] && copy.preparedName != null && !('preparedName' in overrideRest)) {
-      const name = nextPreparedName();
-      copy.preparedName = name === copy.preparedName ? nextPreparedName() : name;  // an explicit name can match the sequence
+      // one text, one name: a copy in a request path prepares one statement per connection, not one per call
+      const sameText = literals === this.literals && expressions === this.expressions && copy.parentTable === this.parentTable;
+      copy.preparedName = sameText && this[aggregatePreparedName] !== undefined && this[aggregatePreparedName] !== copy.preparedName ?
+        this[aggregatePreparedName] : nextPreparedNameBut(copy.preparedName);
     }
     return copy;
   }
@@ -510,6 +518,7 @@ export class SQLFragment<RunResult = pg.QueryResult['rows'], Constraint = never>
    */
   prepared = (name = nextPreparedName()) => {
     this.preparedName = name;
+    if (this[aggregateResultTransform]) this[aggregatePreparedName] = nextPreparedNameBut(name);
     return this;
   };
 
