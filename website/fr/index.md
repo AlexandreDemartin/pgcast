@@ -1,5 +1,5 @@
 ---
-english: 963c1dba5f95
+english: c61732725d97
 layout: home
 markdownStyles: false
 title: Le Postgres que vous connaissez, avec toute la puissance de TypeScript
@@ -21,7 +21,7 @@ Pas d’ORM, pas de modèles, pas d’état caché : vous gardez la main.
 
 </div>
 
-<InstallLine :commands="['npm install pgcast@npm:@pgcast/pgcast', 'pnpm add pgcast@npm:@pgcast/pgcast', 'yarn add pgcast@npm:@pgcast/pgcast@^7', 'bun add pgcast@npm:@pgcast/pgcast@^7']" />
+<InstallLine :commands="['npm install pgcast@npm:@pgcast/pgcast', 'pnpm add pgcast@npm:@pgcast/pgcast', 'yarn add pgcast@npm:@pgcast/pgcast@^8', 'bun add pgcast@npm:@pgcast/pgcast@^8']" />
 </section>
 
 <CastPanel example="home">

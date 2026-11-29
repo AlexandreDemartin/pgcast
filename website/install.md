@@ -73,22 +73,22 @@ pnpm add pgcast@npm:@pgcast/pgcast pg
 ```
 
 ```sh [yarn]
-yarn add pgcast@npm:@pgcast/pgcast@^7 pg
+yarn add pgcast@npm:@pgcast/pgcast@^8 pg
 ```
 
 ```sh [bun]
-bun add pgcast@npm:@pgcast/pgcast@^7 pg
+bun add pgcast@npm:@pgcast/pgcast@^8 pg
 ```
 
 :::
 
 Then set `"moduleNames": "pgcast"` in `pgcastconfig.json`, the generator's config file ([The CLI](/generator#cli)), and import `pgcast/db` and `pgcast/schema` ([`moduleNames`](/generator#generate.moduleNames)).
 
-The `^7` range selects pgcast 7.x. Yarn 2 and later require a range in an alias. Yarn 1 and Bun before 1.4 only save a range if you specify one.
+The `^8` range selects pgcast 8.x. Yarn 2 and later require a range in an alias. Yarn 1 and Bun before 1.4 only save a range if you specify one.
 
 ### Under the `zapatos` alias
 
-Starting from Zapatos 6.6.1? Use the [commands pinned to 6.x](/switching#swap-the-package) to see its migration warnings. Already on pgcast 6.x? Follow the [7.0 migration guide](/switching#from-7-0).
+Starting from Zapatos 6.6.1? Use the [commands pinned to 6.x](/switching#swap-the-package) to see its migration warnings. Already on pgcast 6.x? Follow the [7.0 migration guide](/switching#from-7-0); on 7.x, the [8.0 migration](/switching#from-8-0).
 
 ::: tip Why the alias
 Your imports and the generated schema name the package by its folder in `node_modules`: `pgcast/db` or `zapatos/db`. Installed as plain `@pgcast/pgcast`, it lands in `node_modules/@pgcast/pgcast`, where neither resolves. The alias names the folder, and `moduleNames` must match it ([decision 002](https://github.com/AlexandreDemartin/pgcast/blob/master/docs/decisions/002-module-names.md)).

@@ -65,7 +65,7 @@ The SQL of each row is what the built library compiles, on the docs schema; `…
 From 8.0.0, each row and the array are built with `json` functions, which keep the text as Postgres writes it, where `jsonb` parses and sorts it: on 1000 studios with a `lateral` of 20 films each, a third of the time ([Performance](/performance#when-the-json-costs), [decision 018](https://github.com/AlexandreDemartin/pgcast/blob/master/docs/decisions/018-json-output.md)). Through 7.x, they were `jsonb` unless [`shortcutsUseJson`](/runtime-config#Config.shortcutsUseJson) was set ([8.0 migration](/switching#from-8-0-shortcutsUseJson)).
 
 - A row's keys come in the order of `columns`, else the table's, then `extras`, then the `lateral` keys.
-- A nested result is `json`: a `jsonb` function or operator over it, or anything that compares or sorts it, fails with 42883, where its cast, `::jsonb`, or a field, `->>`, works ([8.0 migration](/switching#from-8-0-shortcutsUseJson)).
+- A nested result is `json`: a `jsonb` function or operator over it, or anything that compares or sorts it, fails with 42883, where its cast, `::jsonb`, or a field, `->>`, works ([8.0 migration](/switching#from-8-0-shortcutsUseJson)), but its cast leaves a `groupBy` beside a nested `lateral` failing ([Filter, sort and group by a lateral](/lateral#filter-sort-and-group-by-a-lateral)).
 
 | Option | SQL |
 |---|---|
@@ -318,7 +318,7 @@ CLOSE pgcast_cursor_1
 COMMIT
 ```
 
-- By default, a passed-through `min()` of a `date` is typed as `Date | null` per row. For a matching finite date, the default parser gives a `Date`.
+- A passed-through `min()` of a `date` is typed as `Date | null` per row. For a matching finite date, the default parser gives a `Date`.
 - A `lateral` passed through and typed `number` does not compile: `count()`, `sum()` or `avg()`, alone or in a union, `cond ? count() : select()`. The error is TS2322 on `lateral`, `… is not assignable to type 'undefined'.` A `sql` template typed `number` is refused with them, as its type cannot be told from theirs. Use a key for an [ungrouped count](#lateral), as in `` db.selectRows('studios', db.all, { lateral: { films: db.count('films', { studio_id: db.parent('id') }) } }) ``<!-- tsc -->. A count subquery that returns no row gives JSON `null` under that key. A `lateral` whose type is a type parameter, an object of subqueries included, or a fragment typed by an unconstrained one, `db.SQLFragment<R>`, does not compile either: `function f<L extends db.SQLFragmentMap>(l: L) { return db.selectRows('studios', db.all, { lateral: l }); }` gives TS2345. The forwarder can call `select()` or cast the map with `l as db.SQLFragmentMap`. For a `db.SQLFragment<R>`, use `l as db.SQLFragment<any>` (the map cast gives TS2352).
 - A `lock` locks each row as its batch is fetched, not before.
 - Nested, it is a set of rows, not one value. A `sql` template takes it, `` db.sql`SELECT count(*) FROM (${db.selectRows('films', db.all)}) AS f` ``<!-- tsc -->, and so do [`withCTEs()`](/sql-template#withCTEs) and `cursor()`. As a `lateral`, an `extras` value, a `where` or the Whereable value of a typed column, it does not compile: its type, a [`RowsQuery`](#RowsQuery), says so. Its type takes it as `order.by`, and as the Whereable value of a column typed `any`, where Postgres refuses it. Past the type, from JavaScript, a `lateral` key repeats the parent row once per row, and an `extras` value gets 21000 from Postgres.
