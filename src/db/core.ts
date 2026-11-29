@@ -567,8 +567,8 @@ export class SQLFragment<RunResult = pg.QueryResult['rows'], Constraint = never>
    */
   compile = (result?: SQLQuery, parentTable?: string, currentColumn?: Column) => {
     // a name stands for one text, and a nested fragment's text is not the outer query's (#1010)
-    const alone = result === undefined;
-    result ??= { text: '', values: [] };
+    const alone = result == null;
+    if (result == null) result = { text: '', values: [] };
     if (this.parentTable) parentTable = this.parentTable;
 
     if (this.noop) result.text += "/* marked no-op: won't hit DB unless forced -> */ ";
