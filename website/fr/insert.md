@@ -1,5 +1,5 @@
 ---
-english: b35405f412e2
+english: 781ef670b1d7
 ---
 
 # Écritures

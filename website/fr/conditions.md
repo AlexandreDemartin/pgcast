@@ -1,5 +1,5 @@
 ---
-english: 7dea4c866572
+english: 8204ed0f825d
 description: "db.conditions regroupe les tests, comparaisons et opérateurs à donner comme valeur d’une clé d’un Whereable, chacun avec le SQL qu’il écrit et ses valeurs."
 ---
 

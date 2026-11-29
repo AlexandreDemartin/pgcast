@@ -1,5 +1,5 @@
 ---
-english: daa884f93b37
+english: 610db3af2682
 description: "Un type que le générateur ne sait pas traduire, comme point, et chaque domaine vous arrivent en placeholder dans pgcast/custom, que vous remplissez vous-même."
 ---
 

@@ -1,5 +1,5 @@
 ---
-english: 50de90bdaea8
+english: d75845891426
 description: "Ce que pgcast/db vous laisse régler à l’exécution : setConfig(), chaque option de Config et les écouteurs, puis les opt-ins que la 8.0 retire."
 ---
 

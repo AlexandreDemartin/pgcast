@@ -1,5 +1,5 @@
 ---
-english: 49018fd5d83b
+english: 8f521cc9a01d
 description: "Donnez à un assistant qui écrit vos requêtes cette doc, votre schéma généré et un court fichier de règles, pour qu’il les écrive à la manière de pgcast."
 ---
 
