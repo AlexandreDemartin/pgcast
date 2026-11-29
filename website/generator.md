@@ -25,7 +25,7 @@ The same program under two names: `pgcast`, and `zapatos`, as in Zapatos 6.6.1. 
 - An unrecognised flag starting with `--` in `config`'s place stops it with code 1 before it reads the config. From 6.12.0, it prints `Unknown flag --chek: the flags are --check, --help and -h` and the usage, on stderr; from 6.8.0, Node printed `Unknown flag --chek: the only flag is --check, beside the JSON argument` and its stack. Zapatos 6.6.1 read each of these, `-h` too, as the JSON argument, which failed.
 - After `config`, the CLI ignores unrecognised `--` flags and `--help`, as in Zapatos 6.6.1. It emits a [note](#generate.warningListener) for each. A misspelt `npx pgcast '{}' --chek` generates.
 - Of the other arguments, the first is `config`; any later one is ignored.
-- Paths are relative to the folder you run it in: `outDir`, and so the `zapatos` folder.
+- Paths are relative to the folder you run it in: `outDir`, and so the `pgcast` folder.
 
 ::: code-group
 
@@ -152,7 +152,7 @@ The everyday settings:
 | Option | Default | What it sets |
 |---|---|---|
 | [`db`](#generate.db) | none: `pg`'s own defaults | the connection |
-| [`outDir`](#generate.outDir) | `"."` | where the `zapatos` folder goes |
+| [`outDir`](#generate.outDir) | `"."` | where the `pgcast` folder goes |
 | [`outExt`](#generate.outExt) | `".d.ts"` | the extension of every file written |
 | [`schemas`](#generate.schemas) | `{ "public": { "include": "*", "exclude": [] } }` | the schemas, and the relations of each |
 | [`unprefixedSchema`](#generate.unprefixedSchema) | `"public"` | the schema whose names need no prefix |
