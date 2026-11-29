@@ -1,10 +1,10 @@
 ---
-description: "Why pgcast's version numbers carry on from Zapatos's, when a fix may change what your code gets back, and what a PGCAST_DEP00n warning asks of you."
+description: "pgcast's versions carry on from Zapatos's: what a patch, a minor and a major may change, 8.0's one behaviour per option, and the PGCAST_DEP00n warnings."
 ---
 
 # Versions
 
-Why pgcast's version numbers carry on from Zapatos's, how it decides whether a fix may change what your code gets back, and what a `PGCAST_DEP00n` warning is asking of you.
+Why pgcast's version numbers carry on from Zapatos's, what a patch, a minor and a major may change, why 8.0 keeps one behaviour per option, and what a `PGCAST_DEP00n` warning is asking of you.
 {.lede}
 
 ## Carrying on from 6.6.1
@@ -17,13 +17,26 @@ The numbers follow [SemVer](https://semver.org/), read from the side of a projec
 
 - A patch fixes: 6.6.2 closes the security holes that pgcast's characterisation of 6.6.1 found.
 - A minor adds: 6.7.0 brings the opt-ins below, with fixes and new features.
-- Only a major may change a result that working code can rely on, so a range such as `^6.6.2` never brings one of those.
+- A patch or a minor keeps what working code relies on, bar decision 003's [fixes](#four-answers-to-a-surprise): a range such as `^6.6.2` never brings a major.
+- A major may change a behaviour, SQL text or types, when that buys better performance or typing, with a migration guide in English and French: [7.0's](/switching#from-7-0), and from 8.0.0 [8.0's](/switching#from-8-0) ([decision 019](https://github.com/AlexandreDemartin/pgcast/blob/master/docs/decisions/019-one-behaviour.md)).
+- Every version keeps the types derived from the database, and the `zapatos/*` module names. 6.x stays a drop-in for Zapatos 6.6.1.
 
 Each release, its security fixes included: the [changelog](/changelog); the latest: [`@pgcast/pgcast` on npm](https://www.npmjs.com/package/@pgcast/pgcast).
 
 Zapatos broke things in its majors too, each at once: 1.0 renamed the transaction types, 2.0 made the last argument of `upsert()` an options object, 6.0 put the schema in the names of tables and enums outside `public`. Each came with notes on what to rewrite.
 
-For the temporary opt-ins, 6.x warns, 7.0 changes the default and 8.0 removes the old behaviour. The [7.0 guide](/switching#from-7-0) also covers changes without a 6.x warning.
+For the temporary opt-ins, 6.x warns, 7.0 changes the default and 8.0 removes the old behaviour ([One behaviour per option](#one-behaviour-per-option)). The [7.0 guide](/switching#from-7-0) also covers changes without a 6.x warning.
+
+## One behaviour per option
+
+From 8.0.0, each option that chose between two behaviours of pgcast is removed, and the better one stays alone: the cheapest SQL for the same result, then the type closest to what the database states, then the result that matches the function's name, type and docs ([decision 019](https://github.com/AlexandreDemartin/pgcast/blob/master/docs/decisions/019-one-behaviour.md)). No opt-in stays for good.
+
+- **What stays**: what the database cannot state, the listeners, and Zapatos 6.6.1's own keys.
+  - [At run time](/runtime-config#Config): the retries, `transactionAttemptsMax` and `transactionRetryDelay`; how arrays and objects are sent, `castArrayParamsToJson` and `castObjectParamsToJson`; the listeners.
+  - [In the generator](/generator#options): where and what to generate, `db`, `outDir`, `outExt`, `schemas`, `unprefixedSchema`, `columnOptions`, `customTypesTransform` and `schemaJSDoc`; the folder pgcast is installed in, `moduleNames`; how your app parses what `pg` returns, `customJSONParsingForLargeNumbers`, `enumArraysTypedAsText` and `intervalsTypedAsObjects`; the listeners.
+- **An addition** that changes nothing while off stays off by default: [`constraintNames`](/generator#generate.constraintNames) adds a type and changes none.
+- **A removed key fails loudly**: an object literal that sets it does not compile (TS2353). Given anyway, `setConfig()` throws, and `generate()`, `check()` and the CLI reject before any query, unless its value is the one 8.0 always behaves as, `null` or `undefined`. Each has its [8.0 migration](/switching#from-8-0).
+- **A new option** that switches between two behaviours of pgcast names its exit, the sole behaviour at the next major, or it is refused.
 
 ## Four answers to a surprise
 
@@ -36,7 +49,7 @@ About half of them can't be fixed without changing a result that is valid today 
 | Class | When | What changes for you | Example |
 |---|---|---|---|
 | Fix | Postgres or the type already refused it, or it contradicts the function's name; every security hole | at once; the changelog lists each result that changes | [`not()`](/conditions#conditions.not) negates its whole condition: `` not(sql`a OR b`) `` gave `(NOT a OR b)`, which Postgres reads `(NOT a) OR b` |
-| Opt-in | the result is valid, and code may rely on it | nothing until you opt in; the old behaviour warns | an `undefined` value sent as `NULL` in 6.x, until [`undefinedMeansMissing`](/runtime-config#Config.undefinedMeansMissing) makes it a missing key |
+| Opt-in | the result is valid, and code may rely on it | nothing until you opt in; the old behaviour warns; from 8.0.0, the [only behaviour](#one-behaviour-per-option) | an `undefined` value sent as `NULL` in 6.x, until [`undefinedMeansMissing`](/runtime-config#Config.undefinedMeansMissing) makes it a missing key |
 | Document | Postgres does it, it is meant, or the type can't see a value known only at run time | nothing; the docs say so | [`isNotIn()`](/conditions#conditions.isNotIn) with a `NULL` in its list matches no row: that is how Postgres reads `NOT IN` |
 | Leave | [the report](https://github.com/AlexandreDemartin/pgcast/blob/master/docs/CHARACTERISATION-REPORT.md) gives the reason: the type protects, the case is rare, or a fix would need a guess | nothing | an `int[][]` column is typed `number[]`: Postgres doesn't enforce the dimensions, and stores one, two or three in it alike |
 
@@ -62,7 +75,7 @@ In 6.x the new reading arrives as an option, off by default, and the old one war
 
 The pattern is borrowed: Node's own deprecation cycle (documented, then a warning at run time, then removed in a major), React Router's future flags, and TypeScript's `--strict` family, one option per safer behaviour.
 
-The cost is a few more keys in [`Config`](/runtime-config#Config), and two paths in the code until 8.0. Each key is optional, so a `Config` written for Zapatos 6.6.1 still compiles.
+The cost is a few more keys in [`Config`](/runtime-config#Config), and two paths in the code until 8.0. Each key is optional, so a `Config` written for Zapatos 6.6.1 still compiles. From 8.0.0, the keys are gone, and each new reading is the only one ([One behaviour per option](#one-behaviour-per-option)).
 
 ## Reading a warning
 
@@ -115,9 +128,7 @@ From 6.7 until 7.0, with `rejectOnQueryError` omitted or set to `null` in JSON, 
 
 [`shortcutsUseJson`](/runtime-config#Config.shortcutsUseJson), from 7.3.0, builds the JSON of `select()` and its kin, and of the writes' `RETURNING`, with `json` functions, with the same values but for a row's key order and a nested result's type. It never warns, and 8.0 removes the key and keeps `json` alone ([8.0 migration](/switching#from-8-0-shortcutsUseJson)).
 
-In 8.0 each option keeps one behaviour, the better one ([decision 019](https://github.com/AlexandreDemartin/pgcast/blob/master/docs/decisions/019-one-behaviour.md)).
-
 ## Further reading
 
 - The entries this page talks about: [`Config.upsertRequiresSameKeys`](/runtime-config#Config.upsertRequiresSameKeys), [`Config.undefinedMeansMissing`](/runtime-config#Config.undefinedMeansMissing), [`Config.transactionRequiresCommit`](/runtime-config#Config.transactionRequiresCommit), [`Config.transactionRequiresIdleClient`](/runtime-config#Config.transactionRequiresIdleClient), [`Config.transactionRequiresSatisfyingLevel`](/runtime-config#Config.transactionRequiresSatisfyingLevel), [`Config.selectExactlyOneChecksForSecondRow`](/runtime-config#Config.selectExactlyOneChecksForSecondRow), [`Config.aggregatesTypedByColumn`](/runtime-config#Config.aggregatesTypedByColumn), [Opt-ins and warnings](/runtime-config#opt-ins-and-warnings), [`typeEnumsAcrossSchemas`](/generator#generate.typeEnumsAcrossSchemas), [`enumOrder`](/generator#generate.enumOrder), [`rejectOnQueryError`](/generator#generate.rejectOnQueryError), [`uniqueIndexConstraintsOnly`](/generator#generate.uniqueIndexConstraintsOnly), [`domainsTypedByContext`](/generator#generate.domainsTypedByContext), [`enumArraysTypedAsText`](/generator#generate.enumArraysTypedAsText), [`intervalsTypedAsObjects`](/generator#generate.intervalsTypedAsObjects), [`domainsTypedAsUnions`](/generator#generate.domainsTypedAsUnions), [`valuesTypedAsAliases`](/generator#generate.valuesTypedAsAliases), [`Config.topLevelSelectAsRows`](/runtime-config#Config.topLevelSelectAsRows), [An `undefined` value](/insert#undefined-values), [`conditions.not()`](/conditions#conditions.not), [`conditions.isNotIn()`](/conditions#conditions.isNotIn), [`selectExactlyOne()`](/select#selectExactlyOne), [`SchemaVersionCanary`](/generated-files#SchemaVersionCanary).
-- The decision behind it: [decision 003](https://github.com/AlexandreDemartin/pgcast/blob/master/docs/decisions/003-fixes-and-deprecation.md), and every change by version in the [changelog](/changelog).
+- The decisions behind it: [decision 003](https://github.com/AlexandreDemartin/pgcast/blob/master/docs/decisions/003-fixes-and-deprecation.md) for 6.x and 7.x, [decision 019](https://github.com/AlexandreDemartin/pgcast/blob/master/docs/decisions/019-one-behaviour.md) from 8.0.0, and every change by version in the [changelog](/changelog).

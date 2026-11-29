@@ -1,6 +1,6 @@
 # Configuration
 
-What `zapatos/db` lets you set while your code runs: `setConfig()` and each option of `Config`, the listeners, the opt-ins and their warning codes.
+What `zapatos/db` lets you set while your code runs: `setConfig()`, each option of `Config` and the listeners. From 8.0.0, `Config` has no opt-in: those of 6.x and 7.x, and their warning codes, stay here for the migration.
 {.lede}
 
 ## `setConfig()` {#setConfig}
@@ -76,6 +76,8 @@ interface Config {
 ```
 
 The key pgcast adds, `transactionEventListener`, is optional, so a `Config` written for Zapatos 6.6.1 still compiles.
+
+From 8.0.0, these are all its keys: the app's retries and how it sends arrays and objects, which pgcast cannot read from the database, and the listeners. The keys below from `upsertRequiresSameKeys` to `topLevelSelectAsRows` chose between two behaviours through 7.x; 8.0 removes each, with its [migration](/switching#from-8-0) ([One behaviour per option](/versions#one-behaviour-per-option)).
 
 <div class="stack">
 
@@ -397,6 +399,8 @@ From 6.12.0. What [`transactionEventListener`](#Config.transactionEventListener)
 - `type` narrows the event: `event.delayMs` compiles only after `event.type === 'rollback'`.
 
 ## Opt-ins and warnings
+
+From 8.0.0, neither `Config` nor the generator has an opt-in, bar the generator's addition [`constraintNames`](/generator#generate.constraintNames), off by default. 8.0 removes the opt-ins below, bar `enumArraysTypedAsText` and `intervalsTypedAsObjects`, which say how your `pg` parses, and keeps the better behaviour of each alone ([One behaviour per option](/versions#one-behaviour-per-option)).
 
 In 6.x, [`undefinedMeansMissing`](#Config.undefinedMeansMissing), [`upsertRequiresSameKeys`](#Config.upsertRequiresSameKeys), [`transactionRequiresCommit`](#Config.transactionRequiresCommit), [`aggregatesTypedByColumn`](#Config.aggregatesTypedByColumn), [`transactionRequiresIdleClient`](#Config.transactionRequiresIdleClient) and [`transactionRequiresSatisfyingLevel`](#Config.transactionRequiresSatisfyingLevel) were opt-ins whose old behaviour triggered warnings. In 7.0, all six are on by default and none warns. An explicit `false` keeps the old behaviour without warnings through 7.x; 8.0 removes all six, and always behaves as `true` (see [Versions](/versions) and the [7.0 migration](/switching#from-7-0)).
 
