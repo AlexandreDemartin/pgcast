@@ -1463,9 +1463,9 @@ const sentName = (quoted: string) => Buffer.from(quoted.slice(1, -1).replace(/""
  * `lateral` key is: its `"` doubled, but a `""` escaped by hand kept as written
  * (`a""b` and `a"b` both give `"a""b"`), never split on `.`. Around another
  * `withCTEs()`, one `WITH`: these CTEs, then its own, then its main query. Two
- * keys that Postgres reads as one name, equal once quoted or in the first 63
- * bytes it keeps (in UTF-8), at one level or at both, throw as the query
- * compiles.
+ * keys that Postgres reads as one name, equal once quoted or in their first 63
+ * characters, at one level or at both, throw as the query compiles; two equal
+ * only in the 63 bytes Postgres keeps in one encoding are left to Postgres.
  *
  * The result is a copy of `query`: it resolves to what `query` does, and is
  * written in parentheses as an `extras` or `insert()` value where `query` is.
