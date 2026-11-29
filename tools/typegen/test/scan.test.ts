@@ -267,12 +267,21 @@ it('drops a template when projects disagree about its Row import in either refer
   }
 });
 
-it('reports an import of the queries that does not resolve, and ignores one of another module', () => {
-  const file = put('a.ts', [row.replace('queries', 'queries.mjs'), named, query('films')].join('\n'));
+it.each(['.mjs', '.cjs'])('reports an import of the queries%s that does not resolve, and ignores one of another module', suffix => {
+  const file = put('a.ts', [row.replace('queries', 'queries' + suffix), named, query('films')].join('\n'));
   put('b.ts', ["import type { Row } from './generated/other';", "import './missing';", named, query('other')].join('\n'));
   expect(project(['a.ts', 'b.ts'])).toEqual({ queries: [], diagnostics: [{ file, line: 1, column: 26,
-    message: "Import './generated/queries.mjs' of the generated queries does not resolve: TS2307: " +
-      "Cannot find module './generated/queries.mjs' or its corresponding type declarations." }] });
+    message: `Import './generated/queries${suffix}' of the generated queries does not resolve: TS2307: ` +
+      `Cannot find module './generated/queries${suffix}' or its corresponding type declarations.` }] });
+});
+
+it('skips an import of the queries that binds no name', () => {
+  put('a.ts', [row, "import './generated/queries.mjs';", named, query('films')].join('\n'));
+  expect(project(['a.ts'])).toMatchObject({ queries: [{ name: 'films' }], diagnostics: [] });
+  if (compiler.ModuleKind.NodeNext === undefined) return;  // node16 and nodenext came in TypeScript 4.7
+  put('package.json', { type: 'module' });
+  put('a.ts', [row.replace('queries', 'queries.js'), "import './generated/queries';", named, query('films')].join('\n'));
+  expect(project(['a.ts'], { module: 'nodenext' })).toMatchObject({ queries: [{ name: 'films' }], diagnostics: [] });
 });
 
 it('reports an extensionless import of the queries from an ES module', () => {
@@ -281,6 +290,17 @@ it('reports an extensionless import of the queries from an ES module', () => {
   const file = put('a.ts', [row, named, query('films')].join('\n'));
   expect(project(['a.ts'], { module: 'nodenext' }).diagnostics).toEqual([{ file, line: 1, column: 26,
     message: expect.stringMatching(/^Import '\.\/generated\/queries' of the generated queries does not resolve: TS2835: .*'\.\/generated\/queries\.js'\?$/) }]);
+});
+
+it.each([
+  ['a paths alias', 'a.ts', "'@gen/queries'", { paths: { '@gen/*': ['./generated/*'] } }, /TS2307: /],
+  ['rootDirs', 'src/a.ts', "'./queries'", { rootDirs: ['src', 'generated'] }, /TS283[45]: /],
+])('reports an extensionless import of the queries through %s from an ES module', (_, name, specifier, options, code) => {
+  if (compiler.ModuleKind.NodeNext === undefined) return;  // node16 and nodenext came in TypeScript 4.7
+  put('package.json', { type: 'module' });
+  const file = put(name, [`import type { Row } from ${specifier};`, named, query('films')].join('\n'));
+  expect(project([name], { module: 'nodenext', ...options }).diagnostics).toEqual([{ file, line: 1, column: 26,
+    message: expect.stringMatching(new RegExp(`^Import ${specifier} of the generated queries does not resolve: ${code.source}`)) }]);
 });
 
 it('reports a missing reference and keeps scanning the root', () => {
