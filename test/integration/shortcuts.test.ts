@@ -1098,6 +1098,40 @@ describe('selectRows', () => {
       expect(await statements()).toBe(before + 2);
     });
 
+    // #1010: a prepared fragment names its own query only; one nested in another, its copies included, leaves the
+    // outer query unnamed, or named by its own prepared(), so the two texts never share a name on one connection
+    it.each([false, true])('runs a query that nests a prepared select beside the select, on one connection (nested first: %s)', async nestedFirst => {
+      const rows = [{ id: 1 }, { id: 2 }];
+      const q = db.select('accounts', { owner_id: 1 }, { columns: ['id'], order: byId }).prepared(`accounts_nested_${nestedFirst}`);
+      const outer = `accounts_outer_${nestedFirst}`;
+      const outers: [string, db.SQLFragment<any, any>, unknown][] = [
+        ['a template', sql`SELECT (${q}) AS x`, [{ x: rows }]],
+        ['a bare template', sql`${q}`, [{ result: rows }]],
+        ['a template of a copy', sql`SELECT (${q.copy()}) AS x`, [{ x: rows }]],
+        ['another template of a copy', sql`SELECT (${q.copy()}) AS y`, [{ y: rows }]],
+        ['a lateral', db.selectOne('users', { id: 1 }, { lateral: q }), rows],
+        ['a lateral map', db.selectOne('users', { id: 1 }, { columns: [], lateral: { child: q } }), { child: rows }],
+        ['extras', db.selectOne('users', { id: 1 }, { columns: [], extras: { child: q } }), { child: rows }],
+        ['a CTE', db.withCTEs({ child: q }, sql`SELECT result FROM child`), [{ result: rows }]],
+        ['a CTE and a lateral', db.withCTEs({ child: q }, db.selectOne('users', { id: 1 }, { columns: [], lateral: { child: q } })), { child: rows }],
+        ['a prepared template', sql`SELECT (${q}) AS x`.prepared(outer), [{ x: rows }]],
+      ];
+      // each form, its name and what its run gives, kept whole so that a failure shows every form
+      const runOuters = async () => {
+        const outcomes: [string, string | undefined, unknown][] = [];
+        for (const [label, fragment] of outers) {
+          outcomes.push([label, fragment.compile().name, await run(fragment).catch((err: Error) => err.message)]);
+        }
+        expect(outcomes).toEqual(outers.map(([label, , expected]) =>
+          [label, label === 'a prepared template' ? outer : undefined, expected]));
+      };
+      if (nestedFirst) await runOuters();
+      expect(q.compile().name).toBe(`accounts_nested_${nestedFirst}`);
+      expect([await run(q), await run(q)]).toEqual([rows, rows]);
+      await runOuters();
+      expect(await run(q)).toEqual(rows);
+    });
+
     it.each([false, true])('runs a forced no-op copy of a prepared select beside its copy, on one connection (no-op first: %s)', async noopFirst => {
       const q = db.select('accounts', { owner_id: 1 }, { columns: ['id'], order: byId }).prepared();
       const runs = [() => run(q.copy()), () => q.copy({ noop: true }).run(t.client, true)];
