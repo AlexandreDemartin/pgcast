@@ -65,7 +65,7 @@ The SQL of each row is what the built library compiles, on the docs schema; `…
 From 8.0.0, each row and the array are built with `json` functions, which keep the text as Postgres writes it, where `jsonb` parses and sorts it: on 1000 studios with a `lateral` of 20 films each, a third of the time ([Performance](/performance#when-the-json-costs), [decision 018](https://github.com/AlexandreDemartin/pgcast/blob/master/docs/decisions/018-json-output.md)). Through 7.x, they were `jsonb` unless [`shortcutsUseJson`](/runtime-config#Config.shortcutsUseJson) was set ([8.0 migration](/switching#from-8-0-shortcutsUseJson)).
 
 - A row's keys come in the order of `columns`, else the table's, then `extras`, then the `lateral` keys.
-- A nested result is `json`: a `jsonb` function or operator over it, or anything that compares or sorts it, fails with 42883, where its cast, `::jsonb`, or a field, `->>`, works ([8.0 migration](/switching#from-8-0-shortcutsUseJson)).
+- A nested result is `json`: a `jsonb` function or operator over it, or anything that compares or sorts it, fails with 42883, where its cast, `::jsonb`, or a field, `->>`, works ([8.0 migration](/switching#from-8-0-shortcutsUseJson)), but its cast leaves a `groupBy` beside a nested `lateral` failing ([Filter, sort and group by a lateral](/lateral#filter-sort-and-group-by-a-lateral)).
 
 | Option | SQL |
 |---|---|

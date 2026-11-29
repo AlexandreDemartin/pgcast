@@ -1,5 +1,5 @@
 ---
-english: d06cd61b9d29
+english: c6bced8b99d7
 ---
 
 # Lectures {#select-and-the-aggregates}
@@ -69,7 +69,7 @@ Le SQL de chaque ligne du tableau est ce que compile la bibliothèque construite
 À partir de la 8.0.0, chaque ligne et le tableau sont construits avec les fonctions `json`, qui gardent le texte tel que Postgres l’écrit, là où `jsonb` le parse et le trie : sur 1000 studios avec un `lateral` de 20 films chacun, un tiers du temps ([Performance](/fr/performance#when-the-json-costs), [décision 018](https://github.com/AlexandreDemartin/pgcast/blob/master/docs/decisions/018-json-output.md)). Pendant toute la 7.x, ils étaient en `jsonb`, sauf si [`shortcutsUseJson`](/fr/runtime-config#Config.shortcutsUseJson) était réglé ([migration vers la 8.0](/fr/switching#from-8-0-shortcutsUseJson)).
 
 - Les clés d’une ligne viennent dans l’ordre de `columns`, sinon de la table, puis `extras`, puis les clés de `lateral`.
-- Un résultat imbriqué est du `json` : une fonction ou un opérateur `jsonb` appliqué dessus, ou tout ce qui le compare ou le trie, échoue avec 42883, là où son cast, `::jsonb`, ou un champ, `->>`, fonctionne ([migration vers la 8.0](/fr/switching#from-8-0-shortcutsUseJson)).
+- Un résultat imbriqué est du `json` : une fonction ou un opérateur `jsonb` appliqué dessus, ou tout ce qui le compare ou le trie, échoue avec 42883, là où son cast, `::jsonb`, ou un champ, `->>`, fonctionne ([migration vers la 8.0](/fr/switching#from-8-0-shortcutsUseJson)), mais son cast ne sauve pas un `groupBy` à côté d’un `lateral` imbriqué ([Filtrer, trier et grouper par un lateral](/fr/lateral#filter-sort-and-group-by-a-lateral)).
 
 | Option | SQL |
 |---|---|
