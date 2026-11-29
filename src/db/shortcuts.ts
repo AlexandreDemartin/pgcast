@@ -50,6 +50,7 @@ import {
   jsonResult,
   mapWithSeparator,
   space,
+  truncatedName,
 } from './utils';
 
 import type { PostgresInterval } from './date';
@@ -1451,6 +1452,9 @@ const withListOf = (query: SQLFragment<any, any>): WithList | undefined => {
   const literals = query['literals'], clause = query['expressions'][0] as { [withList]?: WithList } | undefined;
   return !query.noop && literals.length === 2 && literals[0] === '' && literals[1] === '' ? clause?.[withList] : undefined;
 };
+// two CTE names Postgres reads as one, equal once unquoted and cut to the 63 bytes it keeps, it refuses in one WITH
+// (42712): refused as the query compiles, at one level and across levels, each named as Postgres reads it
+const unquotedNames = (names: string[]) => names.map(name => name.slice(1, -1).replace(/""/g, '"'));
 
 /**
  * Put CTEs before a query, keeping its result:
@@ -1485,8 +1489,12 @@ export const withCTEs = <Q extends SQLFragment<any, any>>(ctes: { [name: string]
         list: WithList = inner ?
           { names: [...names, ...inner.names], parts: [...parts, ...inner.parts], main: inner.main } :
           { names, parts, main: inWith(main) },
-        twice = inner?.names.find(name => names.includes(name));
-      return twice !== undefined ? refusedSQL(`This \`withCTEs()\` and the \`withCTEs()\` of its query both name a CTE ${twice}, and pgcast writes their CTEs in one \`WITH\`, where Postgres refuses a name twice (42712): rename one of them.`) :
+        given = unquotedNames(list.names), kept = given.map(truncatedName), here = kept.slice(0, names.length),
+        twice = here.find((name, i) => here.indexOf(name) !== i),
+        across = kept.slice(names.length).find(name => here.includes(name)),
+        shown = (name: string) => `"${name.replace(/"/g, '""')}"${given.some(g => g !== name && truncatedName(g) === name) ? " (Postgres keeps a name's first 63 bytes)" : ''}`;
+      return twice !== undefined ? refusedSQL(`This \`withCTEs()\` gives two CTEs the name ${shown(twice)}, which Postgres refuses in one \`WITH\` (42712): rename one of them.`) :
+        across !== undefined ? refusedSQL(`This \`withCTEs()\` and the \`withCTEs()\` of its query both name a CTE ${shown(across)}, and pgcast writes their CTEs in one \`WITH\`, where Postgres refuses a name twice (42712): rename one of them.`) :
         Object.assign(sql`WITH ${mapWithSeparator(list.parts, sql`, `, part => part)} ${list.main}`, { [withList]: list });
     },
     result = Object.assign(entries.length === 0 ? query.copy() as Q :
