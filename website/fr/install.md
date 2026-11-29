@@ -1,5 +1,5 @@
 ---
-english: 9948b9c7b884
+english: 679010e1286f
 ---
 
 # Installation
@@ -89,6 +89,8 @@ bun add pgcast@npm:@pgcast/pgcast@^8 pg
 À partir de la 8.0.0, le générateur écrit `pgcast/*` par défaut ([`moduleNames`](/fr/generator#generate.moduleNames)) : importez `pgcast/db` et `pgcast/schema`. Jusqu’à la 7.x, indiquez `"moduleNames": "pgcast"` dans `pgcastconfig.json`, le fichier de configuration du générateur ([La CLI](/fr/generator#cli)).
 
 La plage `^8` sélectionne les versions 8.x de pgcast. Depuis la version 2, Yarn exige une plage de versions dans un alias. Yarn 1 et les versions de Bun antérieures à la 1.4 n’enregistrent cette plage que si vous la précisez.
+
+Avec Plug'n'Play, le mode par défaut de Yarn 4, il n’y a pas de `node_modules` : `npx pgcast` échoue, et `tsc` ne résout ni `pgcast/db` ni `pg` (TS2307). Indiquez `nodeLinker: node-modules` dans `.yarnrc.yml` avant `yarn add`, et les commandes de ces pages fonctionnent telles quelles. `yarn pgcast` lance le générateur dans les deux cas.
 
 ### Sous l’alias `zapatos` {#under-the-zapatos-alias}
 
