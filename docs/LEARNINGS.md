@@ -103,6 +103,8 @@ Candidates for a check, a rule or a skill line.
 - #1007 — A pin of a SQL type reads `SELECT pg_typeof(result)::text FROM (<compiled>) AS q` with the same values, beside the driver's value: the value alone cannot tell a bigint `"7"` from a jsonb string (fix 2 of #1007).
 - #1007 — A pin placed after other assertions in an integration test cannot show itself red against master: put the pin first, or freeze it in a scratch test (verify 2 of #1007).
 - #1007 — `npm run docs:translated -- <page>` runs from `website/`; from the root it fails with "Missing script" (fix 2 of #1007).
+- #1008 — `docs:build` fails on a front-matter `description` over 160 characters only at its `vitepress build` stage, minutes in: count a rewritten description before the build (#977).
+- #1008 — `git grep -e 'opt-in'` is case-sensitive: a heading or cell starting with `Opt-in` is no hit, so a Done-when grep over a term adds `-i` (#977).
 
 ## Minors kept
 
@@ -157,3 +159,4 @@ Minor review defects, each tagged `form` or `defect` (skill `review-comments`), 
 - `form` website/switching.md and FR: the `` db.sql`${copied}` `` remedy widens the call's type to `any[] | undefined`; give `db.sql` its type arguments and a `<!-- tsc: -->` mark, as the neighbouring remedy does (Claude verify 2 of #1007).
 - `defect` website/switching.md and FR: `grep -rn 'runResultTransform ='` misses `Object.assign(q, { runResultTransform: … })` and the form without spaces; `grep -rnE 'runResultTransform\s*[:=]'` finds all three (#1007 review).
 - `form` test/unit/jsonOutput.test.ts: one loop over shortcuts × copy(), copy({ expressions }), prepared(), withCTEs({}), nested withCTEs(), asserting compile() equal with and without a replaced transform, would freeze the property (#1007 review).
+
