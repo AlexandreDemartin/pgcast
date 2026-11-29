@@ -1,5 +1,5 @@
 ---
-description: "Why pgcast's version numbers carry on from Zapatos's, what a patch, a minor and a major may change, why 8.0 keeps one behaviour per option, and what a PGCAST_DEP00n warning asks of you."
+description: "pgcast's versions carry on from Zapatos's: what a patch, a minor and a major may change, 8.0's one behaviour per option, and the PGCAST_DEP00n warnings."
 ---
 
 # Versions

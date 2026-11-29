@@ -1,6 +1,6 @@
 ---
-english: d4403965c93c
-description: "Pourquoi pgcast prolonge les versions de Zapatos, ce que peuvent changer une version corrective, une mineure et une majeure, pourquoi la 8.0 garde un seul comportement par option, et ce que demande un avertissement PGCAST_DEP00n."
+english: 7fdbd47d63d4
+description: "Les versions de pgcast prolongent celles de Zapatos : ce que change une corrective, une mineure ou une majeure, et un seul comportement par option en 8.0."
 ---
 
 # Versions
