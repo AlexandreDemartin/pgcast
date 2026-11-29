@@ -6,6 +6,10 @@ pgcast is forked from [Zapatos 6.6.1](https://github.com/jawj/zapatos/tree/v6.6.
 
 ## [Unreleased]
 
+### Fixed
+
+- A placeholder on disk that holds, whitespace aside, what Zapatos 6.6.1 and pgcast through 6.6.2 wrote for a `db.*` type other than `db.JSONValue`, with no import of `zapatos/db`, gets a note on each run, from `check()` too: `Note: the placeholder src/zapatos/custom/PgTicket_no.d.ts, written before, names db.Int8String with no import of zapatos/db: it fails to compile (TS2503), and under skipLibCheck its columns are any. …`. The generator still never rewrites it, and writes a fresh one with the import, as from 6.7.0; an edited one gets no note, nor one under `moduleNames: 'pgcast'`. [#1009](https://github.com/AlexandreDemartin/pgcast/issues/1009)
+
 ## [8.0.0] - 2026-11-29
 
 ### Changed

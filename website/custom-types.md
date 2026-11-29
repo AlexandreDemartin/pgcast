@@ -252,7 +252,7 @@ Custom type or domain declaration file already exists: src/pgcast/custom/PgSeat_
 
 ## When a placeholder does not compile
 
-A domain's placeholder holds its base type's TypeScript name, and imports what that name needs: `pgcast/db` for a `db.*` type, `pgcast/schema` for an enum. Zapatos 6.6.1 and pgcast up to 6.6.2 imported `zapatos/db` for `db.JSONValue` alone, and the generator never rewrites a placeholder. If one of theirs fails to compile, add the import, or delete the file and generate again ([#184](https://github.com/AlexandreDemartin/pgcast/issues/184)):
+A domain's placeholder holds its base type's TypeScript name, and imports what that name needs: `pgcast/db` for a `db.*` type, `pgcast/schema` for an enum. Zapatos 6.6.1 and pgcast up to 6.6.2 imported `zapatos/db` for `db.JSONValue` alone, and the generator never rewrites a placeholder. If one of theirs fails to compile, add the import, or delete the file and generate again ([#184](https://github.com/AlexandreDemartin/pgcast/issues/184)). From 8.1.0, under `moduleNames: 'zapatos'`, a [note](/generator#generate.warningListener) names each one over a `db.*` type left untouched:
 
 | Placeholder type | `tsc` says | Add, inside `declare module` |
 |---|---|---|
