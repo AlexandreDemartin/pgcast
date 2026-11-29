@@ -1,10 +1,10 @@
 ---
-english: 0bd74ea0e8d2
+english: 592f5265bf2c
 ---
 
 # Générateur
 
-Le générateur lit le catalogue de votre base et écrit les types de `zapatos/schema`. Cette page indique comment le lancer, en ligne de commande ou depuis du code, et chaque option de son fichier de configuration et de `generate()`, qui à partir de la 8.0.0 dit où et quoi générer, ou ce que la base ne peut pas dire.
+Le générateur lit le catalogue de votre base et écrit les types de `zapatos/schema`. Cette page indique comment le lancer, en ligne de commande ou depuis du code, et chaque option de son fichier de configuration et de `generate()` : à partir de la 8.0.0, de la configuration seulement ([Les options](#options)).
 {.lede}
 
 ## La CLI {#cli}

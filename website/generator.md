@@ -1,6 +1,6 @@
 # Generator
 
-The generator reads your database's catalog and writes the types of `zapatos/schema`. This page lists how to run it, from the command line or from code, and every option of its config file and `generate()`, which from 8.0.0 say where and what to generate, or what the database cannot state.
+The generator reads your database's catalog and writes the types of `zapatos/schema`. This page lists how to run it, from the command line or from code, and every option of its config file and `generate()`: from 8.0.0, configuration alone ([Options](#options)).
 {.lede}
 
 ## The CLI {#cli}

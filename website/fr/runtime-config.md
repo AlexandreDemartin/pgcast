@@ -1,6 +1,6 @@
 ---
-english: 6835f744d908
-description: "Ce que zapatos/db vous laisse régler à l’exécution : setConfig(), chaque option de Config et les écouteurs. À partir de la 8.0.0, Config n’a plus d’opt-in : ceux de la 6.x et de la 7.x, et leurs codes d’avertissement, restent ici pour la migration."
+english: 983d6b6c11b3
+description: "Ce que zapatos/db vous laisse régler à l’exécution : setConfig(), chaque option de Config et les écouteurs, puis les opt-ins que la 8.0 retire."
 ---
 
 # Configuration

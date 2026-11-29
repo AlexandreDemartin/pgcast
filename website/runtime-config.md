@@ -400,7 +400,7 @@ From 6.12.0. What [`transactionEventListener`](#Config.transactionEventListener)
 
 ## Opt-ins and warnings
 
-From 8.0.0, neither `Config` nor the generator has an opt-in, but the generator's addition [`constraintNames`](/generator#generate.constraintNames), off by default. 8.0 removes the opt-ins below, bar `enumArraysTypedAsText` and `intervalsTypedAsObjects`, which say how your `pg` parses, and keeps the better behaviour of each alone ([One behaviour per option](/versions#one-behaviour-per-option)).
+From 8.0.0, neither `Config` nor the generator has an opt-in, bar the generator's addition [`constraintNames`](/generator#generate.constraintNames), off by default. 8.0 removes the opt-ins below, bar `enumArraysTypedAsText` and `intervalsTypedAsObjects`, which say how your `pg` parses, and keeps the better behaviour of each alone ([One behaviour per option](/versions#one-behaviour-per-option)).
 
 In 6.x, [`undefinedMeansMissing`](#Config.undefinedMeansMissing), [`upsertRequiresSameKeys`](#Config.upsertRequiresSameKeys), [`transactionRequiresCommit`](#Config.transactionRequiresCommit), [`aggregatesTypedByColumn`](#Config.aggregatesTypedByColumn), [`transactionRequiresIdleClient`](#Config.transactionRequiresIdleClient) and [`transactionRequiresSatisfyingLevel`](#Config.transactionRequiresSatisfyingLevel) were opt-ins whose old behaviour triggered warnings. In 7.0, all six are on by default and none warns. An explicit `false` keeps the old behaviour without warnings through 7.x; 8.0 removes all six, and always behaves as `true` (see [Versions](/versions) and the [7.0 migration](/switching#from-7-0)).
 
