@@ -4371,7 +4371,7 @@ declare module 'pgcast/custom' {
   // a placeholder moved from the other folder as it was: the generator never rewrites one on disk
   const misnamed = (names: string, other: string) => `Note: <out>/${names}/custom/PgScene_notes.d.ts declares ` +
     `'${other}/custom' on line 2, but the schema reads '${names}/custom': the columns it types fail to compile (TS2694), ` +
-    `and are any under skipLibCheck. Rename it on that line: declare module '${names}/custom'.`;
+    `and, in a .d.ts under skipLibCheck, are any. Rename it on that line: declare module '${names}/custom'.`;
   const movedPlaceholder = (declared: string) => `// moved from another custom folder\ndeclare module '${declared}/custom' {\n` +
     '  export type PgScene_notes = { act: number };\n}\n';
 
@@ -4441,11 +4441,13 @@ describe('the check that <moduleNames>/db resolves (#1020)', () => {
   const users = { schemas: { public: only('users') } };
 
   const stop = 'pgcast/db does not resolve from <out>/pgcast, but zapatos/db does: 8.0 writes pgcast/* when moduleNames ' +
-    'is not set. Add "moduleNames": "zapatos" to the generator\'s config (pgcastconfig.json, zapatosconfig.json, or the object ' +
-    'given to generate()), or install the package as pgcast@npm:@pgcast/pgcast: https://pgcast.dev/switching#from-8-0-moduleNames';
+    'is not set. Add "moduleNames": "zapatos" to the generator\'s config (pgcastconfig.json, zapatosconfig.json, the CLI\'s ' +
+    'argument, or the object given to generate() or check()), or install the package as pgcast@npm:@pgcast/pgcast: ' +
+    'https://pgcast.dev/switching#from-8-0-moduleNames';
   const otherNote = (names: string, other: string) => `Note: ${names}/db does not resolve from <out>/${names}, but ` +
     `${other}/db does, so the schema's import of ${names}/db can fail to compile (TS2307). Set "moduleNames": "${other}" ` +
-    `in the generator's config (pgcastconfig.json, zapatosconfig.json, or the object given to generate()), or install the package ` +
+    `in the generator's config (pgcastconfig.json, zapatosconfig.json, the CLI's argument, or the object given to generate() or ` +
+    `check()), or install the package ` +
     `as ${names}@npm:@pgcast/pgcast: ` +
     'https://pgcast.dev/generator#generate.moduleNames';
   const neitherNote = (names: string, other: string) => `Note: ${names}/db does not resolve from <out>/${names}, nor ` +
