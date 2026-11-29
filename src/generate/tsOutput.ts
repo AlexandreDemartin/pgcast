@@ -419,18 +419,24 @@ const tsForQueries = async (config: CompleteConfig, queryFn: (q: pg.QueryConfig)
     ({ name, label, union, now }) => [label, `${name}, written before as its union, still names ${union}, now ${now}, until deleted`])));
   warnAboutSharedCustomTypeNames(customTypeOrigins, config);
   // as Zapatos 6.6.1 wrote those naming a db type, importing db for db.JSONValue alone, in zapatos/custom, the only
-  // names it wrote; db.PostgresInterval came later, imported
+  // names it wrote; db.PostgresInterval came later, imported. And those naming an enum of unprefixedSchema, bare with no
+  // import: elsewhere it named the enum bare too, which no import makes compile; under the enum's own name, it is TS2456
   const
-    dbTypes = names === 'zapatos' ?
-      Object.keys(customTypes).filter(name => /^db\.(?!PostgresInterval\b)/.test(customTypes[name])).sort() : [],
-    unimported = sourceFilesForCustomTypes(Object.fromEntries(dbTypes.map(name => [name, customTypes[name]])), names, {},
-      new Set(), baseType => baseType === 'db.JSONValue');
+    unionNames = new Set(unionPlaceholders.map(([name]) => name)),
+    enumOf = (name: string) => customTypes[name].replace(/\[\]$/, ''),
+    enumTypes = Object.keys(customTypes).filter(name => customTypeImports[name] && !unionNames.has(name) &&
+      enumOf(name) === customTypeImports[name] && enumOf(name) !== name),
+    dbTypes = Object.keys(customTypes).filter(name => /^db\.(?!PostgresInterval\b)/.test(customTypes[name])),
+    unimportedNames = names === 'zapatos' ? [...enumTypes, ...dbTypes].sort() : [],
+    unimported = sourceFilesForCustomTypes(Object.fromEntries(unimportedNames.map(name => [name, customTypes[name]])),
+      names, {}, new Set(), baseType => baseType === 'db.JSONValue');
   // as 6.10.0 wrote them: with the import of a placeholder's own name, which a type of zapatos/schema may take too; and
   // as Zapatos 6.6.1 and 7.x by default wrote them, holding the base type
   warnAboutPlaceholdersOnDisk(unionPlaceholders, customTypeSourceFiles, config,
     sourceFilesForCustomTypes(customTypes, names, customTypeImports, new Set()),
     sourceFilesForCustomTypes(Object.fromEntries(unionPlaceholders.map(([name]) => [name, 'string'])), names, {}, new Set()),
-    dbTypes.map(name => [name, customTypes[name], unimported[name]] as const));
+    unimportedNames.map(name =>
+      [name, customTypes[name], unimported[name], enumTypes.includes(name) ? enumOf(name) : ''] as const));
   warnAboutLeftOutPlaceholdersOnDisk(leftOutOnDisk, config);
 
   return { ts, customTypeSourceFiles };
