@@ -1082,7 +1082,7 @@ describe('selectRows', () => {
         for (const outer of [sql`${q}`, sql`SELECT (${q}) AS result`,
           db.selectOne('users', { id: 1 }, { lateral: q }), db.selectOne('users', { id: 1 }, { lateral: { child: q } }),
           db.selectOne('users', { id: 1 }, { extras: { child: q } })]) {
-          expect(outer.compile().name).toBe(q.preparedName);
+          expect(outer.compile().name).toBeUndefined();
         }
         expect(await run(sql`SELECT (${q}) AS result`.prepared('accounts_outer'))).toEqual([{ result: [{ id: 1 }, { id: 2 }] }]);
       }
