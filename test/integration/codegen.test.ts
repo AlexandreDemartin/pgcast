@@ -958,10 +958,11 @@ ${imports.map(line => `  ${line}\n`).join('')}  export type ${type};  // replace
       const unprefixed = { unprefixedSchema: 'placeholder_imports' };
       const unimportedEnums = [['PgGenre_d', 'genre', 'any'], ['PgGenres_d', 'genre[]', 'any[]']] as const;
       const note = (name: string, type: string, any: string) => {
-        const [module, code, line] = type.startsWith('db.') ? ['db', 2503, `import type * as db from 'zapatos/db';`] :
-          ['schema', 2304, `import type { ${type.replace(/\[\]$/, '')} } from 'zapatos/schema';`];
+        const [module, code, line] = type.startsWith('db.') ? ['db', 'TS2503', `import type * as db from 'zapatos/db';`] :
+          ['schema', 'TS2304, or TS2552 where a type of a close name is in scope',
+            `import type { ${type.replace(/\[\]$/, '')} } from 'zapatos/schema';`];
         return `Note: the placeholder ${join(outDir, 'zapatos/custom', name)}.d.ts, written before, names ${type} with no ` +
-          `import of zapatos/${module}: it fails to compile (TS${code}), and under skipLibCheck its columns are ${any}. ` +
+          `import of zapatos/${module}: it fails to compile (${code}), and under skipLibCheck its columns are ${any}. ` +
           `Add ${line} inside its declare module, or delete it: the next run writes it with that import.`;
       };
       const run = async (config: Config = {}, gen: (config: Config) => Promise<unknown> = generate) => {
