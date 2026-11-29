@@ -111,14 +111,14 @@ export function scan(ts: typeof TS, project: string, rowsFile: string, programOf
   function readFile(source: TS.SourceFile, program: TS.Program, projectFile: string) {
     const file = source.fileName, options = program.getCompilerOptions(), syntax = program.getSyntacticDiagnostics(source)[0];
     const bound = bindings(ts, source, options, host), row = bound.imported('Row');
-    // A relative specifier names the output bare, with a JavaScript suffix or with .ts.
-    const named = (text: string) => {
-      const path = resolve(dirname(file), text);
-      return /^\.{1,2}\//.test(text) && [path, path + '.ts', path.replace(/\.[cm]?js$/, '.ts')].some(p => key(p) === rows);
+    // Resolve a specifier in place of another one, keeping the result only when it lands on the output.
+    const output = (specifier: TS.StringLiteral, text: string) => {
+      const resolved = bound.resolve(specifier, text);
+      return resolved && key(resolved.resolvedFileName) === rows ? resolved : undefined;
     };
-    // On 4.1 an explicit relative .ts suffix needs a second resolution without the suffix.
+    // On 4.1 an explicit .ts suffix needs a second resolution without the suffix.
     const target = (specifier: TS.StringLiteral) => bound.resolve(specifier) ??
-      (specifier.text.endsWith('.ts') && named(specifier.text) ? bound.resolve(specifier, specifier.text.slice(0, -3)) : undefined);
+      (specifier.text.endsWith('.ts') ? output(specifier, specifier.text.slice(0, -3)) : undefined);
     const resolved = row && target(row.specifier);
     const generated = row && ts.isImportSpecifier(row.node) && !row.node.propertyName && resolved && key(resolved.resolvedFileName) === rows;
     let syntaxQuery = '';
@@ -157,10 +157,12 @@ export function scan(ts: typeof TS, project: string, rowsFile: string, programOf
       return;
     }
     // An import of the output that does not resolve hides the file's queries, and the write would drop them.
+    // It names the output when, with .js in place of its suffix, the compiler resolves it there; one that binds no name is skipped.
     let checked: readonly TS.Diagnostic[] | undefined;
     for (const statement of source.statements) {
-      const specifier = ts.isImportDeclaration(statement) ? statement.moduleSpecifier : undefined;
-      if (!specifier || !ts.isStringLiteral(specifier) || !named(specifier.text) || target(specifier)) continue;
+      const specifier = ts.isImportDeclaration(statement) && statement.importClause ? statement.moduleSpecifier : undefined;
+      if (!specifier || !ts.isStringLiteral(specifier) || target(specifier) ||
+          !output(specifier, specifier.text.replace(/(\.[cm]?js|\.ts)?$/, '.js'))) continue;
       const start = specifier.getStart(source), error = (checked ??= program.getSemanticDiagnostics(source)).find(d => d.start === start);
       diagnostics.push({ ...location(file, source, start), message: `Import ${specifier.getText(source)} of the generated queries does not resolve` +
         (error ? `: TS${error.code}: ${ts.flattenDiagnosticMessageText(error.messageText, '\n')}` : '.') });

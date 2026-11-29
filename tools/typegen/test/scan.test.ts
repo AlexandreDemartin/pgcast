@@ -280,6 +280,7 @@ it('skips an import of the queries that binds no name', () => {
   expect(project(['a.ts'])).toMatchObject({ queries: [{ name: 'films' }], diagnostics: [] });
   if (compiler.ModuleKind.NodeNext === undefined) return;  // node16 and nodenext came in TypeScript 4.7
   put('package.json', { type: 'module' });
+  put('node_modules/zapatos/package.json', { exports: { './db': { types: './db.d.ts', default: './db.js' } } });
   put('a.ts', [row.replace('queries', 'queries.js'), "import './generated/queries';", named, query('films')].join('\n'));
   expect(project(['a.ts'], { module: 'nodenext' })).toMatchObject({ queries: [{ name: 'films' }], diagnostics: [] });
 });
