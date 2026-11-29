@@ -35,6 +35,7 @@ try {
     db: { connectionString: url },
     outDir: fileURLToPath(new URL('.', import.meta.url)),
     constraintNames: true,
+    moduleNames: 'zapatos',  // the site installs the zapatos alias
   });
   if (process.argv.includes('--queries')) {
     execFileSync(process.execPath, ['../../tools/typegen/dist/cli.js', '--project', '../tsconfig.json'], {
