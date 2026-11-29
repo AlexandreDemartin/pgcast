@@ -8,9 +8,11 @@ import { Client } from 'pg';
 import { afterAll, beforeAll, expect, inject, it } from 'vitest';
 import { urlForDatabase } from '../../../test/helpers/databases';
 import { useTestDatabase } from '../../../test/helpers/db';
+import { defaultModuleNames } from '../src/config';
 
 const fixture = useTestDatabase(), db: typeof import('@pgcast/pgcast/db') = require('@pgcast/pgcast/db');
-const cli = resolve(__dirname, '../dist/cli.js'), slot = '${param(x)}', forced = '${param(y, true)}';
+// The installed generator's default, as a config without moduleNames reads it: zapatos through 7.x, pgcast from 8.0.
+const names = defaultModuleNames(), cli = resolve(__dirname, '../dist/cli.js'), slot = '${param(x)}', forced = '${param(y, true)}';
 let dir: string, url: string, pg: Client, id: number;
 beforeAll(async () => {
   url = urlForDatabase(inject('pgcastDb')!.url, fixture.name);
@@ -19,7 +21,7 @@ beforeAll(async () => {
   id = (await pg.query("INSERT INTO users (email, display_name) VALUES ('variant@example.com','Variant') RETURNING id")).rows[0].id;
   dir = mkdtempSync(join(tmpdir(), 'pgcast-variants-'));
   mkdirSync(join(dir, 'node_modules/@pgcast'), { recursive: true });
-  for (const name of ['zapatos', '@pgcast/pgcast']) symlinkSync(dirname(require.resolve('@pgcast/pgcast/db')), join(dir, 'node_modules', name));
+  for (const name of ['zapatos', 'pgcast', '@pgcast/pgcast']) symlinkSync(dirname(require.resolve('@pgcast/pgcast/db')), join(dir, 'node_modules', name));
   symlinkSync(dirname(require.resolve('typescript/package.json')), join(dir, 'node_modules/typescript'));
   writeFileSync(join(dir, 'tsconfig.json'), '{"files":["app.ts"],"compilerOptions":{"types":[],"noLib":true}}');
   writeFileSync(join(dir, 'pgcastconfig.json'), '{"db":{"connectionString":"{{VARIANT_DB}}"}}');
@@ -30,13 +32,13 @@ afterAll(async () => {
 });
 
 function generate(sql: string, preload = '') {
-  writeFileSync(join(dir, 'app.ts'), "import { sql, param } from 'zapatos/db';\nimport type { Row } from './zapatos/queries';\n" +
+  writeFileSync(join(dir, 'app.ts'), "import { sql, param } from 'zapatos/db';\nimport type { Row } from './" + names + "/queries';\n" +
     "sql<unknown, Row<'variant'>[]>`" + sql + "`;");
   writeFileSync(join(dir, 'preload.cjs'), preload);
   return spawnSync(process.execPath, ['--require', './preload.cjs', cli], { cwd: dir, encoding: 'utf8', timeout: 10000,
     env: { ...process.env, VARIANT_DB: url } });
 }
-const written = () => readFileSync(join(dir, 'zapatos/queries.ts'), 'utf8');
+const written = () => readFileSync(join(dir, names, 'queries.ts'), 'utf8');
 
 it('drops the JSON form of an integer comparison beside literal and explicitly cast slots', async () => {
   const body = "SELECT u.${'id'} FROM users u WHERE u.id = " + slot + " AND ${param(a, 'int4')} = ${param(b, false)}";
@@ -122,7 +124,7 @@ it('keeps the previous file when only the JSON form needs a schema privilege', a
     CREATE FUNCTION variant_name(regclass, json) RETURNS int LANGUAGE sql AS 'SELECT 2';
   `);
   expect(generate('SELECT 1 AS previous').status).toBe(0);
-  const path = join(dir, 'zapatos/queries.ts'), previous = readFileSync(path);
+  const path = join(dir, names, 'queries.ts'), previous = readFileSync(path);
   const result = generate("SELECT variant_name('variant_private.films', " + forced + ') AS n',
     "process.env.PGOPTIONS = '-c role=pg_read_all_stats';");
   expect(result.status).toBe(1);
