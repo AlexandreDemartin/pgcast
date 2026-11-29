@@ -75,7 +75,7 @@ From 6.8.0. It reads the catalog as a run does, builds the files in memory, and 
 
 | Exit | When | It prints |
 |---|---|---|
-| 0 | every file matches | `The generated files in src/zapatos are up to date.` |
+| 0 | every file matches | `The generated files in src/pgcast are up to date.` |
 | 1 | a file differs or is missing | a line per file, then how to write them |
 
 ```txt
@@ -109,7 +109,7 @@ if (!upToDate) process.exitCode = 1;
 ```
 
 - It takes the config of [`generate()`](#generate), and resolves to `true` when every file matches. The exit code is yours to set.
-- It reports file comparisons only through the listeners: a line per file that differs or is missing through [`warningListener`](#generate.warningListener), so with `console.log` by default; `The generated files in src/zapatos are up to date.` through [`progressListener`](#generate.progressListener). Not the CLI's last line, `Run the generator without --check to write them.`
+- It reports file comparisons only through the listeners: a line per file that differs or is missing through [`warningListener`](#generate.warningListener), so with `console.log` by default; `The generated files in src/pgcast are up to date.` through [`progressListener`](#generate.progressListener). Not the CLI's last line, `Run the generator without --check to write them.`
 - A failed query rejects the promise with the original error.
 
 ## `generate()` {#generate}
@@ -606,7 +606,7 @@ From 7.2.0 through 7.x, an opt-in, `false` by default. From 8.0.0, the key is re
 
 ### `progressListener` {#generate.progressListener}
 
-`boolean`, or in `generate()` a function `(s: string) => void`; default `false`. `true` prints each step with `console.log`; a function gets each line. From [`check()`](#export-check), one line: `The generated files in src/zapatos are up to date.`
+`boolean`, or in `generate()` a function `(s: string) => void`; default `false`. `true` prints each step with `console.log`; a function gets each line. From [`check()`](#export-check), one line: `The generated files in src/pgcast are up to date.`
 
 ```txt
 (Re)creating schema folder: src/pgcast/schema.d.ts
