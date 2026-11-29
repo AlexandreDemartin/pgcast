@@ -107,6 +107,35 @@ describe('domain (users.email, accounts.overdraft_limit, users.tags)', () => {
   });
 });
 
+describe('domain over text whose CHECK lists its values (transfers.channel)', () => {
+  test('typed by the union its fresh placeholder names, in all five', () => {
+    type Channel = 'online' | 'branch';
+    expectTypeOf<s.transfer_channel>().toEqualTypeOf<Channel>();
+    expectTypeOf<s.transfers.Selectable['channel']>().toEqualTypeOf<Channel | null>();
+    expectTypeOf<s.transfers.JSONSelectable['channel']>().toEqualTypeOf<Channel | null>();
+    expectTypeOf<s.transfers.Whereable['channel']>().toEqualTypeOf<db.WhereableValue<Channel> | undefined>();
+    expectTypeOf<s.transfers.Insertable['channel']>().toEqualTypeOf<db.InsertableValue<Channel, null | db.DefaultType> | undefined>();
+    expectTypeOf<s.transfers.Updatable['channel']>().toEqualTypeOf<db.UpdatableValue<Channel, null | db.DefaultType> | undefined>();
+  });
+
+  test('every.<domain> lists the values in the order of the CHECK', () => {
+    expectTypeOf<s.every.transfer_channel>().toEqualTypeOf<['online', 'branch']>();
+  });
+
+  test('a value of the CHECK is written and read; another string is refused', () => {
+    const transfer = { from_account: 1, to_account: 2, amount: 1 };
+    db.insert('transfers', { ...transfer, channel: 'online' });
+    db.update('transfers', { channel: 'branch' }, { channel: db.conditions.isIn(['online']) });
+    // @ts-expect-error TS2769: 'post' is not a value of its CHECK, which Postgres refuses (23514)
+    db.insert('transfers', { ...transfer, channel: 'post' });
+    // @ts-expect-error TS2322: nor in a Whereable
+    db.select('transfers', { channel: 'post' });
+    // @ts-expect-error TS2322: nor in an Updatable
+    const u: s.transfers.Updatable = { channel: 'post' };
+    void u;
+  });
+});
+
 test('reads enum arrays and intervals as pg parses them', () => {
   type Input = string | db.PostgresInterval;
   type Row = s.extra.type_zoo.Selectable;

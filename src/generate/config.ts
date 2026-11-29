@@ -34,8 +34,6 @@ export interface OptionalConfig {
   constraintNames?: boolean;  // true adds each relation's Constraint type, including all its unique indexes
   enumArraysTypedAsText?: boolean;  // pg returns an enum array as text in Selectable by default; false keeps the label array for a custom parser
   intervalsTypedAsObjects?: boolean;  // pg returns a PostgresInterval in Selectable by default; false keeps string for a custom parser
-  // optional too; read it with ?? false
-  domainsTypedAsUnions?: boolean;  // a domain over text whose valid CHECK lists its values is declared as their union, which a new placeholder names
 }
 
 /** The type of `schemas`: by schema, the relations to generate. */

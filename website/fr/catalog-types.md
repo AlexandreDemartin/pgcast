@@ -1,5 +1,5 @@
 ---
-english: e760e353646b
+english: 63a12dafcf5b
 ---
 
 # Le catalogue
@@ -33,7 +33,7 @@ Quand vous lancez `npx pgcast`, le générateur pose à ces tables quelques ques
 | chaque enum et ses labels | `pg_enum` | une union de chaînes, et le tuple `every.<name>` |
 | chaque index unique, et la contrainte à laquelle il appartient | `pg_indexes`, `pg_namespace`, `pg_class`, `pg_index`, `pg_constraint` | `UniqueIndex`, les noms qu’accepte [`constraint()`](/fr/insert#constraint) |
 | avec [`constraintNames`](/fr/generator#generate.constraintNames), pour chaque relation, les noms des clés primaires, des contraintes uniques, des clés étrangères, des contraintes `CHECK` et d’exclusion, ainsi que des index uniques | `pg_constraint` et les index uniques ci-dessus | le type `Constraint` de la relation |
-| avec [`domainsTypedAsUnions`](/fr/generator#generate.domainsTypedAsUnions), chaque domaine sur `text`, son `CHECK` et son `COMMENT ON DOMAIN` | `pg_type`, `pg_constraint`, `pg_description` | l’union des valeurs que liste le `CHECK`, et le tuple `every.<name>` |
+| chaque domaine sur `text`, son `CHECK` et son `COMMENT ON DOMAIN`, à partir de la 8.0.0, et jusqu’à la 7.x avec [`domainsTypedAsUnions`](/fr/generator#generate.domainsTypedAsUnions) | `pg_type`, `pg_constraint`, `pg_description` | l’union des valeurs que liste le `CHECK`, et le tuple `every.<name>` |
 
 Le générateur lit chaque enum dans son propre schéma, et le premier label de `every.crew_job` est `director`, comme dans la déclaration `CREATE TYPE crew_job` : ce sont les réglages par défaut de la 7.0, et le seul comportement à partir de la 8.0. Voir [`typeEnumsAcrossSchemas`](/fr/generator#generate.typeEnumsAcrossSchemas) et [`enumOrder`](/fr/generator#generate.enumOrder).
 
@@ -43,7 +43,7 @@ Et ce que le catalogue ne voit pas, comme une colonne qu’un trigger remplit, v
 
 ### Ce que le générateur ne lit pas {#what-the-generator-doesn-t-read}
 
-Le générateur lit les noms, les types, la nullabilité et les valeurs par défaut. Postgres garde aussi chaque clé étrangère et chaque contrainte `CHECK`, dans `pg_constraint`, mais Zapatos 6.6.1 n’a jamais lu cette table, ni le SQL à l’intérieur des vues et des fonctions. pgcast la lit pour distinguer un index unique qu’accepte `ON CONFLICT ON CONSTRAINT` d’un index que cette clause refuse ([`uniqueIndexConstraintsOnly`](/fr/generator#generate.uniqueIndexConstraintsOnly)) ; avec [`domainsTypedAsUnions`](/fr/generator#generate.domainsTypedAsUnions), les valeurs que liste le `CHECK` d’un domaine ; et, avec [`constraintNames`](/fr/generator#generate.constraintNames), les noms que liste le tableau ci-dessus.
+Le générateur lit les noms, les types, la nullabilité et les valeurs par défaut. Postgres garde aussi chaque clé étrangère et chaque contrainte `CHECK`, dans `pg_constraint`, mais Zapatos 6.6.1 n’a jamais lu cette table, ni le SQL à l’intérieur des vues et des fonctions. pgcast la lit pour distinguer un index unique qu’accepte `ON CONFLICT ON CONSTRAINT` d’un index que cette clause refuse ([`uniqueIndexConstraintsOnly`](/fr/generator#generate.uniqueIndexConstraintsOnly)) ; les valeurs que liste le `CHECK` d’un domaine ([domaines de valeurs](/fr/generator#generate.domainsTypedAsUnions)) ; et, avec [`constraintNames`](/fr/generator#generate.constraintNames), les noms que liste le tableau ci-dessus.
 
 Ainsi `ratings.stars`, `CHECK (stars BETWEEN 1 AND 5)`, est un `number` ; un `seat_label` qui respecte `'^[A-Z][0-9]{1,2}$'` est une `string` ; et rien ne dit à TypeScript que `films.studio_id` pointe vers un studio.
 
@@ -76,7 +76,7 @@ Pour les vues, pgcast s’en tient à ce que Postgres déclare, comme Zapatos :
 - Un domaine imbriqué ou un tableau de domaines suit le type de base du domaine au dernier niveau d’imbrication si le générateur reconnaît ce type. En 7.x, [`domainsTypedByContext: false`](/fr/generator#generate.domainsTypedByContext) rétablissait le type du placeholder dans les cinq interfaces ; la 8.0 retire cette option.
 - La contrainte `NOT NULL` de la colonne s’applique au tableau lui-même. Même si les éléments ont pour type un domaine `NOT NULL`, une affectation au-delà de la fin, comme `a[3] = 3` sur `{1}`, enregistre `{1,NULL,3}`. Comme Zapatos 6.6.1, pgcast type `int4[] NOT NULL` en `number[]`, mais `pg` lit `{1,NULL}` comme `[1, null]`.
 - Un tableau d’enums est représenté par du texte dans `Selectable` et par un tableau de labels dans le JSON des raccourcis. [`enumArraysTypedAsText: false`](/fr/generator#generate.enumArraysTypedAsText) convient à un parser qui renvoie un tableau.
-- Un domaine sur `text` dont le `CHECK` liste les valeurs, `CHECK (VALUE IN ('U', 'PG', '12'))`, est une `string`, le type de son placeholder tel que généré, sauf si [`domainsTypedAsUnions`](/fr/generator#generate.domainsTypedAsUnions) est activé.
+- Un domaine sur `text` dont le `CHECK` liste les valeurs, `CHECK (VALUE IN ('U', 'PG', '12'))`, est leur union à partir de la 8.0.0, sauf si un enum ou un autre domaine de ce genre de son schéma prend son nom TypeScript ; il reste une `string`, le type de son placeholder tel que généré, quand le `CHECK` prend une autre forme, `VALUE ~ '^[A-Z]'` ([ce qu’il lit](/fr/generator#generate.domainsTypedAsUnions)). Jusqu’à la 7.x, c’était une `string`, sauf si [`domainsTypedAsUnions`](/fr/generator#generate.domainsTypedAsUnions) était activé.
 - Un `interval` est représenté par un [`PostgresInterval`](/fr/value-types#PostgresInterval) dans une ligne renvoyée par `pg` et par du texte en JSON. [`intervalsTypedAsObjects: false`](/fr/generator#generate.intervalsTypedAsObjects) convient à un parser qui renvoie du texte.
 
 ::: info À venir

@@ -156,3 +156,28 @@ describe('the removed option valuesTypedAsAliases', () => {
     expectTypeOf(check).toBeCallableWith(legacy);
   });
 });
+
+describe('the removed option domainsTypedAsUnions', () => {
+  test('is no key of the config', () => {
+    expectTypeOf<'domainsTypedAsUnions' extends keyof OptionalConfig ? true : false>().toEqualTypeOf<false>();
+    expectTypeOf<'domainsTypedAsUnions' extends keyof CompleteConfig ? true : false>().toEqualTypeOf<false>();
+  });
+
+  test('fails to compile in a literal, old value or kept, alone or beside a kept key', () => {
+    // @ts-expect-error TS2353: removed in 8.0
+    void generate({ domainsTypedAsUnions: false });
+    // @ts-expect-error TS2353: removed in 8.0, even with the value 8.0 keeps
+    void generate({ outDir: './src', domainsTypedAsUnions: true });
+    // @ts-expect-error TS2353: removed in 8.0
+    void check({ outDir: './src', domainsTypedAsUnions: false });
+    // @ts-expect-error TS2353: removed in 8.0
+    const config: Config = { outDir: './src', domainsTypedAsUnions: false };
+    void config;
+  });
+
+  test('compiles in a variable with other keys, as any extra key does', () => {
+    const legacy = { outDir: './src', domainsTypedAsUnions: false };
+    expectTypeOf(generate).toBeCallableWith(legacy);
+    expectTypeOf(check).toBeCallableWith(legacy);
+  });
+});
