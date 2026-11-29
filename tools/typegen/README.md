@@ -9,6 +9,12 @@ npm install pgcast@npm:@pgcast/pgcast pg
 npm install --save-dev @pgcast/typegen
 ```
 
+A package manager that installs no peers, such as npm with `--legacy-peer-deps` or Yarn 1, leaves out the tool's `@pgcast/pgcast` peer, as the alias holds the core under another name. The tool then stops with `@pgcast/pgcast is not installed`. Install the core under its own name too, at the alias's version:
+
+```sh
+npm install --legacy-peer-deps @pgcast/pgcast@<the alias's version>
+```
+
 The tool reads your sources with the JavaScript API of TypeScript 4.1 to 6, from the `typescript` that the `--project` tsconfig resolves. TypeScript 7 has none. npm refuses the install with `ERESOLVE`, and from 0.2.0 a tool installed anyway stops with `typescript 7.0.2 from <tsconfig> has no JavaScript API`. With `--legacy-peer-deps`, which `ERESOLVE` suggests, it stops first on the peer that flag skipped (`@pgcast/pgcast is not installed: …`), and the `npm install @pgcast/pgcast` it suggests fails with `ERESOLVE` again. On TypeScript 7, install the tool in a folder of its own instead, with `typescript@6` and the same `@pgcast/pgcast` version as your application's:
 
 ```sh
