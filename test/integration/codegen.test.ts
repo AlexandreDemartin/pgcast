@@ -841,8 +841,11 @@ ${imports.map(line => `  ${line}\n`).join('')}  export type ${type};  // replace
 }
 `;
 
-    /** The text and the import of the placeholders `names`, the relations of `schemas` read in each order in turn. */
-    const placeholdersInEveryOrder = async (schemas: string[], config: Config, names: string[]) => {
+    /**
+     * The text and the import of the placeholders `names`, the relations of `schemas` read in each order in turn;
+     * `shareHolders` false shares customTypes, customTypeOrigins and customTypeImports only, as a 6.6.1 caller did.
+     */
+    const placeholdersInEveryOrder = async (schemas: string[], config: Config, names: string[], shareHolders = true) => {
       const
         q = (query: pg.QueryConfig) => t.pool.query(query),
         relations = (await Promise.all(schemas.map(async schema =>
@@ -855,7 +858,7 @@ ${imports.map(line => `  ${line}\n`).join('')}  export type ${type};  // replace
       for (const order of orders(relations)) {
         // shared across the relations, as tsForConfig shares them
         const customTypes = Object.create(null), origins = Object.create(null), customTypeImports = Object.create(null),
-          holders = Object.create(null);
+          holders = shareHolders ? Object.create(null) : undefined;
         for (const { rel, schema, enums } of order) await definitionForRelationInSchema(
           rel, schema, await enums, customTypes, complete, q, origins, undefined, undefined, customTypeImports,
           undefined, undefined, undefined, undefined, undefined, undefined, holders);
@@ -1159,6 +1162,34 @@ ${imports.map(line => `  ${line}\n`).join('')}  export type ${type};  // replace
             `, { skipLibCheck: false }), order.join(', ')).toEqual([]);
           }
         });
+    });
+
+    // a domain over an enum shares its placeholder with a domain of another schema that is `any`: a caller that
+    // shares no holders keeps the `any` in the enum's own schema, in whichever order the relations are read (#1013)
+    describe('a placeholder that a domain over an enum shares with an any of another schema', () => {
+      beforeAll(() => t.pool.query(`
+        CREATE SCHEMA placeholder_cuts;
+        CREATE TYPE placeholder_cuts.cut AS (minutes integer);
+        CREATE DOMAIN placeholder_cuts.edit_d AS placeholder_cuts.cut;
+        CREATE TABLE placeholder_cuts.reels (e placeholder_cuts.edit_d);
+        CREATE SCHEMA placeholder_edits;
+        CREATE TYPE placeholder_edits.edit AS ENUM ('rough', 'final');
+        CREATE DOMAIN placeholder_edits.edit_d AS placeholder_edits.edit;
+        CREATE TABLE placeholder_edits.films (e placeholder_edits.edit_d);
+      `));
+      afterAll(() => t.pool.query('DROP SCHEMA placeholder_cuts, placeholder_edits CASCADE'));
+
+      const both = ['placeholder_cuts', 'placeholder_edits'];
+
+      it('keeps any, with no import, when the holders are not shared', async () => {
+        expectInEveryOrder(await placeholdersInEveryOrder(both, {}, ['PgEdit_d'], false), 2,
+          { PgEdit_d: { type: 'any', imports: null } });
+      });
+
+      it('holds the enum, with its import, when they are, as generate() shares them', async () => {
+        expectInEveryOrder(await placeholdersInEveryOrder(both, {}, ['PgEdit_d']), 2,
+          { PgEdit_d: { type: 'placeholder_edits.edit', imports: 'placeholder_edits' } });
+      });
     });
 
     // the relation of the enum's schema names it `string`, TypeScript's own type, and
