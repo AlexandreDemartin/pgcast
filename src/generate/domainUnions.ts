@@ -81,12 +81,14 @@ export const unionTypesForDomains = (unions: DomainUnion[], schemaPrefix: string
   }).join('');
 
 /**
- * Note each placeholder on disk whose text is not what this run writes naming its union, in the order of the unions:
- * it still types its columns. One that names the union with an import that `zapatos/schema` also declares as a type of
- * the placeholder's own name, as 6.10.0 wrote it (`importing`), names it already, and fails to compile (TS2440).
+ * Note each placeholder on disk that holds what an earlier release wrote untouched, in the order of the unions: the
+ * base type, `string` (`untouched`), which still types its columns, or the union named with an import that
+ * `zapatos/schema` also declares as a type of the placeholder's own name, as 6.10.0 wrote it (`importing`), which fails
+ * to compile (TS2440). An edited one is the user's.
  */
 export const warnAboutPlaceholdersOnDisk = (placeholders: (readonly [name: string, domain: string, union: string])[],
-  files: Record<string, string>, config: CompleteConfig, importing: Record<string, string> = {}) => {
+  files: Record<string, string>, config: CompleteConfig, importing: Record<string, string>,
+  untouched: Record<string, string>) => {
   const
     warn = config.warningListener === true ? console.log : config.warningListener || (() => void 0),
     names = moduleNamesOf(config);
@@ -95,7 +97,7 @@ export const warnAboutPlaceholdersOnDisk = (placeholders: (readonly [name: strin
     const file = path.join(config.outDir, names, 'custom', name + config.outExt);
     if (!fs.existsSync(file)) continue;
     const text = fs.readFileSync(file, 'utf8');
-    if (text === files[name]) continue;
+    if (text === files[name] || text !== importing[name] && text !== untouched[name]) continue;
     warn(`Note: ${domain} is typed by the values of its CHECK as ${union} in ${names}/schema, ` +
       (text === importing[name] ?
         `and its placeholder ${file}, written before, names it too, but imports ${name} from ${names}/schema, which ` +

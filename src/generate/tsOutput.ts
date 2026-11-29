@@ -417,9 +417,11 @@ const tsForQueries = async (config: CompleteConfig, queryFn: (q: pg.QueryConfig)
     ...schemaData.flatMap(r => r.topLevelNames)] }], config, customTypes, customTypeOrigins, new Map(leftOutOnDisk.map(
     ({ name, label, union, now }) => [label, `${name}, written before as its union, still names ${union}, now ${now}, until deleted`])));
   warnAboutSharedCustomTypeNames(customTypeOrigins, config);
-  // as 6.10.0 wrote them: with the import of a placeholder's own name, which a type of zapatos/schema may take too
+  // as 6.10.0 wrote them: with the import of a placeholder's own name, which a type of zapatos/schema may take too; and
+  // as Zapatos 6.6.1 and 7.x by default wrote them, holding the base type
   warnAboutPlaceholdersOnDisk(unionPlaceholders, customTypeSourceFiles, config,
-    sourceFilesForCustomTypes(customTypes, names, customTypeImports, new Set()));
+    sourceFilesForCustomTypes(customTypes, names, customTypeImports, new Set()),
+    sourceFilesForCustomTypes(Object.fromEntries(unionPlaceholders.map(([name]) => [name, 'string'])), names, {}, new Set()));
   warnAboutLeftOutPlaceholdersOnDisk(leftOutOnDisk, config);
 
   return { ts, customTypeSourceFiles };

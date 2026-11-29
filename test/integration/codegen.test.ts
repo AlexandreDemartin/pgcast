@@ -2535,7 +2535,7 @@ export type cover = 'matt' | 'gloss';`);
       for (const name of read) writeFileSync(join(outDir, 'zapatos/custom', name + '.d.ts'), stringPlaceholder(name));
     };
 
-    it('is kept, and named by a note, once per run, in the order of the domains, when it is not what the run writes', async () => {
+    it('is kept, and named by a note, once per run, in the order of the domains, when it holds what Zapatos 6.6.1 and 7.x wrote', async () => {
       await writeStrings();
       const warnings = await run({});
       expect(notesOf(warnings)).toEqual([
