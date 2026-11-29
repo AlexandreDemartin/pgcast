@@ -3495,7 +3495,7 @@ it('keeps the same identifiers and parameters in both forms of a select', () => 
     for (const [fragment, text, values, statement] of [
       [q, rows, [name], 'rows'], [copy, aggregate, [name], 'aggregate'], [automatic, aggregate, [name], automatic.preparedName],
       [q.copy({ literals: ['SELECT ', ''], expressions: [param(name)], preparedName: 'override' }), 'SELECT $1', [name], 'override'],
-      [sql`${prefix}, (${q})`, `SELECT $1::int AS n, (${aggregate.replace(' = $1)', ' = $2)')})`, [1, name], 'rows'],
+      [sql`${prefix}, (${q})`, `SELECT $1::int AS n, (${aggregate.replace(' = $1)', ' = $2)')})`, [1, name], undefined],
       [db.withCTEs({ k: prefix }, q), `WITH "k" AS (SELECT $1::int AS n) ${rows.replace(' = $1)', ' = $2)')}`, [1, name], undefined],
     ] as const) {
       const compiled = fragment.compile();
@@ -3506,6 +3506,29 @@ it('keeps the same identifiers and parameters in both forms of a select', () => 
     }
     expect(automatic.preparedName).toMatch(/^_zapatos_prepared_\d+$/);
     expect(aggregateNames).toEqual(['aggregate', automatic.compile().name]);
+  }
+});
+
+// #1010: a prepared name is the query's, never written into its text, and only the fragment compiled on its own sends it
+it('keeps a hostile prepared name out of the text, and off a query that nests the fragment', () => {
+  for (const name of [hostile.dquote, hostile.squote, hostile.semicolon, hostile.dashes, hostile.comment,
+    hostile.dollar, hostile.backslash, hostile.nul]) {
+    const
+      plain = sql`SELECT ${'id'} FROM ${'users'} WHERE ${{ display_name: name }}`,
+      prepared = sql`SELECT ${'id'} FROM ${'users'} WHERE ${{ display_name: name }}`.prepared(name),
+      text = 'SELECT "id" FROM "users" WHERE ("display_name" = $1)',
+      outer = (inner: db.SQLFragment<any>) => sql`SELECT ${param(1)}::int AS n, (${inner}) AS x`;
+    expect(prepared.compile()).toEqual({ text, values: [name], name });
+    expect(outer(prepared).compile()).toEqual({ text: `SELECT $1::int AS n, (${text.replace('$1', '$2')}) AS x`, values: [1, name] });
+    expect(sql`${prepared}`.compile()).toEqual({ text, values: [name] });
+    // each nesting compiles as it does around the unprepared fragment, the text and values unchanged
+    for (const nest of [outer, (inner: db.SQLFragment<any>) => sql`${inner}`,
+      (inner: db.SQLFragment<any>) => db.withCTEs({ k: inner }, sql`SELECT * FROM k`),
+      (inner: db.SQLFragment<any>) => db.selectOne('users', { id: 1 }, { lateral: { k: inner } })]) {
+      expect(nest(prepared).compile()).toEqual(nest(plain).compile());
+      expect(nest(prepared).compile()).not.toHaveProperty('name');
+      expect(nest(prepared).prepared('outer').compile()).toEqual({ ...nest(plain).compile(), name: 'outer' });
+    }
   }
 });
 

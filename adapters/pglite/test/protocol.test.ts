@@ -141,6 +141,27 @@ describe('prepared queries', () => {
     expect(await both(u.pool())).toEqual([[{ a: 1 }], [{ a: 2 }]]);
   });
 
+  // #1010: a prepared select names its own query only, never a query that nests it, its copies included
+  it('runs a query that nests a prepared select beside the select, as pg does', async () => {
+    const scenario = async (q: db.QueryableLike, tag: string) => {
+      const select = db.select('orgs', { country: 'FR' }, { columns: ['code'], order: { by: 'code', direction: 'ASC' } }).prepared(`orgs_nested_${tag}`);
+      const outcome = (fragment: db.SQLFragment<any, any>) => fragment.run(q).catch((e: Error) => e.message);
+      return [
+        await outcome(select),
+        await outcome(db.sql`SELECT (${select}) AS x`),
+        await outcome(db.sql`${select}`),
+        await outcome(db.sql`SELECT (${select.copy()}) AS x`),
+        await outcome(db.sql`SELECT (${select.copy()}) AS y`),
+        await outcome(db.selectOne('orgs', { country: 'FR', code: 'acme' }, { columns: [], lateral: { child: select } })),
+        await outcome(db.withCTEs({ child: select }, db.sql`SELECT result FROM child`)),
+        await outcome(select),
+      ];
+    };
+    const viaAdapter = await scenario(u.pool(), 'adapter'), rows = [{ code: 'acme' }, { code: 'acme-lyon' }];
+    expect(viaAdapter).toEqual([rows, [{ x: rows }], [{ result: rows }], [{ x: rows }], [{ y: rows }], { child: rows }, [{ result: rows }], rows]);
+    expect(viaAdapter).toEqual(await scenario(u.t.client, 'pg'));
+  });
+
   it('prepares a name once for queries sent at the same moment', async () => {
     const same = () => u.pool().query({ text: 'SELECT $1::int AS n', values: [6], name: 'at_once' });
     expect((await Promise.all([same(), same(), same()])).map(r => r.rows)).toEqual([[{ n: 6 }], [{ n: 6 }], [{ n: 6 }]]);

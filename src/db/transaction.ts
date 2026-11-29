@@ -706,12 +706,6 @@ async function* cursorBatches<RunResult>(
   declaration.runResultTransform = fetch.runResultTransform = qr => { response = qr; return qr.rows; };
 
   try {
-    const compileDeclaration = declaration.compile;
-    declaration.compile = () => {
-      const compiled = compileDeclaration();
-      delete compiled.name;  // a nested prepared fragment can name the whole DECLARE
-      return compiled;
-    };
     await declaration.run(txnClient);
     for (;;) {
       if (ended()) throw new Error(iteratedAfter);
