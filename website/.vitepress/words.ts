@@ -89,7 +89,7 @@ const en = {
     catalog: {
         title: 'Types read from the catalog, once',
         desc: "Postgres's catalog, pg_catalog and information_schema, is read by pgcast's generator, npx pgcast, which " +
-          'writes zapatos/schema.d.ts. From then on, TypeScript checks your code against that file alone, without ' +
+          'writes pgcast/schema.d.ts. From then on, TypeScript checks your code against that file alone, without ' +
           'connecting again.',
         catalog: "Postgres's catalog",
         asks: "pgcast's generator asks it",
@@ -238,7 +238,7 @@ const fr: Words = {
     catalog: {
         title: 'Des types lus dans le catalogue, une fois',
         desc: 'Le catalogue de Postgres, pg_catalog et information_schema, est lu par le générateur de pgcast, npx ' +
-          'pgcast, qui écrit zapatos/schema.d.ts. Dès lors, TypeScript vérifie votre code avec ce seul fichier, sans ' +
+          'pgcast, qui écrit pgcast/schema.d.ts. Dès lors, TypeScript vérifie votre code avec ce seul fichier, sans ' +
           'se reconnecter.',
         catalog: 'Le catalogue de Postgres',
         asks: 'le générateur de pgcast l’interroge',
