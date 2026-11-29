@@ -6,6 +6,8 @@ pgcast is forked from [Zapatos 6.6.1](https://github.com/jawj/zapatos/tree/v6.6.
 
 ## [Unreleased]
 
+## [8.0.0] - 2026-11-29
+
 ### Changed
 
 - Breaking: under `distinct: true`, a `lateral` passed through is compared as `jsonb` when it was built as a `json` read, whatever `runResultTransform` it runs. With 7.3.0's `shortcutsUseJson: true`, a `count()`, another aggregate, or a `selectOne()`, `selectExactlyOne()` or `selectRows()` built with `distinct: true`, that the caller gave a `json` read's `runResultTransform` is compared as written, by its type's own equality: under a `selectOne()`, `selectExactlyOne()` or `selectRows()`, `pg` gives its count as a string and a `timestamptz` as a `Date`, where 7.3.0 gave `jsonb`'s number and string; two `interval`s equal as intervals are one row; a `json` result fails with 42883; and an `order` or `groupBy` on its `to_jsonb()` fails. On the 7.x default, 8.0 compares it as 7.x did. On every 7.x setting, a `copy()` with its `literals` overridden of a `json` read whose `runResultTransform` the caller replaced is compared as `jsonb`, where 7.x compared it as written: `pg` gives `SELECT 7::bigint` as `7`, where 7.x gave `"7"` ([migration](https://pgcast.dev/switching#from-8-0-runResultTransform)). [#1003](https://github.com/AlexandreDemartin/pgcast/issues/1003)
