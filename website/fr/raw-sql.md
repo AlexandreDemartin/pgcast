@@ -1,5 +1,5 @@
 ---
-english: c388cbd38021
+english: c22392c00b5c
 description: "Quand aucun raccourci n’écrit la requête dont vous avez besoin, écrivez-la dans le template sql, et gardez hors de son texte toute valeur venue de l’extérieur."
 ---
 
@@ -358,7 +358,7 @@ Si la requête principale est un `selectExactlyOne()`, elle garde sa vérificati
 À partir de la 8.0.0, `withCTEs()` autour d’un autre `withCTEs()` écrit un seul `WITH`, ses propres CTE d’abord, si bien qu’une fonction peut ajouter ses CTE à une requête qui en a déjà : `WITH "recent" AS (SELECT 1), "rich" AS (SELECT 2) SELECT * FROM rich`<!-- probe: db.withCTEs({ recent: db.sql`SELECT 1` }, db.withCTEs({ rich: db.sql`SELECT 2` }, db.sql`SELECT * FROM rich`)) -->. Pendant toute la 7.x, il en écrivait deux, que Postgres refusait (42601).
 
 - Une CTE intérieure peut lire une CTE extérieure, et un troisième niveau ou un `{}` entre les deux ne change rien.
-- Un nom donné aux deux niveaux lève l’erreur "This `withCTEs()` and the `withCTEs()` of its query both name a CTE …, and pgcast writes their CTEs in one `WITH`, where Postgres refuses a name twice (42712): rename one of them."<!-- message -->, avant toute requête.
+- Un nom donné aux deux niveaux, tel que Postgres le lit (ses 63 premiers octets), lève l’erreur "This `withCTEs()` and the `withCTEs()` of its query both name a CTE …, and pgcast writes their CTEs in one `WITH`, where Postgres refuses a name twice (42712): rename one of them."<!-- message -->, avant toute requête.
 - Un fragment `sql` qui commence par son propre `WITH`, même autour d’un résultat de `withCTEs()`, est écrit tel quel, et refusé (42601).
 
 Le résultat n’est jamais une requête préparée, quelle que soit la requête d’origine, `{}` compris, pour qu’un même nom ne désigne jamais deux textes : appelez [`prepared()`](/fr/sql-template#prepared) sur le résultat. Une liste construite à l’exécution donne un texte par liste : donnez à chacun son propre nom.
