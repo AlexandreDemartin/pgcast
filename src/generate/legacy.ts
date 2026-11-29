@@ -10,11 +10,6 @@ import * as fs from 'fs';
 import { CompleteConfig } from "./config";
 
 
-const recurseNodes = (node: string): string[] =>
-  fs.statSync(node).isFile() ? [node] :
-    fs.readdirSync(node).reduce<string[]>((memo, n) =>
-      memo.concat(recurseNodes(path.join(node, n))), []);
-
 export function srcWarning(config: CompleteConfig) {
   if (config.outExt === '.ts') return;  // if .ts extension is explicitly set, our legacy detection code fails
 
@@ -29,9 +24,11 @@ export function srcWarning(config: CompleteConfig) {
     legacySrcExists = fs.existsSync(legacySrcPath),
     legacyCustomName = 'custom',
     legacyCustomPath = path.join(legacyFolderPath, legacyCustomName),
-    legacyCustomPathExists = fs.existsSync(legacyCustomPath),
+    legacyCustomPathExists = fs.existsSync(legacyCustomPath) && fs.statSync(legacyCustomPath).isDirectory(),
+    // the source mode, to Zapatos 2.0.1, wrote into custom/ only index.ts and a Pg<Name>.ts per type: others are the user's
     legacyCustomTypes = !legacyCustomPathExists ? [] :
-      recurseNodes(legacyCustomPath).filter(f => !f.match(/[.]d[.]ts$/)),
+      fs.readdirSync(legacyCustomPath, { withFileTypes: true })
+        .filter(f => f.isFile() && /^(?:index|Pg\w+)[.]ts$/.test(f.name)),
     legacyCustomTypesExist = legacyCustomTypes.length > 0;
 
   if (legacySchemaExists || legacySrcExists || legacyCustomTypesExist) {

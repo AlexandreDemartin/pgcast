@@ -206,7 +206,7 @@ await db.insert('films', {
 
 - The SQL doesn't change: `'12'` is still sent as a parameter, and Postgres still checks it.
 - Add a value to the `CHECK`, run the generator, and the union has it: the placeholder only names it.
-- A placeholder already on disk, written by 7.x or edited, keeps typing the column: the generator never rewrites it, and notes it on each run. Delete it, and the next run writes it naming the union. A narrower or branded type stays yours to write there: `certificate & { readonly __brand: 'Certificate' }`.
+- A placeholder already on disk, written by 7.x or edited, keeps typing the column: the generator never rewrites it, and notes it on each run while it holds, whitespace aside, what 7.x wrote, `string`; an edited one gets no note. Delete it, and the next run writes it naming the union. A narrower or branded type stays yours to write there: `certificate & { readonly __brand: 'Certificate' }`.
 - What it reads, and what it leaves out, such as `varchar`, `NULL` among the values or a `CHECK` added `NOT VALID`: [`domainsTypedAsUnions`](/generator#generate.domainsTypedAsUnions).
 
 ### A `jsonb` domain
