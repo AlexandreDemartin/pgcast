@@ -1345,6 +1345,25 @@ ${imports.map(line => `  ${line}\n`).join('')}  export type ${type};  // replace
           db.insert('union_twin.certs', { id: 1, label: 'PG' });`, { skipLibCheck })).toEqual([]);
         expect((await codegen(twin)).customTypeSourceFiles.PgAge_rating).toBe(stringPlaceholder('PgAge_rating'));
       });
+
+      it('notes that the other declarations clash, beside two enums of its name', async () => {
+        await t.pool.query(`
+          CREATE SCHEMA union_trio;
+          CREATE TYPE union_trio."age rating" AS ENUM ('U');
+          CREATE TYPE union_trio."age-rating" AS ENUM ('PG');
+          CREATE DOMAIN union_trio.age_rating AS text CHECK (VALUE IN ('12'));
+          CREATE TABLE union_trio.certs (id int PRIMARY KEY, rating union_trio.age_rating);
+        `);
+        try {
+          expect((await warningsOf({ schemas: { union_trio: all } })).filter(w => w.includes('named age_rating'))).toEqual([
+            'Note: domain "union_trio"."age_rating", enum "union_trio"."age rating" and enum "union_trio"."age-rating" are all ' +
+            'named age_rating in TypeScript, so the domain is not typed by its CHECK: its placeholder types its columns as a string, ' +
+            'and the other declarations clash. To type them apart, rename one of them in the database.',
+          ]);
+        } finally {
+          await t.pool.query('DROP SCHEMA union_trio CASCADE');
+        }
+      });
     });
 
     // declared, the union would take a name of the generator's own: an aggregate type (TS2300, and `Table` would be
