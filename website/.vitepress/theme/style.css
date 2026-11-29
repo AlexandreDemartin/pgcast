@@ -552,20 +552,8 @@ svg.icon { width: 16px; height: 16px; flex: none; }
    in the first screen. A card on a phone */
 .landing .hero {
   --hero-top: 72px; --hero-line: clamp(2.5rem, 6vw, 4.5rem);
-  position: relative; padding-block: var(--hero-top) 56px;
+  padding-block: var(--hero-top) 56px;
 }
-/* the eyebrow, a SQL comment over the line: pgcast's provenance, credited rather than pitched; Zapatos links Switch from
-   Zapatos, underlined faintly until hovered. Out of the hero's flow, so that nothing under it moves: in the room over
-   the line, as far from the top bar as from the line, glyph to glyph (the line's caps .226em under its box's top, the
-   eyebrow's cap top and baseline 1.5px and 11px under its own); its hyphen's ink on the line's left edge */
-.landing .eyebrow {
-  position: absolute; left: -1px; top: calc((var(--hero-top) + .226 * var(--hero-line) - 12.5px) / 2); margin: 0;
-  font: 500 13px/1 var(--font-mono); color: var(--accent);
-}
-.landing .eyebrow a {
-  color: inherit; text-decoration-thickness: 1px; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
-}
-@media (hover: hover) and (pointer: fine) { .landing .eyebrow a:hover { text-decoration-color: currentColor; } }
 .landing .hero h1 { font-size: var(--hero-line); margin: 0 0 20px; letter-spacing: -.025em; text-wrap: balance; }
 /* each half of the line, so it breaks after the comma where both fit, and within a half only where one does not */
 .landing .hero h1 .half { display: inline-block; }

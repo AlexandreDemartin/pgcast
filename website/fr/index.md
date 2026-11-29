@@ -1,5 +1,5 @@
 ---
-english: f0d32fbdb0d3
+english: c61732725d97
 layout: home
 markdownStyles: false
 title: Le Postgres que vous connaissez, avec toute la puissance de TypeScript
@@ -8,8 +8,6 @@ description: "Le Postgres que vous connaissez, avec toute la puissance de TypeSc
 
 <main class="landing">
 <section class="hero">
-
-<p class="eyebrow">-- un fork maintenu de <a href="/fr/switching">Zapatos 6.6.1</a></p>
 
 <h1><span class="half">Le Postgres que vous connaissez,</span> <span class="half">avec toute la puissance de TypeScript<span class="op">::</span></span></h1>
 
