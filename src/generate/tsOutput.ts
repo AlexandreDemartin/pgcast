@@ -84,7 +84,7 @@ const
   takenAtTopLevel = new Set([...fixedTopLevelTypes, ...unqualifiedTypes, 'db', 'c']);
 
 const sourceFilesForCustomTypes = (customTypes: CustomTypes, names: string, schemaImports: Record<string, string | null>,
-  topLevelTypes: Set<string>) =>
+  topLevelTypes: Set<string>, importsDb = (baseType: string) => baseType.startsWith('db.')) =>
   Object.fromEntries(Object.entries(customTypes)
     .map(([name, baseType]) => {
       const
@@ -97,7 +97,7 @@ const sourceFilesForCustomTypes = (customTypes: CustomTypes, names: string, sche
         name,
         customTypeHeader + declareModule(`${names}/custom`,
           // 6.6.1 imported db for db.JSONValue alone: db.Int8String and the others failed to compile
-          (baseType.startsWith('db.') ? `import type * as db from '${names}/db';\n` : ``) +
+          (importsDb(baseType) ? `import type * as db from '${names}/db';\n` : ``) +
           (imported && !sameName ? `import type { ${imported} } from '${names}/schema';\n` : ``) +
           `export type ${name} = ${type};  // replace with your custom type or interface as desired`
         )
@@ -417,11 +417,19 @@ const tsForQueries = async (config: CompleteConfig, queryFn: (q: pg.QueryConfig)
     ...schemaData.flatMap(r => r.topLevelNames)] }], config, customTypes, customTypeOrigins, new Map(leftOutOnDisk.map(
     ({ name, label, union, now }) => [label, `${name}, written before as its union, still names ${union}, now ${now}, until deleted`])));
   warnAboutSharedCustomTypeNames(customTypeOrigins, config);
+  // as Zapatos 6.6.1 wrote those naming a db type, importing db for db.JSONValue alone, in zapatos/custom, the only
+  // names it wrote; db.PostgresInterval came later, imported
+  const
+    dbTypes = names === 'zapatos' ?
+      Object.keys(customTypes).filter(name => /^db\.(?!PostgresInterval\b)/.test(customTypes[name])).sort() : [],
+    unimported = sourceFilesForCustomTypes(Object.fromEntries(dbTypes.map(name => [name, customTypes[name]])), names, {},
+      new Set(), baseType => baseType === 'db.JSONValue');
   // as 6.10.0 wrote them: with the import of a placeholder's own name, which a type of zapatos/schema may take too; and
   // as Zapatos 6.6.1 and 7.x by default wrote them, holding the base type
   warnAboutPlaceholdersOnDisk(unionPlaceholders, customTypeSourceFiles, config,
     sourceFilesForCustomTypes(customTypes, names, customTypeImports, new Set()),
-    sourceFilesForCustomTypes(Object.fromEntries(unionPlaceholders.map(([name]) => [name, 'string'])), names, {}, new Set()));
+    sourceFilesForCustomTypes(Object.fromEntries(unionPlaceholders.map(([name]) => [name, 'string'])), names, {}, new Set()),
+    dbTypes.map(name => [name, customTypes[name], unimported[name]] as const));
   warnAboutLeftOutPlaceholdersOnDisk(leftOutOnDisk, config);
 
   return { ts, customTypeSourceFiles };

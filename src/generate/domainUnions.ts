@@ -84,22 +84,24 @@ export const unionTypesForDomains = (unions: DomainUnion[], schemaPrefix: string
  * Note each placeholder on disk that holds what an earlier release wrote untouched, in the order of the unions: the
  * base type, `string` (`untouched`), which still types its columns, or the union named with an import that
  * `zapatos/schema` also declares as a type of the placeholder's own name, as 6.10.0 wrote it (`importing`), which fails
- * to compile (TS2440). Whitespace aside, so that a CRLF checkout or a formatter's spacing leaves it untouched; any
- * other change, a formatter's quotes included, makes it the user's.
+ * to compile (TS2440). Then each that names a db type with no import of db, as Zapatos 6.6.1 wrote it (`unimported`, by
+ * name), which fails to compile (TS2503). Whitespace aside, so that a CRLF checkout or a formatter's spacing leaves it
+ * untouched; any other change, a formatter's quotes included, makes it the user's.
  */
 export const warnAboutPlaceholdersOnDisk = (placeholders: (readonly [name: string, domain: string, union: string])[],
   files: Record<string, string>, config: CompleteConfig, importing: Record<string, string>,
-  untouched: Record<string, string>) => {
+  untouched: Record<string, string>, unimported: (readonly [name: string, type: string, text: string])[]) => {
   const
     warn = config.warningListener === true ? console.log : config.warningListener || (() => void 0),
     names = moduleNamesOf(config),
-    bare = (text: string) => text.replace(/\s+/g, ' ').trim();
+    bare = (text: string) => text.replace(/\s+/g, ' ').trim(),
+    fileOf = (name: string) => path.join(config.outDir, names, 'custom', name + config.outExt),
+    onDisk = (file: string) => fs.existsSync(file) ? bare(fs.readFileSync(file, 'utf8')) : undefined;
 
   for (const [name, domain, union] of placeholders) {
-    const file = path.join(config.outDir, names, 'custom', name + config.outExt);
-    if (!fs.existsSync(file)) continue;
-    const text = bare(fs.readFileSync(file, 'utf8'));
-    if (text === bare(files[name]) || text !== bare(importing[name]) && text !== bare(untouched[name])) continue;
+    const file = fileOf(name), text = onDisk(file);
+    if (text === undefined || text === bare(files[name]) ||
+      text !== bare(importing[name]) && text !== bare(untouched[name])) continue;
     warn(`Note: ${domain} is typed by the values of its CHECK as ${union} in ${names}/schema, ` +
       (text === bare(importing[name]) ?
         `and its placeholder ${file}, written before, names it too, but imports ${name} from ${names}/schema, which ` +
@@ -107,6 +109,14 @@ export const warnAboutPlaceholdersOnDisk = (placeholders: (readonly [name: strin
         `the next run writes it naming the union with no import.` :
         `but its placeholder ${file}, written before, still types its columns. To type them by the database, delete it: ` +
         `the next run writes it naming the union.`));
+  }
+
+  for (const [name, type, written] of unimported) {
+    const file = fileOf(name), text = onDisk(file);
+    if (text === undefined || text === bare(files[name]) || text !== bare(written)) continue;
+    warn(`Note: the placeholder ${file}, written before, names ${type} with no import of ${names}/db: it fails to ` +
+      `compile (TS2503), and under skipLibCheck its columns are ${type.endsWith('[]') ? 'any[]' : 'any'}. Add import ` +
+      `type * as db from '${names}/db'; inside its declare module, or delete it: the next run writes it with that import.`);
   }
 };
 
