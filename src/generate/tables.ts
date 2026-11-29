@@ -14,7 +14,7 @@ import { domainRootsInDatabase } from './domainRoots';
 import { refuseRemovedOptions } from './removedOptions';
 import type { CustomTypes, CustomTypeOrigins } from './tsOutput';
 import { CompleteConfig } from './config';
-import { jsdocText, stringLiteral, tsIdentifier } from './quote';
+import { jsdocText, stringLiteral, tsIdentifier, tsOwnTypes as ownTypes } from './quote';
 
 // still exported here, where 6.6.1 declared them: a declaration may name them as zapatos/dist/generate/tables
 export { relationsInSchema } from './relations';
@@ -26,7 +26,7 @@ export type { Relation } from './relations';
 type DomainRoots = Record<string, { schema: string; name: string; isArray: boolean }>;
 
 // TypeScript's own types that an enum may be named after: a placeholder naming one compiles without an import
-const tsOwnTypes = new Set('any bigint boolean never number object string symbol undefined unknown'.split(' '));
+const tsOwnTypes = new Set(ownTypes);
 const hasOwn = (o: object, key: string) => Object.prototype.hasOwnProperty.call(o, key);
 const isEnumArray = (name: string, enums: EnumData) =>
   name.startsWith('_') && !hasOwn(enums, name) && hasOwn(enums, name.slice(1));
@@ -93,6 +93,8 @@ export const definitionForRelationInSchema = async (
   }> = Object.create(null),
   // an 'out' parameter too: the global types, Date and Buffer, that the columns' types name, but as an enum of this schema
   globalsNamed?: Set<string>,
+  // an 'out' parameter too: the names that the types of the columns typed by an enum of this schema give unqualified
+  ownEnumsNamed?: Set<string>,
 ) => {
   refuseRemovedOptions(config);  // given a config finaliseConfig() never saw, too
   const
@@ -267,12 +269,16 @@ export const definitionForRelationInSchema = async (
 
     } else if (enumArray && enumArraysAsText) selectableType = 'string';
 
-    // the global types the columns' types name, which an enum of this schema of the same name takes the place of
-    if (globalsNamed && !byOwnEnum) {
-      const types = [selectableType, JSONSelectableType, whereableType, insertableType, updatableType].join(' ');
+    // the global types the columns' types name, which an enum of this schema of the same name takes the place of; and
+    // the enum a column's types name, scalar or array, alone or under domains, but not a domain's placeholder, which a
+    // type of that name in its relation's namespace takes the place of
+    const named = (pattern: RegExp) => [selectableType, JSONSelectableType, whereableType, insertableType, updatableType]
       // labels written out are string literals, which may hold the names
-      for (const name of types.replace(/'(?:[^'\\]|\\.)*'/g, '').match(/(?<![\w$.])(?:Buffer|Date)(?![\w$])/g) ?? []) {
-        globalsNamed.add(name);
+      .join(' ').replace(/'(?:[^'\\]|\\.)*'/g, '').match(pattern) ?? [];
+    if (globalsNamed && !byOwnEnum) for (const name of named(/(?<![\w$.])(?:Buffer|Date)(?![\w$])/g)) globalsNamed.add(name);
+    if (ownEnumsNamed && byOwnEnum) {
+      for (const name of named(/(?<![\p{ID_Continue}$.\u200C\u200D])[\p{ID_Start}$_][\p{ID_Continue}$\u200C\u200D]*/gu)) {
+        ownEnumsNamed.add(name);
       }
     }
 

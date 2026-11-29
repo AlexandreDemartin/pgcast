@@ -25,6 +25,10 @@ const
   // output, refused at type-check (TS2457) but typed `string` under skipLibCheck
   refusedAsType = new Set([...refusedAsNamespace, 'as']);
 
+/** TypeScript's own types whose names parse as a type's but no type alias can take (TS2457): `void` and `null` are refused. */
+export const tsOwnTypes = ['any', 'bigint', 'boolean', 'never', 'number', 'object', 'string', 'symbol', 'undefined',
+  'unknown'];
+
 /**
  * The TypeScript name of a schema or a relation (`'namespace'`), or of an enum (`'type'`): its Postgres name if
  * TypeScript takes it there; otherwise each run of characters an identifier cannot hold becomes `_`, a name that
