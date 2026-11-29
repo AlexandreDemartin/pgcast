@@ -33,7 +33,7 @@ const identifierQueries = (input: string) => ({
   key: sql`SELECT 1 FROM ${'users'} WHERE ${{ [input]: 1 }}`,
 });
 
-/** What each input gives in each query (by default as a column, a table and a Whereable key): its rows, or its error code. */
+/** What each input gives in each query (by default as a column, a table and a Whereable key): its rows, its error code, or `throws: <message>` for an error without one. */
 const identifierOutcomes = async (
   inputs: Record<string, string>,
   queries: (input: string) => Record<string, { run: (client: pg.ClientBase) => Promise<unknown> }> = identifierQueries,
@@ -49,7 +49,8 @@ const identifierOutcomes = async (
         await t.client.query('RELEASE SAVEPOINT pgcast_identifier');
       } catch (err) {
         await t.client.query('ROLLBACK TO SAVEPOINT pgcast_identifier');
-        outcomes[`${name} ${where}`] = (err as { code?: string }).code;
+        // an error without a code is pgcast's refusal, given by its message so that no other throw passes for it
+        outcomes[`${name} ${where}`] = (err as { code?: string }).code ?? `throws: ${(err as Error).message}`;
       }
     }
   }
@@ -948,8 +949,8 @@ describe('without parameters (simple protocol)', () => {
   });
 
   it('no hostile table name, alias or lateral key of select() runs SQL of its own', async () => {
-    // compiled text: test/unit/injection.test.ts; rows are given as their number; a lateral key is
-    // also a parameter, so its query goes through the extended protocol
+    // compiled text: test/unit/injection.test.ts; rows are given as their number; a lateral key beside every
+    // column is a column alias, so pgcast refuses a NUL and one over 63 bytes before the query is sent
     const rows = (q: db.SQLFragment<any[]>) => ({ run: async (client: pg.ClientBase) => `${(await q.run(client)).length} rows` });
     expect(await identifierOutcomes({
       dquote: 'a"b', squote: "a'b", semicolon: 'a;b', dashes: 'a--b', comment: 'a/*b', dollar: 'a$1b',
@@ -1004,13 +1005,13 @@ describe('without parameters (simple protocol)', () => {
         "mixedEscaped key": "3 rows",
         "mixedEscaped table": "0A000",
         "nul alias": "08P01",
-        "nul key": undefined,
+        "nul key": "throws: The key "a\\u0000b" cannot be a column alias, which an \`extras\` or \`lateral\` key beside every column becomes: it holds a NUL. Give \`columns\`, whose keys stay parameters.",
         "nul table": "08P01",
         "prequoted alias": "3 rows",
         "prequoted key": "3 rows",
         "prequoted table": "42P01",
         "prequotedCloses alias": "3 rows",
-        "prequotedCloses key": undefined,
+        "prequotedCloses key": "throws: The key "\\"a\\"; UPDATE users SET display_name = 'injected' WHERE id = 1; --\\"" cannot be a column alias, which an \`extras\` or \`lateral\` key beside every column becomes: it takes 65 bytes in UTF-8, over Postgres's 63. Give \`columns\`, whose keys stay parameters.",
         "prequotedCloses table": "42P01",
         "prequotedEmpty alias": "3 rows",
         "prequotedEmpty key": "3 rows",
@@ -1878,17 +1879,22 @@ it('runs a select with punctuation in its alias and filter in both forms', async
 
 describe('a hostile string as columns or returning, past the type', () => {
   it('is one statement, its characters one column each: run() rejects with 42703 on the first, as in Zapatos 6.6.1', async () => {
-    // read by index, as 6.6.1's mapWithSeparator() read it (#958); each key is a parameter, so pg sends one statement
-    const input = 'x"; DELETE FROM users; --' as any, users = async () => (await t.client.query('SELECT count(*)::int AS n FROM users')).rows[0].n;
-    const before = await users();
-    for (const query of [
+    // read by index, as 6.6.1's mapWithSeparator() read it (#958); each key is a parameter, so pg sends one statement,
+    // and each character is one quoted column, frozen here: a count of users read after pgError()'s ROLLBACK TO
+    // SAVEPOINT would prove nothing
+    const
+      input = 'x"; DELETE FROM users; --' as any,
+      pairs = (text: string) => text.replace(/\$\d+/g, '$').match(/json_build_object\(.*\) AS result/)![0];
+    const queries = [
       db.select('users', all, { columns: input }),
       db.insert('users', { email: 'eve@example.com', display_name: 'Eve' }, { returning: input }),
       db.deletes('users', { id: 3 }, { returning: input }),
-    ]) {
-      expect(query.compile().values.length).toBeGreaterThan(0);
+    ];
+    expect(queries[0]!.compile().text).toBe('SELECT json_build_object($1::text, "x", $2::text, """", $3::text, ";", $4::text, " ", $5::text, "D", $6::text, "E", $7::text, "L", $8::text, "E", $9::text, "T", $10::text, "E", $11::text, " ", $12::text, "F", $13::text, "R", $14::text, "O", $15::text, "M", $16::text, " ", $17::text, "u", $18::text, "s", $19::text, "e", $20::text, "r", $21::text, "s", $22::text, ";", $23::text, " ", $24::text, "-", $25::text, "-") AS result FROM "users"');
+    for (const query of queries) {
+      expect(pairs(query.compile().text)).toBe(pairs(queries[0]!.compile().text));
+      expect(query.compile().values.slice(-25)).toEqual([...input]);
       expect(await pgError(t.client, () => query.run(t.client))).toEqual({ code: '42703', message: 'column "x" does not exist' });
-      expect(await users()).toBe(before);
     }
     // over 50 characters, 50 keys, refused while compiling, before any query
     await expect(db.select('users', all, { columns: `x"; ${update}; --` as any }).run(t.client))
