@@ -26,6 +26,9 @@ Candidates for a check, a rule or a skill line.
 - #1023 — merging master into a branch that holds a squashed PR's commits unsquashed can bring back a line the branch deleted with no conflict; compare `git diff -U0 <merged parent> <old tip>` with `git diff -U0 origin/master <merge>` — builder
 - #1022 — after a folder rename, grep the whole repo for the old path, tool configs and `.agents/` included (`context7.json`), not only the folder's tree — branch-reviewer
 - #1022 — an extension's docs describing its next release's default merge with that release's code change, not the core's: the site deploys at merge, npm shows a README at release — branch-reviewer
+- #1026 `defect` — a CI step that swaps one dependency with `npm install --no-save --package-lock=false` resolves the whole tree again, so a peer moves to its new `latest` the day it ships: typegen's pg 8.6.0 jobs went red on core 8.0.0 an hour after its release; keep the lockfile (`--no-save` alone) — orchestrator
+- #1026 `defect` — after `finaliseConfig`, a `?? default` disagrees with the core when a JSON config sets the key to `null`: the spread keeps `null`; ask the installed `finaliseConfig({})` for the default instead of restating it — reviewer
+- #1026 — the pre-release consumer probe and the range review both belong before the version PR: the review found two missing CHANGELOG lines for READMEs changed after a release, the CI found the stale-lockfile leg — orchestrator
 
 ## Minors kept
 
@@ -47,3 +50,4 @@ Minor review defects, each tagged `form` or `defect` (skill `review-comments`), 
 - #1022 `defect` — in zsh, `"$B:path"` applies the `:w` history modifier; brace it, `"${B}:path"`, and run an overwriting redirect only after the command feeding it succeeds — builder
 - #1022 `form` — `docs:schema` never rewrites a placeholder on disk, so a folder rename needs a hand edit of each `declare module` — builder
 - #1022 `form` — the chrome-devtools MCP browser is shared between agents; headless Chrome over CDP from a scratch script works with no dependency — builder
+- #1026 `form` — the disk filled during the range review (2.4 GB free): stale scratch probes of earlier rounds should be removed at each PR's merge, not left for the session's end — orchestrator
