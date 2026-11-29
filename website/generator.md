@@ -647,10 +647,12 @@ Writing custom types file: src/zapatos/custom/index.d.ts
   - before any query, with [`moduleNames`](#generate.moduleNames) set, when its `db` does not resolve from the schema's folder and the other name's does; without the key, the generator stops instead;
 - `Note: pgcast/db does not resolve from src/pgcast, nor does zapatos/db, so the schema's import of pgcast/db can fail to compile (TS2307). …`
   - before any query, when neither name's `db` resolves, with the key or without;
-- `Note: src/zapatos/schema.d.ts is here too, generated with moduleNames: 'zapatos'. It declares 'zapatos/schema', as src/pgcast/schema.d.ts does, and TypeScript merges the two: types can loosen, silently under skipLibCheck. Delete the folder src/zapatos, once any placeholder you edited there is moved to src/pgcast/custom.`
+- `Note: src/zapatos/schema.d.ts is here too, generated with moduleNames: 'zapatos'. It declares 'zapatos/schema', as src/pgcast/schema.d.ts does, and TypeScript merges the two: types can loosen, silently under skipLibCheck. Delete the folder src/zapatos, once any placeholder you edited there is moved to src/pgcast/custom, its declare module renamed 'pgcast/custom'.`
   - after writing, with [`moduleNames`](#generate.moduleNames) `"pgcast"`, the default from 8.0.0, when `outDir` holds a `zapatos/schema.d.ts`; a folder without its `schema.d.ts` is not noted;
-- `Note: src/pgcast/schema.d.ts is here too, generated with moduleNames: 'pgcast'. Its import of 'pgcast/db' fails to compile without skipLibCheck. Delete the folder src/pgcast, once any placeholder you edited there is moved to src/zapatos/custom.`
+- `Note: src/pgcast/schema.d.ts is here too, generated with moduleNames: 'pgcast'. Its import of 'pgcast/db' fails to compile without skipLibCheck. Delete the folder src/pgcast, once any placeholder you edited there is moved to src/zapatos/custom, its declare module renamed 'zapatos/custom'.`
   - the same, with `"zapatos"` and a `pgcast/schema.d.ts`;
+- `Note: src/pgcast/custom/PgSeat_label.d.ts declares 'zapatos/custom' on line 6, but the schema reads 'pgcast/custom': the columns it types fail to compile (TS2694), and are any under skipLibCheck. Rename it on that line: declare module 'pgcast/custom'.`
+  - after writing, for each `.ts` or `.d.ts` file in the `custom/` folder of [`moduleNames`](#generate.moduleNames) that declares the other name's `custom` module, as a placeholder moved from the other folder unchanged does; the same with `"zapatos"` and `'pgcast/custom'`;
 - `Note: pgcastconfig.json and zapatosconfig.json are both here, and only pgcastconfig.json is read. Move any option you still need from zapatosconfig.json into pgcastconfig.json, then delete zapatosconfig.json.`
   - from [the CLI](#cli), before generating, when the folder it runs in has both files;
 - `Note: flag --chek ignored after the JSON argument: only --check may follow it.`
