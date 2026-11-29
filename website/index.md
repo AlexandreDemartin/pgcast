@@ -8,8 +8,6 @@ description: "The Postgres you know, with the full power of TypeScript. pgcast r
 <main class="landing">
 <section class="hero">
 
-<p class="eyebrow">-- a maintained fork of <a href="/switching">Zapatos 6.6.1</a></p>
-
 <h1><span class="half">The Postgres you know,</span> <span class="half">with the full power of TypeScript<span class="op">::</span></span></h1>
 
 <strong>Nothing between you and Postgres</strong>: you write your queries in its natural vocabulary, and pgcast carries the types read from your schema <strong>through to each query’s result</strong>.<br>
