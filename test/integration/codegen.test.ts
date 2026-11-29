@@ -1597,8 +1597,8 @@ ${imports.map(line => `  ${line}\n`).join('')}  export type ${type};  // replace
     const shadows = (schema: string, name: string, what: string) => `Note: enum "${schema}"."${name}" is named ${name} ` +
       `in TypeScript, which zapatos/schema names there for the global ${name}, so the enum takes its place: ${what}. ` +
       `To type them apart, rename the enum in the database.`;
-    const dates = 'its columns of a date or timestamp type are typed by its labels';
-    const buffers = 'its bytea columns are typed by its labels';
+    const dates = 'the columns of a date or timestamp type there are typed by its labels';
+    const buffers = 'the bytea columns there are typed by its labels';
     const picks = `each relation's OnlyCols fails to compile (TS2315)`;
 
     it.each([

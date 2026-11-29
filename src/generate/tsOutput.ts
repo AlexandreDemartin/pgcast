@@ -91,8 +91,8 @@ const
 
 // what an enum named as a global type the declarations name in its scope breaks there, taking that type's place
 const shadowedGlobals = new Map([
-  ['Buffer', 'its bytea columns are typed by its labels'],
-  ['Date', 'its columns of a date or timestamp type are typed by its labels'],
+  ['Buffer', 'the bytea columns there are typed by its labels'],
+  ['Date', 'the columns of a date or timestamp type there are typed by its labels'],
   ['Pick', `each relation's OnlyCols fails to compile (TS2315)`],
 ]);
 
