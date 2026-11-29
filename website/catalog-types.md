@@ -5,7 +5,7 @@ Every type pgcast gives you is read from your database; none is written by hand.
 
 <AtAGlance>
 
-- The generator reads your database's catalog and writes `zapatos/schema.d.ts`; your code is checked against that file alone.
+- The generator reads your database's catalog and writes `pgcast/schema.d.ts`; your code is checked against that file alone.
 - Each table comes out five times, once per context a value travels in: `Selectable`, `JSONSelectable`, `Whereable`, `Insertable`, `Updatable`.
 - A shortcut's result is JSON that Postgres builds, and its type is worked out from the call, never declared.
 
@@ -15,7 +15,7 @@ Every type pgcast gives you is read from your database; none is written by hand.
 
 A Postgres database knows its own shape, and keeps it in its catalog: the system tables of `pg_catalog`, and the standard views of `information_schema` built over them.
 
-When you run `npx pgcast`, the generator asks those tables a handful of questions for each schema, and writes the answers down as TypeScript in `zapatos/schema.d.ts`. It doesn't connect again: from then on, your code is checked against that file alone.
+When you run `npx pgcast`, the generator asks those tables a handful of questions for each schema, and writes the answers down as TypeScript in `pgcast/schema.d.ts`. It doesn't connect again: from then on, your code is checked against that file alone.
 
 <CatalogFlow />
 
@@ -33,7 +33,7 @@ When you run `npx pgcast`, the generator asks those tables a handful of question
 
 The generator reads each enum in its own schema, and the first label of `every.crew_job` is `director`, as in `CREATE TYPE crew_job`: the 7.0 defaults, and from 8.0 the only behaviour. See [`typeEnumsAcrossSchemas`](/generator#generate.typeEnumsAcrossSchemas) and [`enumOrder`](/generator#generate.enumOrder).
 
-To watch the queries themselves, set [`debugListener`](/generator#generate.debugListener). A domain, such as `seat_label`, and a type the generator has no mapping for, such as `point`, each get a placeholder in `zapatos/custom/`, yours to fill in ([Custom types](/custom-types)).
+To watch the queries themselves, set [`debugListener`](/generator#generate.debugListener). A domain, such as `seat_label`, and a type the generator has no mapping for, such as `point`, each get a placeholder in `pgcast/custom/`, yours to fill in ([Custom types](/custom-types)).
 
 And what the catalog can't see, such as a column a trigger fills in, you say in the config: [`columnOptions`](/generator#generate.columnOptions) leaves it out of `Insertable` or `Updatable`, or makes it optional in `Insertable`.
 
@@ -52,7 +52,7 @@ CREATE VIEW film_titles AS SELECT id, title FROM films;
 ```
 
 ```ts
-// zapatos/schema.d.ts, its JSDoc left out
+// pgcast/schema.d.ts, its JSDoc left out
 export namespace film_titles {
   export type Table = 'film_titles';
   export interface Selectable {

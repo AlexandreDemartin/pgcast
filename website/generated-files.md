@@ -6,7 +6,7 @@ The files the generator writes and what each holds, the canary that checks their
 ## The files it writes {#the-files-it-writes}
 
 ```txt
-src/zapatos/
+src/pgcast/
 ├── schema.d.ts            written again on each run
 └── custom/
     ├── index.d.ts         written again on each run
@@ -18,18 +18,18 @@ src/zapatos/
 
 | File | Written | Holds |
 |---|---|---|
-| `schema.d.ts` | on each run | `declare module 'zapatos/schema'`: a namespace per relation, its `Table`, `Selectable`, `JSONSelectable`, `Whereable`, `Insertable`, `Updatable`, `UniqueIndex`, `Column`, `OnlyCols`, `SQLExpression` and `SQL`; each enum, and its tuple `every.<name>`; `Schema` and the tuple `AllSchemas`; per schema and over all of them, the unions (`Table`, `Selectable`…) and the tuples `AllBaseTables`, `AllForeignTables`, `AllViews`, `AllMaterializedViews` and `AllTablesAndViews`; the `*ForTable<T>` lookups; the version canary |
-| `custom/index.d.ts` | on each run, when there is a custom type | an empty `declare module 'zapatos/custom'` |
+| `schema.d.ts` | on each run | `declare module 'pgcast/schema'`: a namespace per relation, its `Table`, `Selectable`, `JSONSelectable`, `Whereable`, `Insertable`, `Updatable`, `UniqueIndex`, `Column`, `OnlyCols`, `SQLExpression` and `SQL`; each enum, and its tuple `every.<name>`; `Schema` and the tuple `AllSchemas`; per schema and over all of them, the unions (`Table`, `Selectable`…) and the tuples `AllBaseTables`, `AllForeignTables`, `AllViews`, `AllMaterializedViews` and `AllTablesAndViews`; the `*ForTable<T>` lookups; the version canary; then `declare module 'zapatos/schema'`, re-exporting it all, as `pgcast/db`'s own declarations import `zapatos/schema` |
+| `custom/index.d.ts` | on each run, when there is a custom type | an empty `declare module 'pgcast/custom'` |
 | `custom/<Name>.d.ts` | once: never overwritten | a placeholder, `export type PgSeat_label = string;`, yours to edit |
 
 </div>
 
-- A placeholder holds the `Selectable` type of the domain's base type: `string` for `seat_label`, a `text`; `Date` for a `date` domain; `db.JSONValue` for a `json` or `jsonb` one, with its `import type * as db from 'zapatos/db'`. A type the generator can't map (`point`) gets `any`. How to fill one in: [Custom types](/custom-types).
-- A base type mapped to another `db.*` type (`int8`, `numeric`, `time`, ranges…) gets the same import: `export type PgTicket_no = db.Int8String;` comes with `import type * as db from 'zapatos/db';`. A domain over an enum imports it: `import type { genre } from 'zapatos/schema';` above `export type PgGenre_d = genre;`. Zapatos 6.6.1 imported `db` for `db.JSONValue` alone, so its placeholders over these failed to compile ([#184](https://github.com/AlexandreDemartin/pgcast/issues/184)): [When a placeholder does not compile](/custom-types#when-a-placeholder-does-not-compile).
+- A placeholder holds the `Selectable` type of the domain's base type: `string` for `seat_label`, a `text`; `Date` for a `date` domain; `db.JSONValue` for a `json` or `jsonb` one, with its `import type * as db from 'pgcast/db'`. A type the generator can't map (`point`) gets `any`. How to fill one in: [Custom types](/custom-types).
+- A base type mapped to another `db.*` type (`int8`, `numeric`, `time`, ranges…) gets the same import: `export type PgTicket_no = db.Int8String;` comes with `import type * as db from 'pgcast/db';`. A domain over an enum imports it: `import type { genre } from 'pgcast/schema';` above `export type PgGenre_d = genre;`. Zapatos 6.6.1 imported `db` for `db.JSONValue` alone, so its placeholders over these failed to compile ([#184](https://github.com/AlexandreDemartin/pgcast/issues/184)): [When a placeholder does not compile](/custom-types#when-a-placeholder-does-not-compile).
 - Nothing is deleted: a placeholder whose type is gone stays, and so does `custom/` once there is no custom type left.
-- `schema.d.ts` declares `schemaVersionCanary`, `version: 104`. A `zapatos/db` that expects another version fails to compile there: generate again ([`SchemaVersionCanary`](#SchemaVersionCanary)).
-- Each file is a `declare module` of the `zapatos/*` names, so your `tsconfig.json` must include it: `"include": ["src"]`, with `outDir` `"./src"`.
-- With [`moduleNames`](/generator#generate.moduleNames) `"pgcast"`, the tree is `src/pgcast/` and the names `pgcast/*`; the rest of this section is the same.
+- `schema.d.ts` declares `schemaVersionCanary`, `version: 104`. A `pgcast/db` that expects another version fails to compile there: generate again ([`SchemaVersionCanary`](#SchemaVersionCanary)).
+- Each file is a `declare module` of the `pgcast/*` names, so your `tsconfig.json` must include it: `"include": ["src"]`, with `outDir` `"./src"`.
+- With [`moduleNames`](/generator#generate.moduleNames) `"zapatos"`, the tree is `src/zapatos/` and the names `zapatos/*`, with no re-export; the rest of this section is the same.
 
 ### The old layout warning {#the-old-layout-warning}
 
@@ -49,7 +49,7 @@ Why the types look as they do, a `timestamptz` a `Date` in `Selectable` and a st
 interface SchemaVersionCanary { version: 104 }
 ```
 
-The version of the generated schema's format that this `zapatos/db` reads. The generated `zapatos/schema` declares `interface schemaVersionCanary extends db.SchemaVersionCanary { version: 104 }`, so a schema written for another format does not compile:
+The version of the generated schema's format that this `pgcast/db` reads. The generated `pgcast/schema` declares `interface schemaVersionCanary extends db.SchemaVersionCanary { version: 104 }`, so a schema written for another format does not compile:
 
 ```txt
 error TS2430: Interface 'schemaVersionCanary' incorrectly extends interface 'SchemaVersionCanary'.

@@ -11,7 +11,7 @@ Why pgcast's version numbers carry on from Zapatos's, what a patch, a minor and 
 
 pgcast starts where Zapatos 6.6.1 stopped, so its first version is 6.6.2, not 1.0. A number that carries on says exactly that: this is the next version of the library you already have.
 
-The module names are still `zapatos/db` and `zapatos/schema`, and the generated schema keeps 6.6.1's [canary](/generated-files#SchemaVersionCanary), so you can [switch from Zapatos to 6.x](/switching) with the same imports. Check [behaviour and type changes in 7.0](/switching#from-7-0) before upgrading.
+Under the `zapatos` alias, the module names are still `zapatos/db` and `zapatos/schema`, with `moduleNames: 'zapatos'` from 8.0.0, and the generated schema keeps 6.6.1's [canary](/generated-files#SchemaVersionCanary), so you can [switch from Zapatos to 6.x](/switching) with the same imports. Check [behaviour and type changes in 7.0](/switching#from-7-0) before upgrading.
 
 The numbers follow [SemVer](https://semver.org/), read from the side of a project on 6.6.1:
 

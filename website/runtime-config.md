@@ -1,6 +1,6 @@
 # Configuration
 
-What `zapatos/db` lets you set while your code runs: `setConfig()`, each option of `Config` and the listeners. From 8.0.0, `Config` has no opt-in: those of 6.x and 7.x, and their warning codes, stay here for the migration.
+What `pgcast/db` lets you set while your code runs: `setConfig()`, each option of `Config` and the listeners. From 8.0.0, `Config` has no opt-in: those of 6.x and 7.x, and their warning codes, stay here for the migration.
 {.lede}
 
 ## `setConfig()` {#setConfig}
