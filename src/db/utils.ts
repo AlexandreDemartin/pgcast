@@ -84,18 +84,6 @@ export const pad = (n: number, pad: 2 | 3 | 4 = 2) => {
   return '000'.slice(s.length + 3 - pad) + s;
 };
 
-// a name as Postgres keeps it: its first 63 bytes in UTF-8, cut at a character's end, as Postgres truncates a name
-// (NAMEDATALEN) in a UTF-8 database; one of another encoding counts its own bytes, so two names told apart here may
-// be one to Postgres
-export const truncatedName = (name: string) => {
-  let bytes = 0, end = 0;
-  for (const c of name) {
-    if ((bytes += Buffer.byteLength(c)) > 63) break;
-    end += c.length;
-  }
-  return name.slice(0, end);
-};
-
 /**
  * Simple promisification of setTimeout.
  * @param delayMs Time to wait, in milliseconds
