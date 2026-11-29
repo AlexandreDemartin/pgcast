@@ -1,11 +1,11 @@
 ---
-english: 0597f4b826ad
-description: "Passez de Zapatos 6.6.1 à pgcast 6.x, puis à la 7.0. Vérifiez les valeurs par défaut, les types et les dépendances à installer."
+english: 3bacee5f28bd
+description: "Passez de Zapatos 6.6.1 à pgcast 6.x, puis à la 7.0 et à la 8.0. Vérifiez les valeurs par défaut, les options retirées, les types et les paquets à installer."
 ---
 
 # Venir de Zapatos
 
-Vous utilisez déjà pgcast 6.x ? Commencez par la [migration vers la 7.0](#from-7-0). Si vous partez de Zapatos 6.6.1, suivez d’abord les étapes 1 à 6 avec pgcast 6.x. Les avertissements de cette série vous aideront à préparer le passage à la 7.0. Pour un nouveau projet, commencez par [Installation](/fr/install). Ce que pgcast ajoute, une ligne par ajout : [Nouveautés](/fr/whats-new).
+Vous utilisez déjà pgcast 7.x ? Suivez la [migration vers la 8.0](#from-8-0). En 6.x, commencez par la [migration vers la 7.0](#from-7-0). Si vous partez de Zapatos 6.6.1, suivez d’abord les étapes 1 à 6 avec pgcast 6.x. Les avertissements de cette série vous aideront à préparer le passage à la 7.0. Pour un nouveau projet, commencez par [Installation](/fr/install). Ce que pgcast ajoute, une ligne par ajout : [Nouveautés](/fr/whats-new).
 {.lede}
 
 <AtAGlance>
@@ -281,7 +281,7 @@ En 6.x, lancez `npx zapatos` pour repérer les options du générateur qui modif
 
 ## Passer de pgcast 7.x à la 8.0 {#from-8-0}
 
-La 8.0.0 n’est pas encore publiée : cette section recense ses changements au fur et à mesure. D’ici sa sortie, la 7.x est la version à installer ([migration vers la 7.0](#from-7-0)). Une fois la 8.0.0 publiée, conservez l’alias du paquet et choisissez la commande qui correspond à vos imports.
+En 6.x, suivez d’abord la [migration vers la 7.0](#from-7-0). Pour installer la 8.x, conservez l’alias du paquet. Choisissez la commande qui correspond à vos imports.
 
 ::: code-group
 

@@ -1,5 +1,5 @@
 ---
-english: 3aea2e27c5cc
+english: 840040b667fe
 ---
 
 # Installation
@@ -77,22 +77,22 @@ pnpm add pgcast@npm:@pgcast/pgcast pg
 ```
 
 ```sh [yarn]
-yarn add pgcast@npm:@pgcast/pgcast@^7 pg
+yarn add pgcast@npm:@pgcast/pgcast@^8 pg
 ```
 
 ```sh [bun]
-bun add pgcast@npm:@pgcast/pgcast@^7 pg
+bun add pgcast@npm:@pgcast/pgcast@^8 pg
 ```
 
 :::
 
 Indiquez ensuite `"moduleNames": "pgcast"` dans `pgcastconfig.json`, le fichier de configuration du générateur ([La CLI](/fr/generator#cli)), et importez `pgcast/db` et `pgcast/schema` ([`moduleNames`](/fr/generator#generate.moduleNames)).
 
-La plage `^7` sélectionne les versions 7.x de pgcast. Depuis la version 2, Yarn exige une plage de versions dans un alias. Yarn 1 et les versions de Bun antérieures à la 1.4 n’enregistrent cette plage que si vous la précisez.
+La plage `^8` sélectionne les versions 8.x de pgcast. Depuis la version 2, Yarn exige une plage de versions dans un alias. Yarn 1 et les versions de Bun antérieures à la 1.4 n’enregistrent cette plage que si vous la précisez.
 
 ### Sous l’alias `zapatos` {#under-the-zapatos-alias}
 
-Vous partez de Zapatos 6.6.1 ? Utilisez les [commandes qui limitent l’installation à la 6.x](/fr/switching#swap-the-package) pour voir les avertissements de migration de pgcast. Vous utilisez déjà pgcast 6.x ? Suivez le [guide de migration vers la 7.0](/fr/switching#from-7-0).
+Vous partez de Zapatos 6.6.1 ? Utilisez les [commandes qui limitent l’installation à la 6.x](/fr/switching#swap-the-package) pour voir les avertissements de migration de pgcast. Vous utilisez déjà pgcast 6.x ? Suivez le [guide de migration vers la 7.0](/fr/switching#from-7-0) ; en 7.x, la [migration vers la 8.0](/fr/switching#from-8-0).
 
 ::: tip Pourquoi l’alias
 Vos imports et le schéma généré nomment le paquet par son dossier dans `node_modules` : `pgcast/db` ou `zapatos/db`. Installé sous son seul nom, `@pgcast/pgcast`, il atterrit dans `node_modules/@pgcast/pgcast`, où ni l’un ni l’autre ne se résout. L’alias nomme le dossier, et `moduleNames` doit lui correspondre ([décision 002](https://github.com/AlexandreDemartin/pgcast/blob/master/docs/decisions/002-module-names.md)).

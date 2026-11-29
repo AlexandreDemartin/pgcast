@@ -1,10 +1,10 @@
 ---
-description: "Move from Zapatos 6.6.1 to pgcast 6.x, then migrate to 7.0 and check the new defaults, types and install requirements."
+description: "Move from Zapatos 6.6.1 to pgcast 6.x, then migrate to 7.0 and to 8.0, and check the new defaults, removed options, types and install requirements."
 ---
 
 # Switch from Zapatos
 
-Already on pgcast 6.x? Start with the [7.0 migration](#from-7-0). From Zapatos 6.6.1, follow steps 1–6 on pgcast 6.x first. That release line emits the warnings that help you prepare for 7.0. For a new project, start at [Install](/install). What pgcast adds, one line each: [What's new](/whats-new).
+Already on pgcast 7.x? Follow the [8.0 migration](#from-8-0). On 6.x, start with the [7.0 migration](#from-7-0). From Zapatos 6.6.1, follow steps 1–6 on pgcast 6.x first. That release line emits the warnings that help you prepare for 7.0. For a new project, start at [Install](/install). What pgcast adds, one line each: [What's new](/whats-new).
 {.lede}
 
 <AtAGlance>
@@ -280,7 +280,7 @@ Run `npx zapatos` on 6.x to see which generator settings would change your schem
 
 ## Migrate from pgcast 7.x to 8.0 {#from-8-0}
 
-8.0.0 is not published yet: this section lists its changes as they land. Until it is out, 7.x is the version to install ([7.0 migration](#from-7-0)). Once 8.0.0 is out, keep your package alias and choose the command that matches your imports.
+On 6.x, follow the [7.0 migration](#from-7-0) first. Keep your existing package alias when installing 8.x. Choose the command that matches your imports.
 
 ::: code-group
 
