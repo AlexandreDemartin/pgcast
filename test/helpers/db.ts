@@ -3,7 +3,7 @@
 // Integration test helper. Call useTestDatabase() at the top of a test file:
 //   - beforeAll: a fresh database, copied from the fixture template;
 //   - each test: one client inside BEGIN, rolled back afterwards;
-//   - afterAll: the database is dropped.
+//   - afterAll: the pool ends, its connections closed, then the database is dropped.
 // A test must not COMMIT: its writes would leak into the next tests of the file.
 // ROLLBACK does not undo everything: sequences stay advanced (serial, identity,
 // nextval, setval), and pooled connections keep their session state (PREPARE,
@@ -44,7 +44,17 @@ export function useTestDatabase(): TestDatabase {
   });
 
   afterAll(async () => {
-    await pool?.end();
+    if (pool) {
+      // pool.end() resolves once it has told each client to end, before their connections close: the DROP … WITH (FORCE)
+      // below would end a backend that has not read its Terminate yet, and the pool rethrow its 57P01 uncaught (#1045)
+      let open = pool.totalCount;
+      const closed = new Promise<void>(resolve => {
+        if (open === 0) resolve();
+        pool!.on('remove', () => { if (--open === 0) resolve(); });
+      });
+      await pool.end();
+      await closed;
+    }
     if (name) await withAdminClient(ctx.url, c => dropDatabase(c, name!));
   });
 
