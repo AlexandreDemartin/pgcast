@@ -4,10 +4,12 @@
 // in the order given, data-modifying ones included. The compiled SQL: test/unit/withCTEs.test.ts.
 
 import { randomBytes } from 'node:crypto';
-import { afterEach, describe, expect, it } from 'vitest';
+import pg from 'pg';
+import { afterEach, describe, expect, inject, it } from 'vitest';
 import * as db from '../../src/db';
 import { sql, param, parent, self, all } from '../../src/db';
 import { useTestDatabase } from '../helpers/db';
+import { dropDatabase, urlForDatabase, withAdminClient } from '../helpers/databases';
 import { pgError } from '../helpers/pgError';
 import { resetConfig } from '../helpers/config';
 
@@ -214,8 +216,32 @@ describe('withCTEs', () => {
     await expect(db.withCTEs({ [`${long}x`]: db.insert('users', { email: 'eve@example.com', display_name: 'Eve' }), [`${long}y`]: reports }, sql`SELECT 1`).run(t.client))
       .rejects.toThrow(`gives two CTEs the name "${long}" (Postgres keeps a name's first 63 bytes)`);
     await expect(db.withCTEs({ [`${long}x`]: reports }, db.withCTEs({ [`${long}y`]: reports }, sql`SELECT 1`)).run(t.client))
-      .rejects.toThrow(`both name a CTE "${long}" (Postgres keeps a name's first 63 bytes)`);
+      .rejects.toThrow(`both name a CTE "${long}" (their first 63 characters; Postgres keeps at most a name's first 63 bytes)`);
     expect(await db.count('users', all).run(t.client)).toBe(n);
+  });
+
+  it('two names equal in the 63 bytes a UTF8 database keeps and apart in a LATIN1 one run there, and get Postgres\'s 42712 here', async () => {
+    // 'é' takes 2 bytes in UTF8, 1 in LATIN1: the database's encoding, which pgcast does not know as it compiles
+    const
+      server = inject('pgcastDb')!, name = `${server.prefix}latin1_${randomBytes(4).toString('hex')}`,
+      e32 = 'é'.repeat(32),
+      queries = [
+        db.withCTEs({ [`${e32}x`]: sql`SELECT 1 AS n`, [`${e32}y`]: sql`SELECT 2 AS n` }, sql`SELECT * FROM ${`${e32}x`} UNION ALL SELECT * FROM ${`${e32}y`}`),
+        db.withCTEs({ [`${e32}x`]: sql`SELECT 1 AS n` }, db.withCTEs({ [`${e32}y`]: sql`SELECT 2 AS n` }, sql`SELECT * FROM ${`${e32}x`} UNION ALL SELECT * FROM ${`${e32}y`}`)),
+      ];
+    await withAdminClient(server.url, c => c.query(`CREATE DATABASE "${name}" TEMPLATE template0 ENCODING 'LATIN1' LOCALE 'C'`));
+    const latin1 = new pg.Client({ connectionString: urlForDatabase(server.url, name) });
+    latin1.on('error', () => {});
+    try {
+      await latin1.connect();
+      for (const query of queries) {
+        expect(await query.run(latin1)).toEqual([{ n: 1 }, { n: 2 }]);
+        expect(await pgError(t.client, () => query.run(t.client))).toMatchObject({ code: '42712' });
+      }
+    } finally {
+      await latin1.end().catch(() => {});
+      await withAdminClient(server.url, c => dropDatabase(c, name));
+    }
   });
 
   it('a prepared main query and the result, each prepared under its own name, run on one connection', async () => {

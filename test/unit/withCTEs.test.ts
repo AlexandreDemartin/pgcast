@@ -175,19 +175,23 @@ describe('withCTEs', () => {
       .toBe('WITH "Recent" AS (SELECT 1), "a.b" AS (SELECT 2), """q""" AS (SELECT 3) SELECT 4');
   });
 
-  it('two names Postgres reads as one are refused as the query compiles: equal once quoted, or in the first 63 bytes it keeps', () => {
+  it('two names Postgres reads as one in any encoding are refused as the query compiles: equal once quoted and sent, or in their first 63 characters', () => {
     const
       long = 'a'.repeat(63),
       message = (name: string) => `This \`withCTEs()\` gives two CTEs the name ${name}, which Postgres refuses in one \`WITH\` (42712): rename one of them.`,
-      cut = (kept: string) => `"${kept}" (Postgres keeps a name's first 63 bytes)`;
+      cut = (kept: string) => `"${kept}" (their first 63 characters; Postgres keeps at most a name's first 63 bytes)`;
     expect(() => db.withCTEs({ 'a"b': sql`SELECT 1`, 'a""b': sql`SELECT 2` }, sql`SELECT 3`).compile()).toThrow(message('"a""b"'));
+    // pg sends a lone surrogate as U+FFFD
+    expect(() => db.withCTEs({ 'x\uD800': sql`SELECT 1`, 'x\uDC00': sql`SELECT 2` }, sql`SELECT 3`).compile()).toThrow(message('"x\uFFFD"'));
     expect(() => db.withCTEs({ [`${long}x`]: sql`SELECT 1`, [`${long}y`]: sql`SELECT 2` }, sql`SELECT 3`).compile()).toThrow(message(cut(long)));
     expect(() => db.withCTEs({ [long]: sql`SELECT 1`, [`${long}x`]: sql`SELECT 2` }, sql`SELECT 3`).compile()).toThrow(message(cut(long)));
-    // cut at a character's end: of 'é' (2 bytes) and '中' (3 bytes) after 62 bytes, Postgres keeps neither
-    expect(() => db.withCTEs({ [`${'a'.repeat(62)}é`]: sql`SELECT 1`, [`${'a'.repeat(62)}中`]: sql`SELECT 2` }, sql`SELECT 3`).compile())
-      .toThrow(message(cut('a'.repeat(62))));
-    expect(() => db.withCTEs({ [`${'a'.repeat(61)}😀`]: sql`SELECT 1`, [`${'a'.repeat(61)}`]: sql`SELECT 2` }, db.select('users', all)).compile())
-      .toThrow(message(cut('a'.repeat(61))));
+    expect(() => db.withCTEs({ [`${'é'.repeat(63)}x`]: sql`SELECT 1`, [`${'é'.repeat(63)}中`]: sql`SELECT 2` }, db.select('users', all)).compile())
+      .toThrow(message(cut('é'.repeat(63))));
+    // equal in the 63 bytes a UTF8 database keeps, apart in a LATIN1 one, where 'é' takes 1 byte: left to Postgres
+    expect(db.withCTEs({ [`${'é'.repeat(32)}x`]: sql`SELECT 1`, [`${'é'.repeat(32)}y`]: sql`SELECT 2` }, sql`SELECT 3`).compile().text)
+      .toBe(`WITH "${'é'.repeat(32)}x" AS (SELECT 1), "${'é'.repeat(32)}y" AS (SELECT 2) SELECT 3`);
+    expect(db.withCTEs({ [`${'a'.repeat(62)}é`]: sql`SELECT 1`, [`${'a'.repeat(62)}è`]: sql`SELECT 2` }, sql`SELECT 3`).compile().text)
+      .toBe(`WITH "${'a'.repeat(62)}é" AS (SELECT 1), "${'a'.repeat(62)}è" AS (SELECT 2) SELECT 3`);
     // names Postgres keeps apart are written as before
     expect(db.withCTEs({ [`${'a'.repeat(62)}b`]: sql`SELECT 1`, [`${'a'.repeat(62)}é`]: sql`SELECT 2`, [`${long}é`]: sql`SELECT 3` }, sql`SELECT 4`).compile().text)
       .toBe(`WITH "${'a'.repeat(62)}b" AS (SELECT 1), "${'a'.repeat(62)}é" AS (SELECT 2), "${long}é" AS (SELECT 3) SELECT 4`);
@@ -328,11 +332,15 @@ describe('withCTEs', () => {
       expect(() => db.withCTEs({ two: one }, db.withCTEs({ recent }, db.withCTEs({ two }, db.select('users', all)))).compile()).toThrow(message);
       expect(() => db.withCTEs({ 'a"b': one }, db.withCTEs({ 'a""b': two }, sql`SELECT 4`)).compile()).toThrow('name a CTE "a""b"');
       expect(() => db.select('users', all, { lateral: { n: db.withCTEs({ two: one }, db.withCTEs({ two }, db.count('accounts', all))) } }).compile()).toThrow(message);
-      // two names equal in the first 63 bytes Postgres keeps, cut at a character's end
-      const long = 'a'.repeat(63), cut = (kept: string) => `both name a CTE "${kept}" (Postgres keeps a name's first 63 bytes), and pgcast`;
+      // two names equal in their first 63 characters, so in the first 63 bytes Postgres keeps in any encoding
+      const long = 'a'.repeat(63), cut = (kept: string) => `both name a CTE "${kept}" (their first 63 characters; Postgres keeps at most a name's first 63 bytes), and pgcast`;
       expect(() => db.withCTEs({ [`${long}x`]: one }, db.withCTEs({ [`${long}y`]: two }, sql`SELECT 4`)).compile()).toThrow(cut(long));
-      expect(() => db.withCTEs({ [`${'a'.repeat(62)}é`]: one }, db.withCTEs({ recent }, db.withCTEs({ [`${'a'.repeat(62)}中`]: two }, db.count('users', all)))).compile())
-        .toThrow(cut('a'.repeat(62)));
+      expect(() => db.withCTEs({ [`${'é'.repeat(63)}x`]: one }, db.withCTEs({ recent }, db.withCTEs({ [`${'é'.repeat(63)}中`]: two }, db.count('users', all)))).compile())
+        .toThrow(cut('é'.repeat(63)));
+      expect(() => db.withCTEs({ 'x\uD800': one }, db.withCTEs({ 'x\uDC00': two }, sql`SELECT 4`)).compile()).toThrow('both name a CTE "x\uFFFD", and pgcast');
+      // apart in a LATIN1 database: left to Postgres
+      expect(db.withCTEs({ [`${'é'.repeat(32)}x`]: one }, db.withCTEs({ [`${'é'.repeat(32)}y`]: two }, sql`SELECT 4`)).compile().text)
+        .toBe(`WITH "${'é'.repeat(32)}x" AS (SELECT $1), "${'é'.repeat(32)}y" AS (SELECT 3) SELECT 4`);
       // a name differing in case is another name
       expect(db.withCTEs({ Two: one }, db.withCTEs({ two }, sql`SELECT 4`)).compile().text).toBe('WITH "Two" AS (SELECT $1), "two" AS (SELECT 3) SELECT 4');
     });
