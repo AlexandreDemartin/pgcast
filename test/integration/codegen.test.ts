@@ -1494,6 +1494,128 @@ ${imports.map(line => `  ${line}\n`).join('')}  export type ${type};  // replace
     });
   });
 
+  // declared, the enum would take an aggregate type's name, which its scope always declares: TS2300, and under
+  // skipLibCheck one of the two is lost (`Table` typed its columns as the relations' names). Left out, its columns are
+  // typed by a placeholder holding its labels (#1006)
+  describe('an enum named as an aggregate type of its scope', () => {
+    beforeAll(() => t.pool.query(`
+      CREATE SCHEMA enum_names;
+      CREATE TYPE enum_names."Table" AS ENUM ('U', 'PG');
+      CREATE TYPE enum_names."AllTablesAndViews" AS ENUM ('a');
+      CREATE TYPE enum_names."Schema" AS ENUM ('s');
+      CREATE TYPE enum_names."SelectableForTable" AS ENUM ('t');
+      CREATE DOMAIN enum_names.rating_d AS enum_names."Table";
+      CREATE TABLE enum_names.films (id int PRIMARY KEY, rating enum_names."Table", ratings enum_names."Table"[],
+        graded enum_names.rating_d, everything enum_names."AllTablesAndViews", kind enum_names."Schema",
+        sort enum_names."SelectableForTable");
+    `));
+    afterAll(() => t.pool.query('DROP SCHEMA enum_names CASCADE'));
+
+    const probe = (table: string, ns: string, kept: string) => `
+      import * as db from 'zapatos/db';
+      import type * as s from 'zapatos/schema';
+      import { expectTypeOf } from 'expect-type';
+      declare const client: db.Queryable;
+      export const probe = async () => {
+        const [row] = await db.select('${table}', db.all).run(client);
+        expectTypeOf(row!.rating).toEqualTypeOf<'U' | 'PG' | null>();
+        expectTypeOf(row!.ratings).toEqualTypeOf<('U' | 'PG')[] | null>();
+        expectTypeOf(row!.graded).toEqualTypeOf<'U' | 'PG' | null>();
+        expectTypeOf(row!.everything).toEqualTypeOf<'a' | null>();
+        expectTypeOf(row!.kind).toEqualTypeOf<'s' | null>();
+        expectTypeOf(row!.sort).toEqualTypeOf<'t' | null>();
+        expectTypeOf<s.Table>().toEqualTypeOf<'${table}'>();
+        expectTypeOf<s.${ns}Table>().toEqualTypeOf<'${table}'>();
+        expectTypeOf<s.AllTablesAndViews>().toEqualTypeOf<['${table}']>();
+        expectTypeOf<s.Schema>().toEqualTypeOf<'enum_names'>();
+        ${kept}
+        const values: s.${ns}films.Insertable = { id: 1, rating: 'PG' };
+        db.insert('${table}', values);
+        db.insert('${table}', { id: 1, rating: 'PG', graded: 'U', everything: 'a', kind: 's', sort: 't' });
+        // @ts-expect-error not a label of enum_names."Table"
+        db.insert('${table}', { id: 1, rating: 'y' });
+        return row;
+      };`;
+
+    it.each([
+      ['in its namespace', {}, 'enum_names.films', 'enum_names.', `expectTypeOf<s.enum_names.Schema>().toEqualTypeOf<'s'>();`],
+      ['at the top level', { unprefixedSchema: 'enum_names' }, 'films', '', ''],
+    ])('types its columns by its labels %s', async (_, scope, table, ns, kept) => {
+      const config = { schemas: { enum_names: all }, ...scope };
+      for (const skipLibCheck of [false, true]) {
+        expect.soft(await probeErrors(config, probe(table, ns, kept), { skipLibCheck }), `skipLibCheck ${skipLibCheck}`)
+          .toEqual([]);
+      }
+      const { customTypeSourceFiles: files } = await codegen(config);
+      expect(files.PgTable).toContain(`  export type PgTable = ('U' | 'PG');  //`);
+      expect(files.PgRating_d).toContain(`  export type PgRating_d = ('U' | 'PG');  //`);
+    });
+
+    it.each([
+      ['in its namespace', {}, ['AllTablesAndViews', 'Table'], 'zapatos/schema'],
+      ['at the top level', { unprefixedSchema: 'enum_names' }, ['AllTablesAndViews', 'Schema', 'SelectableForTable', 'Table'],
+        'zapatos/schema'],
+      ['at the top level, under moduleNames pgcast', { unprefixedSchema: 'enum_names', moduleNames: 'pgcast' as const },
+        ['AllTablesAndViews', 'Schema', 'SelectableForTable', 'Table'], 'pgcast/schema'],
+    ])('notes each one left out %s', async (_, scope, names, module) => {
+      expect((await warningsOf({ schemas: { enum_names: all }, ...scope })).filter(w => w.startsWith('Note: enum '))).toEqual(
+        names.map(name => `Note: enum "enum_names"."${name}" is named ${name} in TypeScript, which ${module} already ` +
+          `declares there, so the enum is left out and its labels type its columns, through its placeholder Pg${name}. ` +
+          `To declare it, rename it in the database.`));
+    });
+  });
+
+  // an enum named as a global type the declarations name unqualified compiles, and keeps 6.6.1's output, where its
+  // scope names no such type; where it does, the enum takes the type's place: a note says so (#1006)
+  describe('an enum named as a global type its scope names', () => {
+    beforeAll(() => t.pool.query(`
+      CREATE SCHEMA enum_globals;
+      CREATE TYPE enum_globals."Date" AS ENUM ('d');
+      CREATE TYPE enum_globals."Buffer" AS ENUM ('b');
+      CREATE TYPE enum_globals."Pick" AS ENUM ('p');
+      CREATE TABLE enum_globals.films (id int PRIMARY KEY, released timestamptz, still bytea, kind enum_globals."Date");
+      CREATE SCHEMA enum_quiet;
+      CREATE TYPE enum_quiet."Date" AS ENUM ('d');
+      CREATE TYPE enum_quiet."Buffer" AS ENUM ('b');
+      CREATE TYPE enum_quiet."Pick" AS ENUM ('p');
+      CREATE SCHEMA enum_quiet_rel;
+      CREATE TYPE enum_quiet_rel."Date" AS ENUM ('d');
+      CREATE TYPE enum_quiet_rel."Buffer" AS ENUM ('b');
+      CREATE TABLE enum_quiet_rel.films (id int PRIMARY KEY, kind enum_quiet_rel."Date", still enum_quiet_rel."Buffer");
+      CREATE SCHEMA enum_dated;
+      CREATE TABLE enum_dated.films (id int PRIMARY KEY, released date);
+    `));
+    afterAll(() => t.pool.query('DROP SCHEMA enum_globals, enum_quiet, enum_quiet_rel, enum_dated CASCADE'));
+
+    const shadows = (schema: string, name: string, what: string) => `Note: enum "${schema}"."${name}" is named ${name} ` +
+      `in TypeScript, which zapatos/schema names there for the global ${name}, so the enum takes its place: ${what}. ` +
+      `To type them apart, rename the enum in the database.`;
+    const dates = 'its columns of a date or timestamp type are typed by its labels';
+    const buffers = 'its bytea columns are typed by its labels';
+    const picks = `each relation's OnlyCols fails to compile (TS2315)`;
+
+    it.each([
+      ['a scope that names them', { schemas: { enum_globals: all } }, [
+        shadows('enum_globals', 'Buffer', buffers), shadows('enum_globals', 'Date', dates),
+        shadows('enum_globals', 'Pick', picks)]],
+      ['no relation', { schemas: { enum_quiet: all } }, []],
+      ['relations that name none of them', { schemas: { enum_quiet_rel: all } }, []],
+      ['the top level, over a schema that names them', { schemas: { enum_quiet: all, enum_dated: all },
+        unprefixedSchema: 'enum_quiet' }, [shadows('enum_quiet', 'Date', dates), shadows('enum_quiet', 'Pick', picks)]],
+      ['the top level, over a schema that declares its own', { schemas: { enum_quiet: all, enum_quiet_rel: all },
+        unprefixedSchema: 'enum_quiet' }, [shadows('enum_quiet', 'Pick', picks)]],
+    ])('notes each one in %s', async (_, config, notes) => {
+      expect((await warningsOf(config)).filter(w => w.startsWith('Note: enum '))).toEqual(notes);
+    });
+
+    it('keeps their output', async () => {
+      const { ts: schema, customTypeSourceFiles: files } = await codegen({ schemas: { enum_globals: all } });
+      expect(schema).toContain(`export type Date = 'd';`);
+      expect(schema).toContain(`kind: Date | null;`);
+      expect(files).toEqual({});
+    });
+  });
+
   it('holds no orphan file', () => {
     const expected = variants.flatMap(([name]) =>
       withoutCustomTypes.includes(name) ? [`${name}.d.ts`] : [`${name}.custom.d.ts`, `${name}.d.ts`]);
