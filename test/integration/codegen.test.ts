@@ -1505,8 +1505,9 @@ ${imports.map(line => `  ${line}\n`).join('')}  export type ${type};  // replace
       CREATE TYPE enum_names."Schema" AS ENUM ('s');
       CREATE TYPE enum_names."SelectableForTable" AS ENUM ('t');
       CREATE DOMAIN enum_names.rating_d AS enum_names."Table";
+      CREATE DOMAIN enum_names.rating_dd AS enum_names.rating_d;
       CREATE TABLE enum_names.films (id int PRIMARY KEY, rating enum_names."Table", ratings enum_names."Table"[],
-        graded enum_names.rating_d, everything enum_names."AllTablesAndViews", kind enum_names."Schema",
+        graded enum_names.rating_d, regraded enum_names.rating_dd, everything enum_names."AllTablesAndViews", kind enum_names."Schema",
         sort enum_names."SelectableForTable");
     `));
     afterAll(() => t.pool.query('DROP SCHEMA enum_names CASCADE'));
@@ -1521,6 +1522,7 @@ ${imports.map(line => `  ${line}\n`).join('')}  export type ${type};  // replace
         expectTypeOf(row!.rating).toEqualTypeOf<'U' | 'PG' | null>();
         expectTypeOf(row!.ratings).toEqualTypeOf<('U' | 'PG')[] | null>();
         expectTypeOf(row!.graded).toEqualTypeOf<'U' | 'PG' | null>();
+        expectTypeOf(row!.regraded).toEqualTypeOf<'U' | 'PG' | null>();
         expectTypeOf(row!.everything).toEqualTypeOf<'a' | null>();
         expectTypeOf(row!.kind).toEqualTypeOf<'s' | null>();
         expectTypeOf(row!.sort).toEqualTypeOf<'t' | null>();
@@ -1581,9 +1583,14 @@ ${imports.map(line => `  ${line}\n`).join('')}  export type ${type};  // replace
       CREATE SCHEMA enum_quiet_rel;
       CREATE TYPE enum_quiet_rel."Date" AS ENUM ('d');
       CREATE TYPE enum_quiet_rel."Buffer" AS ENUM ('b');
-      CREATE TABLE enum_quiet_rel.films (id int PRIMARY KEY, kind enum_quiet_rel."Date", still enum_quiet_rel."Buffer");
+      CREATE DOMAIN enum_quiet_rel.kind_d AS enum_quiet_rel."Date";
+      CREATE DOMAIN enum_quiet_rel.kind_dd AS enum_quiet_rel.kind_d;
       CREATE SCHEMA enum_dated;
+      CREATE TYPE enum_dated.kinds AS ENUM ('Date', 'Buffer');
       CREATE TABLE enum_dated.films (id int PRIMARY KEY, released date);
+      -- the enum's own columns, a domain under a domain over it, and labels of the global types' names
+      CREATE TABLE enum_quiet_rel.films (id int PRIMARY KEY, kind enum_quiet_rel."Date", still enum_quiet_rel."Buffer",
+        kinds enum_quiet_rel."Date"[], rekind enum_quiet_rel.kind_dd, labels enum_dated.kinds);
     `));
     afterAll(() => t.pool.query('DROP SCHEMA enum_globals, enum_quiet, enum_quiet_rel, enum_dated CASCADE'));
 
