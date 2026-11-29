@@ -1,6 +1,6 @@
 # Generator
 
-The generator reads your database's catalog and writes the types of `zapatos/schema`. This page lists how to run it, from the command line or from code, and every option of its config file and `generate()`.
+The generator reads your database's catalog and writes the types of `zapatos/schema`. This page lists how to run it, from the command line or from code, and every option of its config file and `generate()`, which from 8.0.0 say where and what to generate, or what the database cannot state.
 {.lede}
 
 ## The CLI {#cli}
@@ -143,6 +143,8 @@ await generate({
 
 Every option is optional. Each one given replaces its default whole: `schemas` without `public` leaves `public` out.
 
+From 8.0.0, the options are configuration: where and what to generate, the listeners, and how your app parses what `pg` returns, which the database cannot state; [`constraintNames`](#generate.constraintNames) is an addition, off by default, that changes nothing while off. Those that chose between two behaviours of pgcast are removed, each with its [8.0 migration](/switching#from-8-0) ([One behaviour per option](/versions#one-behaviour-per-option)).
+
 The everyday settings:
 
 | Option | Default | What it sets |
@@ -158,13 +160,11 @@ The everyday settings:
 | [`customJSONParsingForLargeNumbers`](#generate.customJSONParsingForLargeNumbers) | `false` | the `JSONSelectable` type of `bigint` and `numeric` |
 | [`moduleNames`](#generate.moduleNames) | `"zapatos"` | the module names the files declare and import, and their folder |
 | [`constraintNames`](#generate.constraintNames) | `false` | the names in each relation's `Constraint` type |
-| [`domainsTypedAsUnions`](#generate.domainsTypedAsUnions) | removed in 8.0, always `true` | the type of a domain over `text` whose `CHECK` lists its values |
-| [`valuesTypedAsAliases`](#generate.valuesTypedAsAliases) | removed in 8.0, always `true` | how each column's value type is written in `Whereable`, `Insertable` and `Updatable` |
 | [`progressListener`](#generate.progressListener) | `false` | where each step is reported |
 | [`warningListener`](#generate.warningListener) | `true` | where warnings go |
 | [`debugListener`](#generate.debugListener) | `false` | where each query and its result go |
 
-These options changed their default in 7.0.0. Each keeps the 6.x behaviour with the value shown. See the [migration guide](/switching#regenerate-for-7-0).
+These options changed their default in 7.0.0. Through 7.x, each kept the 6.x behaviour with the value shown, and the two that stay in 8.0 still do. See the [migration guide](/switching#regenerate-for-7-0).
 
 | Option | Default | 6.x value | In 8.0 | What it sets |
 |---|---|---|---|---|
@@ -175,6 +175,13 @@ These options changed their default in 7.0.0. Each keeps the 6.x behaviour with 
 | [`domainsTypedByContext`](#generate.domainsTypedByContext) | `true` | `false` | removed | the type of a domain over `bigint`, `numeric`, `bytea`, `money` or a date, or over an array of one, outside `Selectable`, and of a domain over a domain or an array of a domain |
 | [`enumArraysTypedAsText`](#generate.enumArraysTypedAsText) | `true` | `false` | stays | the `Selectable` type of an array of an enum |
 | [`intervalsTypedAsObjects`](#generate.intervalsTypedAsObjects) | `true` | `false` | stays | the type of an `interval` in `Selectable` and in a write |
+
+These two were opt-ins, off through 7.x:
+
+| Option | From | In 8.0 | What it sets |
+|---|---|---|---|
+| [`domainsTypedAsUnions`](#generate.domainsTypedAsUnions) | 6.10.0 | removed, always `true` | the type of a domain over `text` whose `CHECK` lists its values |
+| [`valuesTypedAsAliases`](#generate.valuesTypedAsAliases) | 7.2.0 | removed, always `true` | how each column's value type is written in `Whereable`, `Insertable` and `Updatable` |
 
 ### `db` {#generate.db}
 

@@ -1,10 +1,10 @@
 ---
-english: cfb24e949666
+english: 0bd74ea0e8d2
 ---
 
 # Générateur
 
-Le générateur lit le catalogue de votre base et écrit les types de `zapatos/schema`. Cette page indique comment le lancer, en ligne de commande ou depuis du code, et chaque option de son fichier de configuration et de `generate()`.
+Le générateur lit le catalogue de votre base et écrit les types de `zapatos/schema`. Cette page indique comment le lancer, en ligne de commande ou depuis du code, et chaque option de son fichier de configuration et de `generate()`, qui à partir de la 8.0.0 dit où et quoi générer, ou ce que la base ne peut pas dire.
 {.lede}
 
 ## La CLI {#cli}
@@ -147,6 +147,8 @@ await generate({
 
 Toutes les options sont facultatives. Une option donnée remplace entièrement sa valeur par défaut : `schemas` sans `public` laisse `public` de côté.
 
+À partir de la 8.0.0, les options sont de la configuration : où et quoi générer, les écouteurs, et la façon dont votre application parse ce que renvoie `pg`, que la base ne peut pas dire ; [`constraintNames`](#generate.constraintNames) est un ajout, désactivé par défaut, qui ne change rien tant qu’il est désactivé. Celles qui choisissaient entre deux comportements de pgcast sont retirées, chacune avec sa [migration vers la 8.0](/fr/switching#from-8-0) ([Un comportement par option](/fr/versions#one-behaviour-per-option)).
+
 Les réglages courants :
 
 | Option | Par défaut | Ce qu’elle règle |
@@ -162,13 +164,11 @@ Les réglages courants :
 | [`customJSONParsingForLargeNumbers`](#generate.customJSONParsingForLargeNumbers) | `false` | le type `JSONSelectable` de `bigint` et `numeric` |
 | [`moduleNames`](#generate.moduleNames) | `"zapatos"` | les noms de modules que déclarent et importent les fichiers, et leur dossier |
 | [`constraintNames`](#generate.constraintNames) | `false` | les noms figurant dans le type `Constraint` de chaque relation |
-| [`domainsTypedAsUnions`](#generate.domainsTypedAsUnions) | retirée en 8.0, toujours `true` | le type d’un domaine sur `text` dont le `CHECK` liste les valeurs |
-| [`valuesTypedAsAliases`](#generate.valuesTypedAsAliases) | retirée en 8.0, toujours `true` | la façon d’écrire le type de la valeur de chaque colonne dans `Whereable`, `Insertable` et `Updatable` |
 | [`progressListener`](#generate.progressListener) | `false` | où chaque étape est signalée |
 | [`warningListener`](#generate.warningListener) | `true` | où vont les avertissements |
 | [`debugListener`](#generate.debugListener) | `false` | où vont chaque requête et son résultat |
 
-Les options suivantes ont changé de valeur par défaut en 7.0.0. Chacune garde le comportement de la 6.x avec la valeur indiquée. Voir le [guide de migration](/fr/switching#regenerate-for-7-0).
+Les options suivantes ont changé de valeur par défaut en 7.0.0. Jusqu’à la 7.x, chacune gardait le comportement de la 6.x avec la valeur indiquée, et les deux qui restent en 8.0 le gardent encore. Voir le [guide de migration](/fr/switching#regenerate-for-7-0).
 
 | Option | Par défaut | Valeur 6.x | En 8.0 | Ce qu’elle règle |
 |---|---|---|---|---|
@@ -179,6 +179,13 @@ Les options suivantes ont changé de valeur par défaut en 7.0.0. Chacune garde 
 | [`domainsTypedByContext`](#generate.domainsTypedByContext) | `true` | `false` | retirée | le type des domaines imbriqués et des tableaux de domaines, ainsi que celui des domaines sur `bigint`, `numeric`, `bytea`, `money`, une date ou un tableau de ces types hors de `Selectable` |
 | [`enumArraysTypedAsText`](#generate.enumArraysTypedAsText) | `true` | `false` | reste | le type `Selectable` d’un tableau d’un enum |
 | [`intervalsTypedAsObjects`](#generate.intervalsTypedAsObjects) | `true` | `false` | reste | le type d’un `interval` dans `Selectable` et dans une écriture |
+
+Ces deux options étaient des opt-ins, désactivés jusqu’à la 7.x :
+
+| Option | Depuis | En 8.0 | Ce qu’elle règle |
+|---|---|---|---|
+| [`domainsTypedAsUnions`](#generate.domainsTypedAsUnions) | 6.10.0 | retirée, toujours `true` | le type d’un domaine sur `text` dont le `CHECK` liste les valeurs |
+| [`valuesTypedAsAliases`](#generate.valuesTypedAsAliases) | 7.2.0 | retirée, toujours `true` | la façon d’écrire le type de la valeur de chaque colonne dans `Whereable`, `Insertable` et `Updatable` |
 
 ### `db` {#generate.db}
 
