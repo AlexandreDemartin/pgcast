@@ -59,7 +59,7 @@ export const checkModuleNamesResolve = (suppliedConfig: Config | null | undefine
   if (dbResolves(config.outDir, names)) return;
 
   const otherResolves = dbResolves(config.outDir, other);
-  if (suppliedConfig?.moduleNames == null && otherResolves) {
+  if (({ ...suppliedConfig }).moduleNames == null && otherResolves) {  // own keys, as finaliseConfig() reads them
     const error = new Error(`${names}/db does not resolve from ${folderPath}, but ${other}/db does: 8.0 writes ${names}/* ` +
       `when moduleNames is not set. Add "moduleNames": "${other}" to the generator's config (pgcastconfig.json or ` +
       `zapatosconfig.json), or install the package as ${names}@npm:@pgcast/pgcast: https://pgcast.dev/switching#from-8-0-moduleNames`);
