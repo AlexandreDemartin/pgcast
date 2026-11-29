@@ -927,6 +927,74 @@ ${imports.map(line => `  ${line}\n`).join('')}  export type ${type};  // replace
       expect.soft(files.PgGenres_d).toBe(placeholder('zapatos', [schema], 'PgGenres_d = placeholder_imports.genre[]'));
     });
 
+    // the generator never rewrites a placeholder: one Zapatos 6.6.1 wrote over a db type stays without its import (#1009)
+    describe('as Zapatos 6.6.1 wrote it, on disk', () => {
+      let outDir: string;
+      beforeEach(() => { outDir = mkdtempSync(join(projects, 'pgcast-unimported-')); });
+      afterEach(() => rmSync(outDir, { recursive: true, force: true }));
+
+      // by name: 6.6.1 imported db for db.JSONValue alone, so PgNotes compiles
+      const unimported = [['PgNotes_list', 'db.JSONValue[]', 'any[]'], ['PgRun_dates', 'db.DateRangeString', 'any'],
+        ['PgShow_time', 'db.TimeString', 'any'], ['PgTakings', 'db.NumericString', 'any'],
+        ['PgTicket_no', 'db.Int8String', 'any']] as const;
+      const note = (name: string, type: string, any: string) => `Note: the placeholder ` +
+        `${join(outDir, 'zapatos/custom', name)}.d.ts, written before, names ${type} with no import of zapatos/db: it ` +
+        `fails to compile (TS2503), and under skipLibCheck its columns are ${any}. Add import type * as db from ` +
+        `'zapatos/db'; inside its declare module, or delete it: the next run writes it with that import.`;
+      const run = async (config: Config = {}, gen: (config: Config) => Promise<unknown> = generate) => {
+        const warnings: string[] = [];
+        await gen({ ...sales, ...quiet, warningListener: s => warnings.push(s), db: db(), outDir, ...config });
+        return warnings.filter(w => w.includes('with no import of'));
+      };
+      const path = (names: string, name: string) => join(outDir, names, 'custom', name + '.d.ts');
+      const old = (names: string, name: string, type: string) => placeholder(names, [], `${name} = ${type}`);
+
+      it('is kept, and named by a note, once per run, by name', async () => {
+        await run();
+        for (const [name, type] of unimported) writeFileSync(path('zapatos', name), old('zapatos', name, type));
+        const warnings = await run();
+        expect(warnings).toEqual(unimported.map(([name, type, any]) => note(name, type, any)));
+        for (const [name, type] of unimported) expect.soft(readFileSync(path('zapatos', name), 'utf8')).toBe(old('zapatos', name, type));
+        // check() gives the notes too, and counts a placeholder only when missing
+        expect(await run({}, checkFiles)).toEqual(warnings);
+      });
+
+      // a CRLF checkout and a formatter's spacing leave it untouched; an added import or another type is an edit
+      it('is noted whitespace aside, and not once edited, nor as generated', async () => {
+        await run();
+        writeFileSync(path('zapatos', 'PgTicket_no'), old('zapatos', 'PgTicket_no', 'db.Int8String').replace(/\n/g, '\r\n'));
+        writeFileSync(path('zapatos', 'PgTakings'), old('zapatos', 'PgTakings', 'db.NumericString').replace(/^ {2}/gm, '    '));
+        writeFileSync(path('zapatos', 'PgShow_time'), old('zapatos', 'PgShow_time', 'number'));
+        writeFileSync(path('zapatos', 'PgRun_dates'),
+          placeholder('zapatos', [`import type * as db from 'zapatos/db';`], 'PgRun_dates = db.DateRangeString | null'));
+        expect(await run()).toEqual([note('PgTakings', 'db.NumericString', 'any'), note('PgTicket_no', 'db.Int8String', 'any')]);
+      });
+
+      // no release wrote a pgcast/custom placeholder without its import: one there is the user's
+      it("is not noted under moduleNames 'pgcast'", async () => {
+        await run({ moduleNames: 'pgcast' });
+        for (const [name, type] of unimported) writeFileSync(path('pgcast', name), old('pgcast', name, type));
+        expect(await run({ moduleNames: 'pgcast' })).toEqual([]);
+      });
+
+      // as the note says; the fresh one compiles with no lib check skipped
+      it.each([false, true])('fails to compile, and types its column any, where the fresh one compiles, skipLibCheck %s',
+        async skipLibCheck => {
+          const probe = (refused: string) => `
+            import * as db from 'zapatos/db';
+            ${refused} not a number
+            db.insert('placeholder_imports.sales', { ticket_no: 'abc' });
+            ${refused} not a JSON value
+            db.insert('placeholder_imports.sales', { notes_list: [BigInt(1)] });`;
+          expect(await probeErrors(sales, probe('// @ts-expect-error'), { skipLibCheck })).toEqual([]);
+          const edits = Object.fromEntries(unimported.map(([name, type]) => [name, old('zapatos', name, type)]));
+          const errors = await probeErrors(sales, probe('//'), { skipLibCheck }, edits);
+          expect(errors.filter(e => !e.startsWith('custom.d.ts'))).toEqual([]);
+          expect(errors.filter(e => e.startsWith('custom.d.ts'))).toEqual(skipLibCheck ? [] :
+            Array(unimported.length).fill("custom.d.ts TS2503 Cannot find namespace 'db'."));
+        });
+    });
+
     // a placeholder that takes its enum's name cannot import it by that name (TS2440), as a union's cannot
     describe('a placeholder named as the enum it would import', () => {
       beforeAll(() => t.pool.query(`
