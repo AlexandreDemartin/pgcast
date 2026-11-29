@@ -4366,15 +4366,129 @@ declare module 'pgcast/custom' {
     expect(await generateWarnings({ ...scenes, moduleNames: 'pgcast' })).toEqual([]);
   });
 
-  it("is optional in Config, read as 'zapatos' when absent; another value rejects before any query", async () => {
-    expect(finaliseConfig({}).moduleNames).toBeUndefined();
+  it("is optional in Config, 'pgcast' when absent from 8.0.0; another value rejects before any query", async () => {
+    expect(finaliseConfig({}).moduleNames).toBe('pgcast');
     const right: Config = { moduleNames: 'pgcast' };
     void right;
     // @ts-expect-error 'zapatos' or 'pgcast'
     const wrong: Config = { moduleNames: 'pgcats' };
     void wrong;
     await expect(codegenWithoutQueries({ ...scenes, moduleNames: 'pgcats' as 'pgcast' })).rejects
-      .toThrow(`moduleNames must be 'zapatos' (the default) or 'pgcast', not 'pgcats'`);
+      .toThrow(`moduleNames must be 'pgcast' (the default) or 'zapatos', not 'pgcats'`);
+  });
+
+  it("writes by default what moduleNames: 'pgcast' writes, its snapshot unchanged", async () => {
+    const { ts: schema, customTypeSourceFiles } = await tsForConfig(finaliseConfig({ schemas: customTypesSchemas, ...quiet, db: db() }), noDebug);
+    const snapshot = (file: string) => readFileSync(fileURLToPath(new URL(`${snapshotDir}/${file}`, import.meta.url)), 'utf8');
+    expect(schema).toBe(snapshot('moduleNames-pgcast.d.ts'));
+    expect(customFiles(customTypeSourceFiles)).toBe(snapshot('moduleNames-pgcast.custom.d.ts'));
+  });
+});
+
+// 8.0.0's default, pgcast/*, fails to compile on 7.x's zapatos alias: generate(), check() and the CLI look the name up first
+describe('the check that <moduleNames>/db resolves (#1020)', () => {
+  const root = fileURLToPath(new URL('../..', import.meta.url));
+  let project: string, outDir: string, log: MockInstance<typeof console.log>;
+  beforeEach(() => {
+    project = mkdtempSync(join(tmpdir(), 'pgcast-resolve-'));  // outside `projects`: no name resolves unless installed
+    outDir = join(project, 'src');
+    log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+  });
+  afterEach(() => {
+    rmSync(project, { recursive: true, force: true });
+    vi.restoreAllMocks();
+  });
+
+  /** The project installs this package under `name` alone, as an npm alias does. */
+  const installedAs = (name: 'zapatos' | 'pgcast') => {
+    mkdirSync(join(project, 'node_modules'));
+    symlinkSync(root, join(project, 'node_modules', name), 'dir');
+  };
+  const out = (line: string) => line.split(outDir).join('<out>');
+  const users = { schemas: { public: only('users') } };
+
+  const stop = 'pgcast/db does not resolve from <out>/pgcast, but zapatos/db does: 8.0 writes pgcast/* when moduleNames ' +
+    'is not set. Add "moduleNames": "zapatos" to the generator\'s config (pgcastconfig.json or zapatosconfig.json), or ' +
+    'install the package as pgcast@npm:@pgcast/pgcast: https://pgcast.dev/switching#from-8-0-moduleNames';
+  const otherNote = (names: string, other: string) => `Note: ${names}/db does not resolve from <out>/${names}, but ` +
+    `${other}/db does, so the schema's import of ${names}/db can fail to compile (TS2307). Set "moduleNames": "${other}" ` +
+    `in the generator's config (pgcastconfig.json or zapatosconfig.json), or install the package as ${names}@npm:@pgcast/pgcast: ` +
+    'https://pgcast.dev/generator#generate.moduleNames';
+  const neitherNote = (names: string, other: string) => `Note: ${names}/db does not resolve from <out>/${names}, nor ` +
+    `does ${other}/db, so the schema's import of ${names}/db can fail to compile (TS2307). Install the package as ` +
+    `${names}@npm:@pgcast/pgcast, not as plain @pgcast/pgcast; a tsconfig "paths" entry for ${names}/db also works, ` +
+    'which this note cannot see.';
+
+  /** The notes of a run of `run`, but the bigint note, which comes once per process. */
+  const notesOf = async (run: (config: Config) => Promise<unknown>, config: Config) => {
+    const warnings: string[] = [];
+    await run({ ...users, ...quiet, warningListener: s => warnings.push(out(s)), db: db(), outDir, ...config });
+    return warnings.filter(w => w.startsWith('Note:') && !w.startsWith('Note: this database has bigint'));
+  };
+
+  it.each([
+    ['generate()', (config: Config) => generateDefault(config)],
+    ['check()', (config: Config) => checkDefault(config)],
+  ])('stops %s before any query, writing nothing, without moduleNames on the zapatos alias', async (_, run) => {
+    installedAs('zapatos');
+    const queries: string[] = [];
+    const debugListener = (s: string) => { if (s.startsWith('>>> query')) queries.push(s); };
+    const error = await run({ ...users, ...quiet, debugListener, db: unreachable, outDir }).catch((e: Error) => e);
+    expect(out((error as Error).message)).toBe(stop);
+    expect(queries).toEqual([]);
+    expect(existsSync(outDir)).toBe(false);
+    // null is absent too, as JSON gives it
+    expect(out((await run({ ...users, ...quiet, db: unreachable, outDir, ...JSON.parse('{"moduleNames":null}') })
+      .catch((e: Error) => e) as Error).message)).toBe(stop);
+  });
+
+  it.each([[[]], [['--check']]])('stops the CLI with flags %j, its message alone on stdout, with code 1', async flags => {
+    installedAs('zapatos');
+    const json = JSON.stringify({ ...users, db: unreachable, outDir, warningListener: true });
+    expect(await runCli([...flags, json], project)).toBe(1);
+    expect(log.mock.calls.map(args => out(args.join(' ')))).toEqual([stop]);
+    expect(existsSync(outDir)).toBe(false);
+  });
+
+  it.each([
+    ['generate()', generateDefault], ['check()', checkDefault],
+  ] as const)('only notes %s with moduleNames set, the other name installed, first among its notes', async (_, run) => {
+    installedAs('zapatos');
+    const missingExclude = { schemas: { public: { include: ['users'] } } as unknown as Schemas };  // noted after the queries
+    const pgcast = await notesOf(run, { ...missingExclude, moduleNames: 'pgcast' });
+    expect(pgcast[0]).toBe(otherNote('pgcast', 'zapatos'));
+    expect(pgcast.slice(1)).toEqual([expect.stringMatching(/^Note: the schemas rule of "public" has no exclude/)]);
+    if (run === generateDefault) expect(existsSync(join(outDir, 'pgcast/schema.d.ts'))).toBe(true);
+    rmSync(join(project, 'node_modules'), { recursive: true });
+    installedAs('pgcast');
+    expect(await notesOf(run, { moduleNames: 'zapatos' })).toEqual([otherNote('zapatos', 'pgcast')]);
+    if (run === generateDefault) expect(existsSync(join(outDir, 'zapatos/schema.d.ts'))).toBe(true);
+  });
+
+  it.each([
+    ['generate()', generateDefault], ['check()', checkDefault],
+  ] as const)('notes %s when neither name resolves, with moduleNames set or not', async (_, run) => {
+    expect(await notesOf(run, {})).toEqual([neitherNote('pgcast', 'zapatos')]);
+    if (run === generateDefault) expect(existsSync(join(outDir, 'pgcast/schema.d.ts'))).toBe(true);
+    expect(await notesOf(run, { moduleNames: 'pgcast' })).toEqual([neitherNote('pgcast', 'zapatos')]);
+    expect(await notesOf(run, { moduleNames: 'zapatos' })).toEqual([neitherNote('zapatos', 'pgcast')]);
+  });
+
+  it('prints the note on the CLI\'s --check before the files it compares', async () => {
+    const json = JSON.stringify({ ...users, db: db(), outDir, warningListener: true, moduleNames: 'zapatos' });
+    expect(await runCli(['--check', json], project)).toBe(1);
+    const lines = log.mock.calls.map(args => out(args.join(' '))).filter(line => !line.startsWith('Note: this database has bigint'));
+    expect(lines[0]).toBe(neitherNote('zapatos', 'pgcast'));
+    expect(lines[1]).toBe('Missing: <out>/zapatos/schema.d.ts');
+  });
+
+  // from the schema's folder, as TypeScript resolves its import, not from the current folder, which installs neither
+  it.each(['zapatos', 'pgcast'] as const)('says nothing when the name resolves from outDir, installed as %s', async name => {
+    installedAs(name);
+    const config: Config = name === 'zapatos' ? { moduleNames: 'zapatos' } : {};
+    expect(await notesOf(generateDefault, config)).toEqual([]);
+    expect(await notesOf(checkDefault, config)).toEqual([]);
+    expect(existsSync(join(outDir, name, 'schema.d.ts'))).toBe(true);
   });
 });
 
