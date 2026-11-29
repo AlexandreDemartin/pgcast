@@ -1897,12 +1897,13 @@ describe('selectRows', () => {
       expect(q.copy({ preparedName: undefined } as any).compile().name).toBeUndefined();
     });
 
-    it('gives the copies of a prepared select one name, drawn by prepared(), and a copy of another text its own', () => {
+    it('gives the copies of a prepared select one name, drawn by prepared(), and a copy of another text or noop its own', () => {
       const q = db.select('accounts', { owner_id: 1 }).prepared('accounts_p'), name = q.copy().preparedName;
       expect(name).toMatch(/^_zapatos_prepared_\d+$/);
       expect([q.copy().preparedName, q.copy({ noop: false }).preparedName, q.copy().copy().preparedName]).toEqual([name, name, name]);
       const { literals, expressions } = q as unknown as { literals: string[]; expressions: db.SQL[] };
-      for (const other of [q.copy({ literals: [...literals] }), q.copy({ expressions: [...expressions] }), q.copy({ parentTable: 'users' })]) {
+      for (const other of [q.copy({ literals: [...literals] }), q.copy({ expressions: [...expressions] }), q.copy({ parentTable: 'users' }),
+        q.copy({ noop: true })]) {
         expect(other.preparedName).toMatch(/^_zapatos_prepared_\d+$/);
         expect([q.preparedName, name]).not.toContain(other.preparedName);
       }
