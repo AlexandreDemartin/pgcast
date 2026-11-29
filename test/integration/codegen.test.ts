@@ -1041,6 +1041,71 @@ ${imports.map(line => `  ${line}\n`).join('')}  export type ${type};  // replace
         expect(errors.filter(e => e.startsWith('custom.d.ts'))).toEqual(skipLibCheck ? [] :
           Array(unimportedEnums.length).fill("custom.d.ts TS2304 Cannot find name 'genre'."));
       });
+
+      /**
+       * The notes on placeholders written before, each placeholder on disk as 6.6.1 wrote it: with no import, or string
+       * for those of `strings`, or the text `written` gives.
+       */
+      const notesOnDisk = async (config: Config, strings: string[] = [], written: Record<string, string> = {}) => {
+        const warnings: string[] = [], names = config.moduleNames ?? 'zapatos', folder = join(outDir, names, 'custom');
+        const gen = () => generate({ ...config, ...quiet, warningListener: s => warnings.push(s), db: db(), outDir });
+        await gen();
+        for (const file of readdirSync(folder).filter(file => file !== 'index.d.ts')) {
+          const name = file.slice(0, -'.d.ts'.length);
+          writeFileSync(join(folder, file), written[name] ?? (strings.includes(name) ? stringPlaceholder(name) :
+            readFileSync(join(folder, file), 'utf8').replace(/^ {2}import type .*\n/gm, '')));
+        }
+        warnings.length = 0;
+        await gen();
+        return warnings.filter(w => w.includes('written before'));
+      };
+      const unionNote = (domain: string, placeholder: string) => `Note: ${domain} is typed by the values of its CHECK as ` +
+        `${domain} in zapatos/schema, but its placeholder ${join(outDir, 'zapatos/custom', placeholder)}.d.ts, written ` +
+        `before, still types its columns. To type them by the database, delete it: the next run writes it naming the union.`;
+      const unions = ['PgBook_format', 'PgCover', 'PgEdition', 'PgQuirk', 'PgShelf'];
+      const unionNotes = () => [unionNote('unions.book_format', 'PgBook_format'), unionNote('unions.cover', 'PgCover'),
+        unionNote('unions.edition', 'PgEdition'), unionNote('unions.quirk', 'PgQuirk'), unionNote('unions.shelf', 'PgShelf')];
+
+      // each variant's placeholders as 6.6.1 wrote them: the notes that fire, in their order; public.ticket_no is the
+      // fixture's one domain over a db type, and no variant reads an enum's placeholder in unprefixedSchema
+      const onDiskByVariant = (): Record<string, string[]> => ({
+        'customTypesTransform-PgMy_type': [note('PgTicket_no', 'db.Int8String', 'any')],
+        'customTypesTransform-my_type': [note('ticket_no', 'db.Int8String', 'any')],
+        'customTypesTransform-PgMyType': [note('PgTicketNo', 'db.Int8String', 'any')],
+        'customTypesTransform-function': [note('Custom_ticket_no', 'db.Int8String', 'any')],
+        'enumArraysTypedAsText-false': [note('PgTicket_no', 'db.Int8String', 'any')],
+        'intervalsTypedAsObjects-false': [note('PgTicket_no', 'db.Int8String', 'any')],
+        unions: unionNotes(),
+      });
+      it.each(variants.filter(([name]) => !withoutCustomTypes.includes(name)))('fires in one order, %s', async (name, config) => {
+        expect(await notesOnDisk(config, name === 'unions' ? unions : [])).toEqual(onDiskByVariant()[name] ?? []);
+      });
+
+      // Table is one of zapatos/schema's own declarations: a run that typed its domain wrote it naming it, which this
+      // run leaves out
+      it('fires after the union notes and before the left-out ones', async () => {
+        await t.pool.query(`
+          CREATE DOMAIN placeholder_imports."Table" AS text CHECK (VALUE IN ('top'));
+          CREATE TABLE placeholder_imports.shelves (shelf placeholder_imports."Table");`);
+        try {
+          const config = { schemas: { unions: all, placeholder_imports: all }, ...unprefixed };
+          const leftOut = placeholder('zapatos', [`import type { Table } from 'zapatos/schema';`], 'PgTable = Table');
+          const file = join(outDir, 'zapatos/custom/PgTable.d.ts');
+          expect(await notesOnDisk(config, unions, { PgTable: leftOut })).toEqual([
+            `Note: domain "placeholder_imports"."Table" is named Table in TypeScript, which zapatos/schema already ` +
+            `declares or names there, so the domain is not typed by its CHECK: its placeholder PgTable, written before as ` +
+            `its union, still names Table, now one of its own declarations, until deleted. To type it by its CHECK, rename ` +
+            `it in the database.`,
+            ...unionNotes(),
+            ...[...unimportedEnums, ...unimported].map(([name, type, any]) => note(name, type, any)),
+            `Note: placeholder_imports.Table is not typed by the values of its CHECK, but its placeholder ${file}, written ` +
+            `before as its union, still names Table in zapatos/schema, now one of its own declarations. Delete it: the next ` +
+            `run writes it holding string.`,
+          ]);
+        } finally {
+          await t.pool.query('DROP TABLE placeholder_imports.shelves; DROP DOMAIN placeholder_imports."Table"');
+        }
+      });
     });
 
     // a placeholder that takes its enum's name cannot import it by that name (TS2440), as a union's cannot
