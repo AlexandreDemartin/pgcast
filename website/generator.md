@@ -134,7 +134,7 @@ await generate({
 ```
 
 - It opens a `pg.Pool` of its own on `config.db`, and ends it before resolving.
-- It sends only `SELECT`s, on `information_schema` and `pg_catalog`: one, first, for the domains over `text` of the schemas it generates and their `CHECK`s, one for the relations of each schema, one for its enums, then two per relation, its columns and its unique indexes, and one for the enums of each other schema a column's type comes from (`pg_catalog` included).
+- It sends only `SELECT`s, on `information_schema` and `pg_catalog`: one, first, for the domains over `text` of the schemas it generates and their `CHECK`s, one for the relations of each schema, one for its enums, then two per relation, its columns and its unique indexes, one for the enums of each other schema a column's type comes from (`pg_catalog` included), and one, `WITH RECURSIVE bases`, for the base type under every domain, the first time a column's type is a domain over a domain or an array of a domain.
 - A connection or query error rejects the promise with the original `pg` error, before any files are written ([`rejectOnQueryError`](#generate.rejectOnQueryError)).
 - Other errors reject it: a write that fails (`ENOTDIR: not a directory, mkdir 'afile/zapatos'` when `outDir` is a file), a malformed [rule](#generate.schemas).
 - At run time, a key it doesn't know is ignored: an old `srcMode`, a misspelt `outdir`. In TypeScript, an object literal with one fails to compile (TS2353, or TS2561 with a suggestion for a near-miss such as `outdir`).
