@@ -4375,8 +4375,8 @@ declare module 'pgcast/custom' {
   const movedPlaceholder = (declared: string) => `// moved from another custom folder\ndeclare module '${declared}/custom' {\n` +
     '  export type PgScene_notes = { act: number };\n}\n';
 
-  it.each([['pgcast', 'zapatos'], ['zapatos', 'pgcast']] as const)(
-    "notes on each run a placeholder in %s/custom/ that declares the other name's custom module", async (names, other) => {
+  it.each([['pgcast', 'zapatos', staleZapatos], ['zapatos', 'pgcast', stalePgcast]] as const)(
+    "notes on each run a placeholder in %s/custom/ that declares the other name's custom module", async (names, other, stale) => {
       const config: Config = { ...scenes, moduleNames: names }, file = join(outDir, names, 'custom/PgScene_notes.d.ts');
       mkdirSync(dirname(file), { recursive: true });
       writeFileSync(file, movedPlaceholder(other));
@@ -4386,9 +4386,17 @@ declare module 'pgcast/custom' {
       expect(await checkDefault({ ...config, ...quiet, warningListener: s => warnings.push(s.split(outDir).join('<out>')), db: db(), outDir }))
         .toBe(true);
       expect(warnings.filter(w => !w.startsWith('Note: this database has bigint'))).toEqual([misnamed(names, other)]);
+      mkdirSync(join(outDir, other));
+      writeFileSync(join(outDir, other, 'schema.d.ts'), '');  // a stale schema of the other name too: its note first
+      expect(await generateWarnings(config)).toEqual([stale, misnamed(names, other)]);
+      rmSync(join(outDir, other), { recursive: true });
       writeFileSync(file, movedPlaceholder(names));  // renamed: silent
       expect(await generateWarnings(config)).toEqual([]);
       expect(readFileSync(file, 'utf8')).toBe(movedPlaceholder(names));
+      writeFileSync(file, movedPlaceholder(names).replace(/'/g, '"') + movedPlaceholder(other));  // both names: silent
+      expect(await generateWarnings(config)).toEqual([]);
+      writeFileSync(file, `/* before the move it read:\ndeclare module "${other}/custom" {\n*/\n` + movedPlaceholder(names));
+      expect(await generateWarnings(config)).toEqual([]);  // the old line in a comment above the renamed one: silent
     });
 
   it("is optional in Config, 'pgcast' when absent from 8.0.0; another value rejects before any query", async () => {
