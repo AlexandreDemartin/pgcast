@@ -3700,7 +3700,13 @@ describe('awkward names', () => {
         'Note: schemas "two-names" and "two_names" are both named two_names in TypeScript, ' +
         'so their declarations clash. To type them apart, rename one of them in the database.',
       ]);
-      expect(await warningsFor({ edge: all, 'box-office': all })).toEqual([]);
+      // legalised names clash with none; the enum named string is TypeScript's own type, noted alone (#1040)
+      expect(await warningsFor({ edge: all, 'box-office': all })).toEqual([
+        'Note: enum "box-office"."string" is named string in TypeScript, the name of one of its own types, which a type ' +
+        'alias cannot take: the declarations fail to compile (TS2457), and under skipLibCheck its columns are ' +
+        'TypeScript\'s string. To type them by its labels, rename the enum in the database ' +
+        '(ALTER TYPE "box-office"."string" RENAME TO ...).',
+      ]);
     } finally {
       await t.pool.query('DROP SCHEMA "two-names", two_names CASCADE');
     }
