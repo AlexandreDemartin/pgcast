@@ -160,7 +160,7 @@ The everyday settings:
 | [`customTypesTransform`](#generate.customTypesTransform) | `"PgMy_type"` | the names of custom types |
 | [`schemaJSDoc`](#generate.schemaJSDoc) | `true` | a JSDoc comment on each relation and column |
 | [`customJSONParsingForLargeNumbers`](#generate.customJSONParsingForLargeNumbers) | `false` | the `JSONSelectable` type of `bigint` and `numeric` |
-| [`moduleNames`](#generate.moduleNames) | `"zapatos"` | the module names the files declare and import, and their folder |
+| [`moduleNames`](#generate.moduleNames) | `"pgcast"` | the module names the files declare and import, and their folder |
 | [`constraintNames`](#generate.constraintNames) | `false` | the names in each relation's `Constraint` type |
 | [`progressListener`](#generate.progressListener) | `false` | where each step is reported |
 | [`warningListener`](#generate.warningListener) | `true` | where warnings go |
@@ -191,7 +191,7 @@ These two were opt-ins, off through 7.x:
 
 ### `outDir` {#generate.outDir}
 
-`string`, default `"."`. The folder that receives the `zapatos` folder, created if needed: `"./src"` writes `src/zapatos/schema.d.ts`. Relative to the current folder. With [`moduleNames`](#generate.moduleNames) `"pgcast"`, the folder is `pgcast`.
+`string`, default `"."`. The folder that receives the `pgcast` folder, created if needed: `"./src"` writes `src/pgcast/schema.d.ts`. Relative to the current folder. With [`moduleNames`](#generate.moduleNames) `"zapatos"`, the folder is `zapatos`, as by default through 7.x.
 
 ### `outExt` {#generate.outExt}
 
@@ -376,15 +376,15 @@ CREATE TYPE crew_job AS ENUM ('director', 'writer', 'editor', 'cinematographer',
 
 ### `moduleNames` {#generate.moduleNames}
 
-`"zapatos"` or `"pgcast"`, default `"zapatos"`. The module names the generated files declare and import, and the folder they go in. It must match the folder pgcast is installed in, under `node_modules`: `"pgcast"` for a project installed under its own name, `pgcast@npm:@pgcast/pgcast`, from 6.7.0 ([Install](/install#under-its-own-name)); `"zapatos"` for one under the `zapatos` alias, such as a project switched from Zapatos ([Switch from Zapatos](/switching)).
+`"pgcast"` or `"zapatos"`, default `"pgcast"` from 8.0.0, `"zapatos"` through 7.x ([8.0 migration](/switching#from-8-0-moduleNames)). The module names the generated files declare and import, and the folder they go in. It must match the folder pgcast is installed in, under `node_modules`: `"pgcast"` for a project installed under its own name, `pgcast@npm:@pgcast/pgcast`, from 6.7.0 ([Install](/install#under-its-own-name)); `"zapatos"` for one under the `zapatos` alias, such as a project switched from Zapatos ([Switch from Zapatos](/switching)).
 
-| | `"zapatos"` | `"pgcast"` |
+| | `"pgcast"` | `"zapatos"` |
 |---|---|---|
-| Folder | `zapatos/` | `pgcast/` |
-| Declares | `zapatos/schema`, `zapatos/custom` | `pgcast/schema`, `pgcast/custom`, and `zapatos/schema` |
-| Imports | `zapatos/db` | `pgcast/db` |
-| Version canary comment | `` update by running `npx zapatos` `` | `` update by running `npx pgcast` `` |
-| Your imports | `zapatos/db`, `zapatos/schema`, `zapatos/generate` | `pgcast/db`, `pgcast/schema`, `pgcast/generate` |
+| Folder | `pgcast/` | `zapatos/` |
+| Declares | `pgcast/schema`, `pgcast/custom`, and `zapatos/schema` | `zapatos/schema`, `zapatos/custom` |
+| Imports | `pgcast/db` | `zapatos/db` |
+| Version canary comment | `` update by running `npx pgcast` `` | `` update by running `npx zapatos` `` |
+| Your imports | `pgcast/db`, `pgcast/schema`, `pgcast/generate` | `zapatos/db`, `zapatos/schema`, `zapatos/generate` |
 
 ::: code-group
 
@@ -392,21 +392,25 @@ CREATE TYPE crew_job AS ENUM ('director', 'writer', 'editor', 'cinematographer',
 {
   "db": { "connectionString": "{{DATABASE_URL}}" },
   "outDir": "./src",
-  "moduleNames": "pgcast"
+  "moduleNames": "zapatos"
 }
 ```
 
 ```ts [films.ts]
-import * as db from 'pgcast/db';
-import type * as s from 'pgcast/schema';
+import * as db from 'zapatos/db';
+import type * as s from 'zapatos/schema';
 ```
 
 :::
 
-- `"zapatos"` writes the same files as without the option: it changes nothing until it is `"pgcast"`.
-- `"pgcast"` writes the same types, and ends `pgcast/schema.d.ts` with `declare module 'zapatos/schema' { export * from 'pgcast/schema'; }`: `pgcast/db`'s own declarations import `zapatos/schema`. Without it, every type would be `any`: under `skipLibCheck`, silently.
+- `"pgcast"` writes the same files as without the option, from 8.0.0. Through 7.x, `"zapatos"` did.
+- `"pgcast"` writes the same types as `"zapatos"`, and ends `pgcast/schema.d.ts` with `declare module 'zapatos/schema' { export * from 'pgcast/schema'; }`: `pgcast/db`'s own declarations import `zapatos/schema`. Without it, every type would be `any`: under `skipLibCheck`, silently.
 - In the generated files, `zapatos` is left in that line and in the headers' credit to Zapatos. The config file can be `pgcastconfig.json` or `zapatosconfig.json` ([The CLI](#cli)); `npx pgcast` and `npx zapatos` both read the option.
-- Another value stops the generator before any query, and writes nothing: `moduleNames must be 'zapatos' (the default) or 'pgcast', not 'pgcats'`. In TypeScript, it fails to compile (TS2322, or TS2820 with a suggestion for a near-miss such as `"pgcats"`).
+- Another value stops the generator before any query, and writes nothing: `moduleNames must be 'pgcast' (the default) or 'zapatos', not 'pgcats'`. In TypeScript, it fails to compile (TS2322, or TS2820 with a suggestion for a near-miss such as `"pgcats"`).
+- From 8.0.0, before any query, `generate()`, [`check()`](#export-check) and the CLI, `--check` included, look up `<moduleNames>/db` from the folder the schema goes to, as TypeScript resolves its import. When it resolves, nothing is said.
+  - Without the key, when `pgcast/db` does not resolve and `zapatos/db` does, as on a 7.x project's `zapatos` alias, they write nothing and throw: `pgcast/db does not resolve from src/pgcast, but zapatos/db does: 8.0 writes pgcast/* when moduleNames is not set. Add "moduleNames": "zapatos" to the generator's config (pgcastconfig.json or zapatosconfig.json), or install the package as pgcast@npm:@pgcast/pgcast: https://pgcast.dev/switching#from-8-0-moduleNames`. The CLI prints it alone on stdout and exits with code 1.
+  - Any other failed lookup is a note through [`warningListener`](#generate.warningListener), and the files are written. With the key set and the other name installed: `Note: zapatos/db does not resolve from src/zapatos, but pgcast/db does, so the schema's import of zapatos/db can fail to compile (TS2307). Set "moduleNames": "pgcast" in the generator's config (pgcastconfig.json or zapatosconfig.json), or install the package as zapatos@npm:@pgcast/pgcast: https://pgcast.dev/generator#generate.moduleNames`.
+  - With neither name installed, as for plain `@pgcast/pgcast`: `Note: pgcast/db does not resolve from src/pgcast, nor does zapatos/db, so the schema's import of pgcast/db can fail to compile (TS2307). Install the package as pgcast@npm:@pgcast/pgcast, not as plain @pgcast/pgcast; a tsconfig "paths" entry for pgcast/db also works, which this note cannot see.` A `paths` entry for `pgcast/db` compiles all the same.
 - The other mode's schema in `outDir`, such as a `zapatos/` folder left from before the switch, is noted through [`warningListener`](#generate.warningListener). With `"pgcast"`, a stale `zapatos/` that `tsconfig.json` includes also declares `zapatos/schema`, which TypeScript merges: it lets a number through for a `text` column under `skipLibCheck`, and fails with TS2307 without it. With `"zapatos"`, a stale `pgcast/` loosens nothing, and its import of `pgcast/db` fails with TS2307 without `skipLibCheck`. Delete the stale folder once the placeholders you edited there are moved to the other, their `declare module 'zapatos/custom'` renamed `'pgcast/custom'`, or the reverse.
 
 ### `rejectOnQueryError` {#generate.rejectOnQueryError}
@@ -639,8 +643,12 @@ Writing custom types file: src/pgcast/custom/index.d.ts
 - `Note: the schemas rule of "public" gives include as a string, "films", so it is read as the list ["films"]. Zapatos 6.6.1 also matched each relation whose name is part of the string. Write the list to silence this note.`
   - after writing, for each `include` or `exclude` of a rule of [`schemas`](#generate.schemas) given as a string other than `"*"`;
 - the note on `bigint` and `numeric` columns, once per process ([`customJSONParsingForLargeNumbers`](#generate.customJSONParsingForLargeNumbers));
+- `Note: zapatos/db does not resolve from src/zapatos, but pgcast/db does, so the schema's import of zapatos/db can fail to compile (TS2307). …`
+  - before any query, with [`moduleNames`](#generate.moduleNames) set, when its `db` does not resolve from the schema's folder and the other name's does; without the key, the generator stops instead;
+- `Note: pgcast/db does not resolve from src/pgcast, nor does zapatos/db, so the schema's import of pgcast/db can fail to compile (TS2307). …`
+  - before any query, when neither name's `db` resolves, with the key or without;
 - `Note: src/zapatos/schema.d.ts is here too, generated with moduleNames: 'zapatos'. It declares 'zapatos/schema', as src/pgcast/schema.d.ts does, and TypeScript merges the two: types can loosen, silently under skipLibCheck. Delete the folder src/zapatos, once any placeholder you edited there is moved to src/pgcast/custom.`
-  - after writing, with [`moduleNames`](#generate.moduleNames) `"pgcast"`, when `outDir` holds a `zapatos/schema.d.ts`; a folder without its `schema.d.ts` is not noted;
+  - after writing, with [`moduleNames`](#generate.moduleNames) `"pgcast"`, the default from 8.0.0, when `outDir` holds a `zapatos/schema.d.ts`; a folder without its `schema.d.ts` is not noted;
 - `Note: src/pgcast/schema.d.ts is here too, generated with moduleNames: 'pgcast'. Its import of 'pgcast/db' fails to compile without skipLibCheck. Delete the folder src/pgcast, once any placeholder you edited there is moved to src/zapatos/custom.`
   - the same, with `"zapatos"` and a `pgcast/schema.d.ts`;
 - `Note: pgcastconfig.json and zapatosconfig.json are both here, and only pgcastconfig.json is read. Move any option you still need from zapatosconfig.json into pgcastconfig.json, then delete zapatosconfig.json.`
