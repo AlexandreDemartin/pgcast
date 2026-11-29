@@ -107,14 +107,17 @@ export const warnAboutOtherModuleNames = (config: CompleteConfig) => {
 /**
  * Warn about each placeholder in `<moduleNames>/custom/` that declares the other name's `custom` module, as one moved
  * from the other folder unchanged does: the schema reads none of its types, which fail to compile (TS2694), or are
- * `any` under `skipLibCheck`. The generator never rewrites a placeholder on disk.
+ * `any` under `skipLibCheck`. A file that also declares its own name's is left alone: it may keep the other on
+ * purpose, or in a comment. The generator never rewrites a placeholder on disk.
  */
 export const warnAboutPlaceholdersOfOtherModuleNames = (config: CompleteConfig) => {
   const
     names = moduleNamesOf(config),
     other = names === 'zapatos' ? 'pgcast' : 'zapatos',
     customFolderPath = path.join(config.outDir, names, 'custom'),
-    otherDeclaration = new RegExp(`^[ \\t]*declare\\s+module\\s+(['"])${other}/custom\\1`, 'm');
+    declaration = (of: ModuleNames) => new RegExp(`^[ \\t]*declare\\s+module\\s+(['"])${of}/custom\\1`, 'm'),
+    ownDeclaration = declaration(names),
+    otherDeclaration = declaration(other);
 
   if (!fs.existsSync(customFolderPath)) return;
 
@@ -128,7 +131,7 @@ export const warnAboutPlaceholdersOfOtherModuleNames = (config: CompleteConfig) 
       filePath = path.join(customFolderPath, fileName),
       text = fs.readFileSync(filePath, 'utf8'),
       match = otherDeclaration.exec(text);
-    if (!match) continue;
+    if (!match || ownDeclaration.test(text)) continue;
     const line = text.slice(0, match.index).split('\n').length;
     warn(`Note: ${filePath} declares '${other}/custom' on line ${line}, but the schema reads '${names}/custom': ` +
       `the columns it types fail to compile (TS2694), and are any under skipLibCheck. ` +
