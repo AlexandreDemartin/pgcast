@@ -930,6 +930,184 @@ ${imports.map(line => `  ${line}\n`).join('')}  export type ${type};  // replace
       expect.soft(files.PgGenres_d).toBe(placeholder('zapatos', [schema], 'PgGenres_d = placeholder_imports.genre[]'));
     });
 
+    // the generator never rewrites a placeholder: one Zapatos 6.6.1 wrote over a db type stays without its import (#1009)
+    describe('as Zapatos 6.6.1 wrote it, on disk', () => {
+      let outDir: string;
+      beforeEach(() => { outDir = mkdtempSync(join(projects, 'pgcast-unimported-')); });
+      afterEach(() => rmSync(outDir, { recursive: true, force: true }));
+      // typed as an object from 7.x, which imports db for it
+      beforeAll(() => t.pool.query(`
+        CREATE DOMAIN placeholder_imports.pause AS interval;
+        ALTER TABLE placeholder_imports.sales ADD COLUMN pause placeholder_imports.pause;`));
+      afterAll(() => t.pool.query('ALTER TABLE placeholder_imports.sales DROP COLUMN pause; DROP DOMAIN placeholder_imports.pause'));
+
+      // by name: 6.6.1 imported db for db.JSONValue alone, so PgNotes compiles
+      const unimported = [['PgNotes_list', 'db.JSONValue[]', 'any[]'], ['PgRun_dates', 'db.DateRangeString', 'any'],
+        ['PgShow_time', 'db.TimeString', 'any'], ['PgTakings', 'db.NumericString', 'any'],
+        ['PgTicket_no', 'db.Int8String', 'any']] as const;
+      // in unprefixedSchema 6.6.1 named the enum bare too, with no import of zapatos/schema
+      const unprefixed = { unprefixedSchema: 'placeholder_imports' };
+      const unimportedEnums = [['PgGenre_d', 'genre', 'any'], ['PgGenres_d', 'genre[]', 'any[]']] as const;
+      const note = (name: string, type: string, any: string) => {
+        const [module, code, line] = type.startsWith('db.') ? ['db', 2503, `import type * as db from 'zapatos/db';`] :
+          ['schema', 2304, `import type { ${type.replace(/\[\]$/, '')} } from 'zapatos/schema';`];
+        return `Note: the placeholder ${join(outDir, 'zapatos/custom', name)}.d.ts, written before, names ${type} with no ` +
+          `import of zapatos/${module}: it fails to compile (TS${code}), and under skipLibCheck its columns are ${any}. ` +
+          `Add ${line} inside its declare module, or delete it: the next run writes it with that import.`;
+      };
+      const run = async (config: Config = {}, gen: (config: Config) => Promise<unknown> = generate) => {
+        const warnings: string[] = [];
+        await gen({ ...sales, ...quiet, warningListener: s => warnings.push(s), db: db(), outDir, ...config });
+        return warnings.filter(w => w.includes('with no import of'));
+      };
+      const path = (names: string, name: string) => join(outDir, names, 'custom', name + '.d.ts');
+      const old = (names: string, name: string, type: string) => placeholder(names, [], `${name} = ${type}`);
+
+      it('is kept, and named by a note, once per run, by name', async () => {
+        await run();
+        for (const [name, type] of unimported) writeFileSync(path('zapatos', name), old('zapatos', name, type));
+        const warnings = await run();
+        expect(warnings).toEqual(unimported.map(([name, type, any]) => note(name, type, any)));
+        for (const [name, type] of unimported) expect.soft(readFileSync(path('zapatos', name), 'utf8')).toBe(old('zapatos', name, type));
+        // check() gives the notes too, and counts a placeholder only when missing
+        expect(await run({}, checkFiles)).toEqual(warnings);
+      });
+
+      it('is named by a note over an enum in unprefixedSchema, by name with the others', async () => {
+        await run(unprefixed);
+        const both = [...unimportedEnums, ...unimported];
+        for (const [name, type] of both) writeFileSync(path('zapatos', name), old('zapatos', name, type));
+        expect(await run(unprefixed)).toEqual(both.map(([name, type, any]) => note(name, type, any)));
+      });
+
+      // no release wrote these with no import: one on disk is the user's. In another schema 6.6.1 named the enum bare
+      // too, which no import makes compile there: the docs give its fix
+      it('is not noted over jsonb, an interval, or an enum of another schema', async () => {
+        await run();
+        writeFileSync(path('zapatos', 'PgNotes'), old('zapatos', 'PgNotes', 'db.JSONValue'));
+        writeFileSync(path('zapatos', 'PgPause'), old('zapatos', 'PgPause', 'db.PostgresInterval'));
+        writeFileSync(path('zapatos', 'PgGenre_d'), old('zapatos', 'PgGenre_d', 'genre'));
+        writeFileSync(path('zapatos', 'PgGenres_d'), old('zapatos', 'PgGenres_d', 'placeholder_imports.genre[]'));
+        expect(await run()).toEqual([]);
+      });
+
+      // a CRLF checkout and a formatter's spacing leave it untouched; an added import or another type is an edit
+      it('is noted whitespace aside, and not once edited, nor as generated', async () => {
+        await run();
+        writeFileSync(path('zapatos', 'PgTicket_no'), old('zapatos', 'PgTicket_no', 'db.Int8String').replace(/\n/g, '\r\n'));
+        writeFileSync(path('zapatos', 'PgTakings'), old('zapatos', 'PgTakings', 'db.NumericString').replace(/^ {2}/gm, '    '));
+        writeFileSync(path('zapatos', 'PgShow_time'), old('zapatos', 'PgShow_time', 'number'));
+        writeFileSync(path('zapatos', 'PgRun_dates'),
+          placeholder('zapatos', [`import type * as db from 'zapatos/db';`], 'PgRun_dates = db.DateRangeString | null'));
+        expect(await run()).toEqual([note('PgTakings', 'db.NumericString', 'any'), note('PgTicket_no', 'db.Int8String', 'any')]);
+      });
+
+      // no release wrote a pgcast/custom placeholder without its import: one there is the user's
+      it("is not noted under moduleNames 'pgcast'", async () => {
+        await run({ moduleNames: 'pgcast' });
+        for (const [name, type] of unimported) writeFileSync(path('pgcast', name), old('pgcast', name, type));
+        expect(await run({ moduleNames: 'pgcast' })).toEqual([]);
+      });
+
+      // as the note says; the fresh one compiles with no lib check skipped
+      it.each([false, true])('fails to compile, and types its column any, where the fresh one compiles, skipLibCheck %s',
+        async skipLibCheck => {
+          const probe = (refused: string) => `
+            import * as db from 'zapatos/db';
+            ${refused} not a number
+            db.insert('placeholder_imports.sales', { ticket_no: 'abc' });
+            ${refused} not a JSON value
+            db.insert('placeholder_imports.sales', { notes_list: [BigInt(1)] });`;
+          expect(await probeErrors(sales, probe('// @ts-expect-error'), { skipLibCheck })).toEqual([]);
+          const edits = Object.fromEntries(unimported.map(([name, type]) => [name, old('zapatos', name, type)]));
+          const errors = await probeErrors(sales, probe('//'), { skipLibCheck }, edits);
+          expect(errors.filter(e => !e.startsWith('custom.d.ts'))).toEqual([]);
+          expect(errors.filter(e => e.startsWith('custom.d.ts'))).toEqual(skipLibCheck ? [] :
+            Array(unimported.length).fill("custom.d.ts TS2503 Cannot find namespace 'db'."));
+        });
+
+      it.each([false, true])('over an enum, fails to compile, and types its column any, skipLibCheck %s', async skipLibCheck => {
+        const config = { ...sales, ...unprefixed };
+        const probe = (refused: string) => `
+          import type * as s from 'zapatos/schema';
+          ${refused} not a label of genre
+          export const western: s.sales.Selectable['genre'] = 'western';
+          ${refused} not an array of labels
+          export const westerns: s.sales.JSONSelectable['genres'] = ['western'];`;
+        expect(await probeErrors(config, probe('// @ts-expect-error'), { skipLibCheck })).toEqual([]);
+        const edits = Object.fromEntries(unimportedEnums.map(([name, type]) => [name, old('zapatos', name, type)]));
+        const errors = await probeErrors(config, probe('//'), { skipLibCheck }, edits);
+        expect(errors.filter(e => !e.startsWith('custom.d.ts'))).toEqual([]);
+        expect(errors.filter(e => e.startsWith('custom.d.ts'))).toEqual(skipLibCheck ? [] :
+          Array(unimportedEnums.length).fill("custom.d.ts TS2304 Cannot find name 'genre'."));
+      });
+
+      /**
+       * The notes on placeholders written before, each placeholder on disk as 6.6.1 wrote it: with no import, or string
+       * for those of `strings`, or the text `written` gives.
+       */
+      const notesOnDisk = async (config: Config, strings: string[] = [], written: Record<string, string> = {}) => {
+        const warnings: string[] = [], names = config.moduleNames ?? 'zapatos', folder = join(outDir, names, 'custom');
+        const gen = () => generate({ ...config, ...quiet, warningListener: s => warnings.push(s), db: db(), outDir });
+        await gen();
+        for (const file of readdirSync(folder).filter(file => file !== 'index.d.ts')) {
+          const name = file.slice(0, -'.d.ts'.length);
+          writeFileSync(join(folder, file), written[name] ?? (strings.includes(name) ? stringPlaceholder(name) :
+            readFileSync(join(folder, file), 'utf8').replace(/^ {2}import type .*\n/gm, '')));
+        }
+        warnings.length = 0;
+        await gen();
+        return warnings.filter(w => w.includes('written before'));
+      };
+      const unionNote = (domain: string, placeholder: string) => `Note: ${domain} is typed by the values of its CHECK as ` +
+        `${domain} in zapatos/schema, but its placeholder ${join(outDir, 'zapatos/custom', placeholder)}.d.ts, written ` +
+        `before, still types its columns. To type them by the database, delete it: the next run writes it naming the union.`;
+      const unions = ['PgBook_format', 'PgCover', 'PgEdition', 'PgQuirk', 'PgShelf'];
+      const unionNotes = () => [unionNote('unions.book_format', 'PgBook_format'), unionNote('unions.cover', 'PgCover'),
+        unionNote('unions.edition', 'PgEdition'), unionNote('unions.quirk', 'PgQuirk'), unionNote('unions.shelf', 'PgShelf')];
+
+      // each variant's placeholders as 6.6.1 wrote them: the notes that fire, in their order; public.ticket_no is the
+      // fixture's one domain over a db type, and no variant reads an enum's placeholder in unprefixedSchema
+      const onDiskByVariant = (): Record<string, string[]> => ({
+        'customTypesTransform-PgMy_type': [note('PgTicket_no', 'db.Int8String', 'any')],
+        'customTypesTransform-my_type': [note('ticket_no', 'db.Int8String', 'any')],
+        'customTypesTransform-PgMyType': [note('PgTicketNo', 'db.Int8String', 'any')],
+        'customTypesTransform-function': [note('Custom_ticket_no', 'db.Int8String', 'any')],
+        'enumArraysTypedAsText-false': [note('PgTicket_no', 'db.Int8String', 'any')],
+        'intervalsTypedAsObjects-false': [note('PgTicket_no', 'db.Int8String', 'any')],
+        unions: unionNotes(),
+      });
+      it.each(variants.filter(([name]) => !withoutCustomTypes.includes(name)))('fires in one order, %s', async (name, config) => {
+        expect(await notesOnDisk(config, name === 'unions' ? unions : [])).toEqual(onDiskByVariant()[name] ?? []);
+      });
+
+      // Table is one of zapatos/schema's own declarations: a run that typed its domain wrote it naming it, which this
+      // run leaves out
+      it('fires after the union notes and before the left-out ones', async () => {
+        await t.pool.query(`
+          CREATE DOMAIN placeholder_imports."Table" AS text CHECK (VALUE IN ('top'));
+          CREATE TABLE placeholder_imports.shelves (shelf placeholder_imports."Table");`);
+        try {
+          const config = { schemas: { unions: all, placeholder_imports: all }, ...unprefixed };
+          const leftOut = placeholder('zapatos', [`import type { Table } from 'zapatos/schema';`], 'PgTable = Table');
+          const file = join(outDir, 'zapatos/custom/PgTable.d.ts');
+          expect(await notesOnDisk(config, unions, { PgTable: leftOut })).toEqual([
+            `Note: domain "placeholder_imports"."Table" is named Table in TypeScript, which zapatos/schema already ` +
+            `declares or names there, so the domain is not typed by its CHECK: its placeholder PgTable, written before as ` +
+            `its union, still names Table, now one of its own declarations, until deleted. To type it by its CHECK, rename ` +
+            `it in the database.`,
+            ...unionNotes(),
+            ...[...unimportedEnums, ...unimported].map(([name, type, any]) => note(name, type, any)),
+            `Note: placeholder_imports.Table is not typed by the values of its CHECK, but its placeholder ${file}, written ` +
+            `before as its union, still names Table in zapatos/schema, now one of its own declarations. Delete it: the next ` +
+            `run writes it holding string.`,
+          ]);
+        } finally {
+          await t.pool.query('DROP TABLE placeholder_imports.shelves; DROP DOMAIN placeholder_imports."Table"');
+        }
+      });
+    });
+
     // a placeholder that takes its enum's name cannot import it by that name (TS2440), as a union's cannot
     describe('a placeholder named as the enum it would import', () => {
       beforeAll(() => t.pool.query(`
