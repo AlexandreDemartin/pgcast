@@ -1,5 +1,5 @@
 ---
-english: 1e6de3583f97
+english: accbfef346b8
 description: "Réservez des places sous SERIALIZABLE, pour que deux requêtes HTTP simultanées n’enfreignent pas une règle, et laissez pgcast relancer la transaction refusée."
 ---
 
@@ -81,7 +81,7 @@ Typé `pg.Pool | db.TxnClientForSerializable`, le premier paramètre refuse le c
 
 ```ts twoslash
 // @errors: 2345
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 import type pg from 'pg';
 declare const pool: pg.Pool;
 const bookSeats = (txnClientOrPool: pg.Pool | db.TxnClientForSerializable,
@@ -116,7 +116,7 @@ L’onglet qui arrive en second attend à `SELECT pg_advisory_xact_lock($1, $2)`
 Quatre options de [`setConfig()`](/fr/runtime-config#setConfig), pour chaque transaction du processus :
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 db.setConfig({
   transactionAttemptsMax: 10,

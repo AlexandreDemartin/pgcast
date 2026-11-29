@@ -1,5 +1,5 @@
 ---
-english: c6bced8b99d7
+english: 4f4e7deeb7f4
 ---
 
 # Lectures {#select-and-the-aggregates}
@@ -103,7 +103,7 @@ SELECT to_json("row_films".*) AS result FROM (SELECT "films".*, "lateral_cast".r
 Un tableau `readonly`, `['id', 'title'] as const` ou un `readonly ColumnForTable<T>[]`, donne le même SQL et le même type qu’un tableau modifiable. Avec `strictNullChecks`, Zapatos 6.6.1 typait ses lignes comme `never`, que tout type acceptait ; un type que la requête ne renvoie pas est maintenant refusé :
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 const columns = ['id', 'title'] as const;
 
@@ -392,7 +392,7 @@ interface OrderSpecForTable<T extends Table> {
 Dans une fonction générique sur `columns` (`C extends ColumnsOption<T>`) ou sur `extras` (`E extends ExtrasOption<T>`), `select()`, `selectOne()` et `selectExactlyOne()` sans `lateral` typent chaque colonne de leurs lignes comme `any` dans cette fonction, comme dans Zapatos 6.6.1 : une colonne erronée compile donc. C’est le cas avec des `columns` génériques, sans `extras` ou avec un `extras` générique, et avec un `extras` générique sans `columns` ; sans `strictNullChecks`, aussi avec des `columns` génériques et un `extras` littéral, ou avec des `columns` littérales et un `extras` générique. Les appelants de la fonction obtiennent des lignes typées. Passez `lateral: undefined`, qui ne change pas le SQL, et, dans chacun de ces cas, les lignes sont typées dans la fonction : une clé d’un `extras` générique est alors refusée elle aussi. Une fonction qui transmet son propre `lateral` générique, ou un objet d’options entier typé avec `LateralOption<C, …>`, garde `any`.
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 async function filmCards<C extends db.ColumnsOption<'films'>>(queryable: db.Queryable, columns: C) {
   const loose = await db.select('films', db.all, { columns }).run(queryable);
@@ -419,7 +419,7 @@ async function filmCards<C extends db.ColumnsOption<'films'>>(queryable: db.Quer
 `JSONOnlyColsForTable<T, C> = Pick<JSONSelectableForTable<T>, C[number]>` : une ligne avec seulement les `columns` (ou le `returning`) donnés. Il nomme cette ligne dans une signature :
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 type FilmCard = db.JSONOnlyColsForTable<'films', ['id', 'title']>;
 

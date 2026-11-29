@@ -80,7 +80,7 @@ The [`sql`](/sql-template#sql) template builds no JSON at all:
 Time the call from your client, or, on Postgres 17 and later, run `EXPLAIN (ANALYZE, SERIALIZE)` on the query's compiled text:
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 import type pg from 'pg';
 declare const pool: pg.Pool;
 // ---cut---

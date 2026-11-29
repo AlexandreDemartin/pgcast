@@ -1,5 +1,5 @@
 ---
-english: 04ea758b42f6
+english: 90eb5291868c
 ---
 
 # Transactions
@@ -130,7 +130,7 @@ Le SQL de la requête du callback : [`count()`](/fr/aggregates#count).
   Une fonction qui s’exécute dans la transaction de son appelant prend le client du driver en paramètre, comme dans cet exemple.
 
   ```ts twoslash
-  import * as db from 'zapatos/db';
+  import * as db from 'pgcast/db';
   declare const showPool: db.PoolLike<ShowClient>;
   // ---cut---
   type ShowClient = {  // the client of your driver's pool
@@ -170,7 +170,7 @@ Si pg signale un bloc de transaction, pgcast laisse votre transaction ouverte. P
 Ainsi, l’appelant peut encore annuler la réservation :
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 import type pg from 'pg';
 declare const pool: pg.Pool;
 // ---cut---
@@ -207,7 +207,7 @@ Le type refuse un niveau qui n’est pas un `IsolationLevel` (2345), y compris u
 
 ```ts twoslash
 // @errors: 2345
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 import type pg from 'pg';
 declare const pool: pg.Pool;
 // ---cut---
@@ -573,7 +573,7 @@ Une fonction qui prend un [`TxnClientForRepeatableRead`](#TxnClientForRepeatable
 
 ```ts twoslash
 // @errors: 2345
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 import type pg from 'pg';
 declare const pool: pg.Pool;
 // ---cut---
@@ -587,7 +587,7 @@ await db.readCommitted(pool, txnClient => countBookings(txnClient));
 À partir de la 7.0.0, une fonction qui attend un client `pg` de l’un des trois autres niveaux en lecture seule accepte celui de `serializableRODeferrable()`. Si vous utilisez aussi la fonction ci-dessous avec la 6.x, donnez à son paramètre le type `TxnClientForSerializableRO | TxnClientForSerializableRODeferrable`.
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 import type pg from 'pg';
 declare const pool: pg.Pool;
 // ---cut---
@@ -705,7 +705,7 @@ Sur le schéma de la doc :
 
 ```ts twoslash
 // @strict: true
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 import type pg from 'pg';
 declare const pool: pg.Pool;
 // ---cut---

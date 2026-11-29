@@ -1,5 +1,5 @@
 ---
-english: 0496b80e351c
+english: e3863341639f
 ---
 
 # Agrégats
@@ -133,7 +133,7 @@ db.max(table, where, options?)
 À partir de la 8.0.0, les agrégats sont toujours typés par colonne, comme ils l’étaient par défaut depuis la 7.0. Pendant toute la 7.x, [`aggregatesTypedByColumn: false`](/fr/runtime-config#Config.aggregatesTypedByColumn), réglé à l’exécution et déclaré dans `ConfigTypes`, donnait les résultats numériques de la 6.x ([migration vers la 8.0](/fr/switching#from-8-0-aggregatesTypedByColumn)).
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 import type pg from 'pg';
 declare const pool: pg.Pool;
 // ---cut---

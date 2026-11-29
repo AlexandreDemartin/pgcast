@@ -1,5 +1,5 @@
 ---
-english: 63a12dafcf5b
+english: 9e84f749f8ba
 ---
 
 # Le catalogue
@@ -105,7 +105,7 @@ Le premier ne compile pas (TS2322, avec `strict` activé) ; le second est le fi
 
 ```ts twoslash
 // @errors: 2322
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 db.select('screenings', { subtitled: null });
 db.select('screenings', { subtitled: db.conditions.isNull });

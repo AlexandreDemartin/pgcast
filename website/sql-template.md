@@ -37,8 +37,8 @@ A name outside `Interpolations` does not compile:
 
 ```ts twoslash
 // @errors: 2345
-import * as db from 'zapatos/db';
-import type * as s from 'zapatos/schema';
+import * as db from 'pgcast/db';
+import type * as s from 'pgcast/schema';
 // ---cut---
 db.sql<s.films.SQL>`SELECT ${'name'} FROM ${'films'}`;
 ```
@@ -173,8 +173,8 @@ The type refuses them there and as an `insert()` or `update()` value, on every c
 
 ```ts twoslash
 // @errors: 2345
-import * as db from 'zapatos/db';
-import type * as s from 'zapatos/schema';
+import * as db from 'pgcast/db';
+import type * as s from 'pgcast/schema';
 // ---cut---
 db.sql<s.films.SQL>`SELECT * FROM ${'films'} WHERE ${{ title: db.raw("'x'") }}`;
 ```
@@ -193,7 +193,7 @@ What `raw()` returns. A type-only member keeps it from passing as a `Parameter`,
 
 ```ts twoslash
 // @errors: 2741
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 const notRaw: db.DangerousRawString = { value: 'x' };
 ```
@@ -627,7 +627,7 @@ type RunResultForSQLFragment<F extends SQLFragment<any, any>>
 The `RunResult` of `F`, with `undefined` read as `null`: a fragment nested as a `lateral` or `extras` value comes back as JSON, where a missing row is `null`. So `selectOne()`'s `crew.JSONSelectable | undefined` becomes `crew.JSONSelectable | null` there:
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 import type pg from 'pg';
 declare const pool: pg.Pool;
 // ---cut---
@@ -665,7 +665,7 @@ interface QueryableLike {
 What `run()` takes, from 6.12.0: a [`Queryable`](#Queryable), or a client of any other driver whose `query()` takes `pg`'s query object, `{ text, values, name? }`, and resolves to the rows in `rows`, such as a migration tool's client or a test's fake. It needs no cast:
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 const migrationClient = {
   query: async (query: { text: string; values?: unknown[] }) => ({ rows: [] as any[] }),

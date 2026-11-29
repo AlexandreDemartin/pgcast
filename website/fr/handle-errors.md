@@ -1,5 +1,5 @@
 ---
-english: 9507adb8024c
+english: 54274f0c4239
 description: "Comprendre ce qui a échoué dans une requête et y répondre : une place déjà réservée, une séance qui n’existe pas, une option mal donnée par votre code."
 ---
 
@@ -24,7 +24,7 @@ Avec `try` et `await`, la variable du `catch` est `unknown` sous `strict`. `isDa
 
 ```ts twoslash
 // @strict: true
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 import pg from 'pg';
 declare const pool: pg.Pool;
 // ---cut---
@@ -55,7 +55,7 @@ Trois refus qu’une réservation peut rencontrer sur le schéma de la doc, chac
 Chaque code a son nom pour `isDatabaseError()`, donc une seule fonction peut donner à chacun sa réponse :
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 import pg from 'pg';
 // ---cut---
 const bookingProblem = (err: pg.DatabaseError) =>
@@ -114,7 +114,7 @@ Pour une place qui peut être prise, demandez à Postgres de ne pas refuser : [
 Loggez son SQL et ses valeurs là où vous l’interceptez, puis laissez l’erreur poursuivre son chemin :
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 import type pg from 'pg';
 declare const pool: pg.Pool;
 // ---cut---
@@ -141,7 +141,7 @@ Chacune d’elles, avec sa page : [Erreurs que pgcast lève avant toute requêt
 Un `.catch()` chaîné sur `.run()` manque ce que l’appel lève. Le type refuse `'desc'`, mais un cast le laisse passer, et `select()` lève l’erreur "Direction must be ASC/DESC, not 'desc'"<!-- message --> :
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 import type pg from 'pg';
 declare const pool: pg.Pool;
 declare const request: { query: { sort: string } };  // ?sort=desc
@@ -155,7 +155,7 @@ db.select('films', db.all, { order: { by: 'title', direction } })
 Vérifiez la valeur au lieu de la caster, pour que `direction` soit une valeur que vous avez écrite :
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 import type pg from 'pg';
 declare const pool: pg.Pool;
 declare const request: { query: { sort: string } };  // ?sort=desc
@@ -171,7 +171,7 @@ Si un appel lève quand même une erreur à l’intérieur d’une fonction `asy
 Le gestionnaire d’erreurs d’une application peut maintenant distinguer les trois genres, et donner à chacun sa réponse :
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 import pg from 'pg';
 // ---cut---
 function statusOf(err: unknown) {

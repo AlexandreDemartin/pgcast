@@ -1,5 +1,5 @@
 ---
-english: 972ce6f25bd8
+english: 0159cba4ea5f
 ---
 
 # Écritures
@@ -181,7 +181,7 @@ Enveloppe le nom d’une contrainte unique ou de clé primaire de la table, pour
 
 ```ts twoslash
 // @errors: 2345
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 db.upsert('ratings', { film_id: 1002, stars: 4 }, db.constraint('ratings_pkey'));
 db.upsert('ratings', { film_id: 1002, stars: 4 }, db.constraint('ratings_stars_key'));
@@ -194,7 +194,7 @@ Postgres cherche la contrainte sur la table cible, même si une autre table a un
 TypeScript déduit la table cible lorsque vous appelez `constraint()` directement dans `upsert()`, comme ci-dessus. Si vous stockez le résultat dans une variable avec `const k = db.constraint('tags_pkey')`, `constraint()` accepte un nom de contrainte de n’importe quelle table et `db.upsert('ratings', …, k)` compile. Indiquez la table avec `db.constraint<'ratings'>('ratings_pkey')` pour que TypeScript vérifie que la contrainte appartient à `ratings`.
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 const k = db.constraint('tags_pkey');
 db.upsert('ratings', { film_id: 1002, stars: 4 }, k);  // compiles, then 42704
@@ -285,7 +285,7 @@ Supprime les lignes qui correspondent, et les renvoie. `delete` est un mot rése
 L’interface de la signature d’appel de `deletes()`, `(table, where, options?) => SQLFragment<…[]>`, pour une fonction qui l’enveloppe et garde ses types. Une fonction typée avec elle en tire les types de ses paramètres, sans cast, et ses appels sont vérifiés et typés comme ceux de `deletes()` :
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 const loggedDeletes: db.DeleteSignatures = (table, where, options) => {
   const query = db.deletes(table, where, options);
@@ -363,7 +363,7 @@ Pendant toute la 7.x, [`undefinedMeansMissing: false`](/fr/runtime-config#Config
 `insert()` d’une ligne la renvoie ; `insert()` d’un tableau, `update()` et `deletes()` en renvoient un tableau. Il type un faux résultat, dans un test, à partir du schéma :
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 type NewFilm = db.ReturningTypeForTable<'films', ['id', 'title'], undefined>;
 

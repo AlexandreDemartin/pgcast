@@ -1,5 +1,5 @@
 ---
-english: abc67964b8f6
+english: 51f5b047425d
 description: "Récupérez des lignes avec celles qui s’y rattachent, en une requête et un résultat typé : un film avec sa distribution, un membre de l’équipe avec son mentor."
 ---
 
@@ -67,7 +67,7 @@ L’`order` trie toujours les rôles, donc les acteurs viennent dans l’ordre d
 
 ```ts twoslash
 // @errors: 2322
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 db.select('roles', { film_id: 1000 }, {
   columns: ['character'],
@@ -167,8 +167,8 @@ Pour la ligne entière d’une requête, ses `columns`, ses `extras` et ses late
 `db.parent()` accepte une colonne de n’importe quelle table, donc une jointure sur la mauvaise colonne compile. Postgres refuse une colonne que le parent n’a pas : `db.parent('billing')` sous `films` échoue avec 42703, « <span lang="en">column films.billing does not exist</span> ». Donnez les colonnes du parent comme argument de type, `db.parent<s.films.Column>('id')`, et le type vérifie que le nom en fait partie :
 
 ```ts twoslash
-import * as db from 'zapatos/db';
-import type * as s from 'zapatos/schema';
+import * as db from 'pgcast/db';
+import type * as s from 'pgcast/schema';
 // ---cut---
 db.select('films', db.all, {
   lateral: { cast: db.select('roles', { film_id: db.parent<s.films.Column>('id') }) },

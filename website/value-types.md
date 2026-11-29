@@ -29,7 +29,7 @@ Each type checks the shape of a string, not its value: `'2030-13-45'` is a `Date
 
 ```ts twoslash
 // @errors: 2322
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 const opening: db.DateString = '2030-03-01';
 const premiere: db.TimestampTzString = '2030-03-01T19:30:00';
@@ -144,7 +144,7 @@ db.enableCustomJSONParsingForLargeNumbers(pg: typeof import('pg')): void
 Makes `pg` parse `json` and `jsonb` values with [json-custom-numbers](https://www.npmjs.com/package/json-custom-numbers), which gives a number as a string when a `number` would change it. Each shortcut except the aggregates returns `json`, so it applies to their results.
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 import pg from 'pg';
 // ---cut---
 db.enableCustomJSONParsingForLargeNumbers(pg);
@@ -209,7 +209,7 @@ db.toBuffer<T extends ByteArrayString | null>(d: T): T extends ByteArrayString ?
 Decodes the hex of a `ByteArrayString` into a `Buffer`, typed `Buffer<ArrayBuffer>`. `null` gives `null`, and the type keeps it; `undefined` throws, and the type refuses it with `strictNullChecks` on ([`strict()`](#strict)). It decodes the whole value in memory.
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 const bytes = db.toBuffer('\\x4c61726b73707572');
 const word = bytes.toString();  // 'Larkspur'
@@ -292,7 +292,7 @@ db.toDate<D extends null | TimestampString | DateString>(d: D, tzInterpretation:
 Makes a `Date` of a string from Postgres. A `TimestampTzString` has its time zone. A `TimestampString` or a `DateString` has none, so you say which to read it in: `'UTC'`, or `'local'`, the time zone of the JavaScript process.
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 const curtain = db.toDate('2030-03-01T19:30:00+00:00');
 const rehearsal = db.toDate('2030-03-01T15:00:00', 'UTC');
@@ -308,7 +308,7 @@ A `TimestampString` or a `DateString` without `tzInterpretation` does not compil
 
 ```ts twoslash
 // @errors: 2345 2769
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 db.toDate('2030-03-01T15:00:00');
 db.toDate('2030-03-01T19:30:00+00:00', 'UTC');
@@ -326,7 +326,7 @@ db.toString<D extends Date | null, T extends 'timestamptz' | 'timestamp:UTC' | '
 Makes a string Postgres reads of a `Date`, typed by `stringTypeTz`; `null` gives `null`.
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 const curtain = new Date('2030-03-01T19:30:00Z');
 const day: db.DateString = db.toString(curtain, 'date:UTC');              // '2030-03-01'
@@ -351,7 +351,7 @@ db.strict<FnIn, FnOut>(fn: (x: FnIn) => FnOut):
 Wraps a one-argument function so that `null` gives `null` without calling it, as a Postgres function declared `STRICT` does. The type follows: `FnIn` gives `FnOut`, `FnIn | null` gives `FnOut | null`, `null` gives `null`. [`toBuffer()`](#toBuffer) is `strict()` of a `ByteArrayString` decoder.
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 declare const tagline: string | null;
 // ---cut---
 const shout = db.strict((s: string) => s.toUpperCase());

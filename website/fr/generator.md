@@ -1,5 +1,5 @@
 ---
-english: de2bc66132f8
+english: 1e36d3f5b050
 ---
 
 # Générateur
@@ -103,7 +103,7 @@ check(config: Config): Promise<boolean>
 ```
 
 ```ts twoslash
-import { check } from 'zapatos/generate';
+import { check } from 'pgcast/generate';
 // ---cut---
 const upToDate = await check({
   db: { connectionString: process.env.DATABASE_URL },
@@ -127,7 +127,7 @@ generate(config: Config): Promise<void>
 Lit le catalogue de `config.db` et écrit les [fichiers](/fr/generated-files#the-files-it-writes) sous `config.outDir`. `config` prend les [options](#options) de `zapatosconfig.json`, et aussi des fonctions là où le JSON prend `true` ou un nom : les trois écouteurs et `customTypesTransform`.
 
 ```ts twoslash
-import { generate } from 'zapatos/generate';
+import { generate } from 'pgcast/generate';
 // ---cut---
 await generate({
   db: { connectionString: process.env.DATABASE_URL },
@@ -424,7 +424,7 @@ import type * as s from 'zapatos/schema';
 Si votre script doit se terminer en erreur en cas d’échec de la génération, relancez l’erreur ou fixez le code de sortie dans votre gestionnaire d’erreurs.
 
 ```ts twoslash
-import { generate } from 'zapatos/generate';
+import { generate } from 'pgcast/generate';
 // ---cut---
 try {
   await generate({ db: { connectionString: process.env.DATABASE_URL }, outDir: './src' });

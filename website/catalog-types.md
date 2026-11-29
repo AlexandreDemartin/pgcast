@@ -101,7 +101,7 @@ The first does not compile (TS2322, with `strict` on); the second is the filter 
 
 ```ts twoslash
 // @errors: 2322
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 db.select('screenings', { subtitled: null });
 db.select('screenings', { subtitled: db.conditions.isNull });

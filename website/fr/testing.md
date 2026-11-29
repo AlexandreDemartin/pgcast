@@ -1,5 +1,5 @@
 ---
-english: 050d0c99008a
+english: 47ce9d96b786
 description: "Trois façons de tester vos requêtes pgcast : contre un vrai Postgres, test annulé ; sur la requête compilée ; sur un faux résultat typé d’après le schéma."
 ---
 
@@ -13,7 +13,7 @@ Trois façons de tester une fonction qui lance des requêtes pgcast, la plus fid
 `programme()` liste les films d’un studio, du plus ancien au plus récent, sous forme de lignes pour une affiche. Les exemples ci-dessous la testent, elle ou une fonction semblable :
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 async function programme(queryable: db.Queryable, studio_id: number) {
   const films = await db.select('films', { studio_id }, {
@@ -84,7 +84,7 @@ Passez le pool au code qui commite, puis supprimez les données qu’il a enregi
 Pour une fonction dont le rôle est de transformer son entrée en requête, aucune base n’est nécessaire : [`compile()`](/fr/sql-template#compile) donne le `text` et les `values` que `run()` enverrait. `filmSearch()` construit une recherche à partir des paramètres d’une URL :
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 function filmSearch(params: URLSearchParams) {
   const words = params.get('title'), before = params.get('before');
@@ -133,7 +133,7 @@ Supposons qu’une migration renomme `release_year` : une fois le générateur 
 
 ```ts twoslash
 // @errors: 2353
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 type Films = db.FullSelectReturnTypeForTable<
   'films', ['title', 'release_year'], undefined, undefined, db.SelectResultMode.Many>;
 // ---cut---

@@ -177,7 +177,7 @@ Wrap the name of a unique or primary-key constraint of the table, for the `confl
 
 ```ts twoslash
 // @errors: 2345
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 db.upsert('ratings', { film_id: 1002, stars: 4 }, db.constraint('ratings_pkey'));
 db.upsert('ratings', { film_id: 1002, stars: 4 }, db.constraint('ratings_stars_key'));
@@ -190,7 +190,7 @@ Postgres looks up the name on the target table, even if another table shares it.
 Only inside the call does `constraint()` take the table's names, as above. Held in a variable, `const k = db.constraint('tags_pkey')` takes any table's name, so `db.upsert('ratings', …, k)` compiles. Give the table, `db.constraint<'ratings'>('ratings_pkey')`, and the type checks the name against it:
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 const k = db.constraint('tags_pkey');
 db.upsert('ratings', { film_id: 1002, stars: 4 }, k);  // compiles, then 42704
@@ -281,7 +281,7 @@ Delete the rows that match, and return them. `delete` is a reserved word in Java
 The interface of `deletes()`'s call signature, `(table, where, options?) => SQLFragment<…[]>`, for a function that wraps it and keeps its types. A wrapper typed with it gets the types of its parameters from it, with no cast, and its calls are checked and typed as those of `deletes()`:
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 const loggedDeletes: db.DeleteSignatures = (table, where, options) => {
   const query = db.deletes(table, where, options);
@@ -359,7 +359,7 @@ Through 7.x, [`undefinedMeansMissing: false`](/runtime-config#Config.undefinedMe
 `insert()` of one row returns it; `insert()` of an array, `update()` and `deletes()` return an array of it. It types a fake result, in a test, from the schema:
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 type NewFilm = db.ReturningTypeForTable<'films', ['id', 'title'], undefined>;
 

@@ -1,5 +1,5 @@
 ---
-english: 546ba9fc7b05
+english: 67b352120c31
 ---
 
 # Pourquoi pgcast
@@ -31,7 +31,7 @@ Une colonne que la table n’a pas est refusée avant toute requête :
 
 ```ts twoslash
 // @errors: 2353
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 import type pg from 'pg';
 declare const pool: pg.Pool;
 // ---cut---

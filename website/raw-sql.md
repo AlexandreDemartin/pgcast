@@ -33,8 +33,8 @@ A name the type doesn't know fails to compile: a query that names `screenings` n
 
 ```ts twoslash
 // @errors: 2345
-import * as db from 'zapatos/db';
-import type * as s from 'zapatos/schema';
+import * as db from 'pgcast/db';
+import type * as s from 'pgcast/schema';
 // ---cut---
 db.sql<s.films.SQL>`SELECT * FROM ${'screenings'}`;
 ```
@@ -69,15 +69,15 @@ The type refuses a string for `release_year`, which is an integer, and a key qua
 
 ```ts twoslash
 // @errors: 2345 2353
-import * as db from 'zapatos/db';
-import type * as s from 'zapatos/schema';
+import * as db from 'pgcast/db';
+import type * as s from 'pgcast/schema';
 type Tables = s.films.SQL | s.screenings.SQL | s.cinemas.SQL;
 // ---cut---
 db.sql<s.films.SQL>`SELECT * FROM ${'films'} WHERE ${{ release_year: db.conditions.lt('2000') }}`;
 db.sql<Tables>`SELECT * FROM ${'cinemas'} WHERE ${{ 'cinemas.name': 'The Lantern' }}`;
 ```
 
-`` ${'release_year'} < ${db.param('2000')} ``<!-- tsc: db.sql<import('zapatos/schema').films.SQL>`…` --> compiles: `param()` takes any value, and only Postgres checks it. Where a Whereable falls short:
+`` ${'release_year'} < ${db.param('2000')} ``<!-- tsc: db.sql<import('pgcast/schema').films.SQL>`…` --> compiles: `param()` takes any value, and only Postgres checks it. Where a Whereable falls short:
 
 - In a join, its keys are not qualified by table: compare a qualified name with `param()`, as `listings()` [above](#write-the-query-its-names-interpolated) does.
 - A comparison that is not a column against a value (two columns, an expression, a row of columns) stays `sql` with `param()`.
@@ -87,8 +87,8 @@ A bare string between `${…}` is a name, not a value, so the type refuses it:
 
 ```ts twoslash
 // @errors: 2345
-import * as db from 'zapatos/db';
-import type * as s from 'zapatos/schema';
+import * as db from 'pgcast/db';
+import type * as s from 'pgcast/schema';
 // ---cut---
 function filmTitled(title: string) {
   return db.sql<s.films.SQL>`SELECT * FROM ${'films'} WHERE ${'title'} = ${title}`;
@@ -112,8 +112,8 @@ A built-in object of the realm that runs pgcast throws while compiling, before a
 Any object with no keys is `TRUE`, a typed Whereable included: `const where: s.ratings.Whereable = {}`, given a `film_id` only `if (filmId)`, compiles with no error to the same `DELETE`. Check for an empty filter before a `DELETE` or an `UPDATE` ([Whereable objects](/sql-template#whereable)). The check below catches `{}`, not a key whose value compiles to `true`, such as `film_id: db.conditions.isNotIn([])`:
 
 ```ts twoslash
-import * as db from 'zapatos/db';
-import type * as s from 'zapatos/schema';
+import * as db from 'pgcast/db';
+import type * as s from 'pgcast/schema';
 // ---cut---
 function removeRatings(filmId?: number) {
   const where: s.ratings.Whereable = {};
@@ -236,7 +236,7 @@ Some choices are syntax, not values: a sort direction, the column to sort on. A 
 Whatever reaches `raw()` runs as SQL, and its type takes any string. Give it a caller's text, and the caller writes your query:
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 const title = "x' OR TRUE --";  // from the caller
 db.sql`SELECT ${'title'} FROM ${'films'} WHERE ${'title'} = ${db.raw(`'${title}'`)}`;
@@ -300,8 +300,8 @@ A column `crew` lacks, or an alias the type argument doesn't name, fails to comp
 
 ```ts twoslash
 // @errors: 2345
-import * as db from 'zapatos/db';
-import type * as s from 'zapatos/schema';
+import * as db from 'pgcast/db';
+import type * as s from 'pgcast/schema';
 type CrewAndMentors = s.crew.SQL | `crew.${s.crew.Column}` | `mentors.${s.crew.Column}`;
 // ---cut---
 db.sql<CrewAndMentors>`SELECT ${'mentors.title'} FROM ${'crew'} AS mentors`;

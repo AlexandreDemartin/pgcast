@@ -1,5 +1,5 @@
 ---
-english: 54ef56a88ad5
+english: a45ceea6ee84
 ---
 
 # Pagination
@@ -65,7 +65,7 @@ C’est la pagination keyset : demandez les lignes qui viennent après la derni
 La dernière ligne de la page contient ses clés, ou vaut `undefined` quand la page est vide : il n’y a alors pas de page suivante.
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 import type pg from 'pg';
 declare const pool: pg.Pool;
 const page = await db.select('films', db.all, {

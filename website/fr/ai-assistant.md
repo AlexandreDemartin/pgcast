@@ -1,5 +1,5 @@
 ---
-english: 4e1d7fad2186
+english: 9b31680bbc5d
 description: "Donnez à un assistant qui écrit vos requêtes cette doc, votre schéma généré et un court fichier de règles, pour qu’il les écrive à la manière de pgcast."
 ---
 
@@ -133,7 +133,7 @@ Ou le script de votre projet, avec `npm run`. Une colonne que l’assistant a in
 
 ```ts twoslash
 // @errors: 2353 2345
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 declare const sort: string;  // from the request
 
@@ -144,7 +144,7 @@ db.sql`SELECT * FROM ${'films'} ORDER BY ${sort}`;
 Corrigez le code, pas le type : avec `as any`, ou `as s.films.Column`, les deux compilent, et les deux trient selon le nom qu’envoie la requête HTTP, quel qu’il soit. Faites plutôt correspondre la requête HTTP à des noms écrits dans le code ([SQL brut](/fr/raw-sql#choose-sql-at-run-time-from-your-own-constants)), et laissez un raccourci faire le reste, ici [`select()`](/fr/select#select) avec [`db.all`](/fr/sql-template#all) et [`order`](/fr/select#order-limit-offset-and-withties) :
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 declare const sort: string;  // from the request
 

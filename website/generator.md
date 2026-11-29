@@ -99,7 +99,7 @@ check(config: Config): Promise<boolean>
 ```
 
 ```ts twoslash
-import { check } from 'zapatos/generate';
+import { check } from 'pgcast/generate';
 // ---cut---
 const upToDate = await check({
   db: { connectionString: process.env.DATABASE_URL },
@@ -123,7 +123,7 @@ generate(config: Config): Promise<void>
 Reads the catalog of `config.db` and writes the [files](/generated-files#the-files-it-writes) under `config.outDir`. `config` takes the [options](#options) of `zapatosconfig.json`, and also functions where the JSON takes `true` or a name: the three listeners and `customTypesTransform`.
 
 ```ts twoslash
-import { generate } from 'zapatos/generate';
+import { generate } from 'pgcast/generate';
 // ---cut---
 await generate({
   db: { connectionString: process.env.DATABASE_URL },
@@ -420,7 +420,7 @@ From 7.0.0, the default was `true`. From 8.0.0, the key is removed and the gener
 If generation must fail the job, rethrow the error or set the exit code in your handler.
 
 ```ts twoslash
-import { generate } from 'zapatos/generate';
+import { generate } from 'pgcast/generate';
 // ---cut---
 try {
   await generate({ db: { connectionString: process.env.DATABASE_URL }, outDir: './src' });

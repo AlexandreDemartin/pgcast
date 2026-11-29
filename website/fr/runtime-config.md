@@ -1,5 +1,5 @@
 ---
-english: 432ac6efb8e9
+english: bbe899b9062e
 description: "Ce que zapatos/db vous laisse régler à l’exécution : setConfig(), chaque option de Config et les écouteurs, puis les opt-ins que la 8.0 retire."
 ---
 
@@ -17,7 +17,7 @@ db.setConfig(newConfig: NewConfig): Config
 Donne aux clés de `newConfig` leur valeur dans la configuration, et laisse les autres telles qu’elles sont. Il y a une configuration par processus, partagée par `import` et `require`.
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 db.setConfig({
   transactionAttemptsMax: 3,
@@ -35,7 +35,7 @@ db.setConfig({
 
 ```ts twoslash
 // @errors: 2353
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 db.setConfig({ retries: 3 });
 ```
@@ -51,7 +51,7 @@ Une copie de la configuration, `transactionRetryDelay` compris : `getConfig().t
 Pour changer la configuration un moment, comme le font les tests, gardez la copie et rétablissez-la dans un `finally`, pour la restaurer même si une exception survient entre-temps (un test qui échoue, par exemple) :
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 const saved = db.getConfig();
 db.setConfig({ transactionRetryDelay: { minMs: 0, maxMs: 0 } });
@@ -276,7 +276,7 @@ Appelé par [`run()`](/fr/sql-template#run) une fois la requête compilée, avan
 - Il n’est pas appelé quand la compilation lève une erreur. S’il lève une erreur, `run()` est rejetée, et la requête n’est pas envoyée.
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 db.setConfig({
   queryListener: (query, txnId) =>
@@ -329,7 +329,7 @@ transactionEventListener?: (event: TransactionEvent, txnId?: number) => void
 À partir de la 6.12.0. Appelé par `transaction()` juste après [`transactionListener`](#Config.transactionListener), aux trois mêmes moments, avec un [`TransactionEvent`](#TransactionEvent) qui porte les nombres du message, et avec l’id de la transaction. Chaque écouteur est appelé s’il est réglé, que l’autre le soit ou non. Un log ou une métrique lit ainsi la nature de l’événement, le code et la tentative comme des champs, et non dans le texte :
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 // ---cut---
 db.setConfig({
   transactionEventListener: (event, txnId) =>

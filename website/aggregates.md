@@ -129,7 +129,7 @@ db.max(table, where, options?)
 From 8.0.0, aggregates are always typed by column, as they were by default from 7.0. Through 7.x, [`aggregatesTypedByColumn: false`](/runtime-config#Config.aggregatesTypedByColumn), set at run time and declared in `ConfigTypes`, gave the numeric 6.x results ([8.0 migration](/switching#from-8-0-aggregatesTypedByColumn)).
 
 ```ts twoslash
-import * as db from 'zapatos/db';
+import * as db from 'pgcast/db';
 import type pg from 'pg';
 declare const pool: pg.Pool;
 // ---cut---
