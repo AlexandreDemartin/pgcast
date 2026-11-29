@@ -463,6 +463,12 @@ jobs:
       matrix:
         postgres: [14, 16, 18, 19]
         pg: [8.6.0, lockfile]
+        core: [lockfile]
+        # The @pgcast/pgcast peer floor beside the lockfile's 8.x: with both floors on the oldest Postgres, and with the
+        # lockfile's pg on the newest. Each sets core, an axis of the matrix, so it adds a job instead of changing one.
+        include:
+          - { postgres: 14, pg: 8.6.0, core: 7.1.0 }
+          - { postgres: 19, pg: lockfile, core: 7.1.0 }
     defaults:
       run:
         working-directory: tools/typegen
@@ -495,12 +501,21 @@ jobs:
       - run: npm ci && npm run build
         working-directory: .
       - run: npm ci
-      - name: Install the pg peer floor
-        if: matrix.pg != 'lockfile'
+      - name: Install the peer floors
+        if: matrix.pg != 'lockfile' || matrix.core != 'lockfile'
         env:
           DRIVER: ${{ matrix.pg }}
+          CORE: ${{ matrix.core }}
         # Keep the lockfile: without it npm resolves the tree again, and the @pgcast/pgcast peer moves to its latest.
-        run: npm install --no-save "pg@$DRIVER"
+        # One install for both: a second npm install --no-save puts back what the first changed.
+        run: |
+          peers=()
+          if [[ "$DRIVER" != lockfile ]]; then peers+=("pg@$DRIVER"); fi
+          if [[ "$CORE" != lockfile ]]; then peers+=("@pgcast/pgcast@$CORE"); fi
+          npm install --no-save "${peers[@]}"
+          for peer in "${peers[@]}"; do
+            test "$(node -p "require('./node_modules/${peer%@*}/package.json').version")" = "${peer##*@}"
+          done
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run build

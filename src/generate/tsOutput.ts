@@ -299,7 +299,6 @@ const tsForQueries = async (config: CompleteConfig, queryFn: (q: pg.QueryConfig)
     schemaNames = Object.keys(schemas),
     // as 7.x with domainsTypedAsUnions read them, each a union then: a union now only with pg_catalog's =
     keyOnUnions = await domainUnionsInDatabase(schemaNames, queryFn),
-    unions = keyOnUnions.filter(union => !union.otherEquality),
     schemaData = (await Promise.all(
       schemaNames.map(async schema => {
         const
@@ -319,24 +318,26 @@ const tsForQueries = async (config: CompleteConfig, queryFn: (q: pg.QueryConfig)
               enumsForSchema, undefined, customTypeImports, undefined, undefined,
               domainRoots, undefined, undefined, undefined, customTypeHolders))),
           schemaIsUnprefixed = schema === config.unprefixedSchema,
-          schemaUnions = unions.filter(union => union.schema === schema),
+          schemaKeyOnUnions = keyOnUnions.filter(union => union.schema === schema),
+          schemaUnions = schemaKeyOnUnions.filter(union => !union.otherEquality),
           // a union whose TypeScript name another type of its scope takes, or the declarations there, is left out, its
           // placeholder kept as without it: the type it would name may be the other's (warnAboutSharedIdentifiers()
           // notes it)
           taken = schemaIsUnprefixed ? takenAtTopLevel : takenInNamespace,
+          // the TypeScript name of each enum and domain of the schema, normalised once
+          typeNames = new Map([...Object.keys(enums), ...schemaKeyOnUnions.map(union => union.name)]
+            .map(name => [name, tsIdentifier(name, 'type')])),
+          typeOf = (name: string) => typeNames.get(name)!,
           typeCounts = [...Object.keys(enums), ...schemaUnions.map(union => union.name)].reduce((counts, name) =>
-            counts.set(tsIdentifier(name, 'type'), (counts.get(tsIdentifier(name, 'type')) ?? 0) + 1), new Map<string, number>()),
-          typedUnions = schemaUnions.filter(union => {
-            const name = tsIdentifier(union.name, 'type');
-            return typeCounts.get(name) === 1 && !taken.has(name);
-          }),
+            counts.set(typeOf(name), (counts.get(typeOf(name)) ?? 0) + 1), new Map<string, number>()),
+          typedUnions = schemaUnions.filter(({ name }) => typeCounts.get(typeOf(name)) === 1 && !taken.has(typeOf(name))),
           // what the name of each domain 7.x typed and this run leaves out is now in its scope: a type declared there, or none
           declared = new Map([
             ...(schemaIsUnprefixed ? fixedTopLevelTypes : schemaAggregateTypes).map(type => [type, 'one of its own declarations']),
-            ...Object.keys(enums).map(name => [tsIdentifier(name, 'type'), `enum "${schema}"."${name}"`]),
-            ...typedUnions.map(({ name }) => [tsIdentifier(name, 'type'), `domain "${schema}"."${name}"`])] as [string, string][]),
-          leftOut = keyOnUnions.filter(union => union.schema === schema && !typedUnions.includes(union))
-            .map(union => [union, declared.get(tsIdentifier(union.name, 'type')) ?? 'no type'] as const),
+            ...Object.keys(enums).map(name => [typeOf(name), `enum "${schema}"."${name}"`]),
+            ...typedUnions.map(({ name }) => [typeOf(name), `domain "${schema}"."${name}"`])] as [string, string][]),
+          leftOut = schemaKeyOnUnions.filter(union => !typedUnions.includes(union))
+            .map(union => [union, declared.get(typeOf(union.name)) ?? 'no type'] as const),
           none = '/* (none) */',
           schemaDef = `/* === schema: ${jsdocText(schema)} === */\n` +
             (schemaIsUnprefixed ? '' : `\nexport namespace ${tsIdentifier(schema, 'namespace')} {\n`) +
@@ -362,7 +363,7 @@ const tsForQueries = async (config: CompleteConfig, queryFn: (q: pg.QueryConfig)
             ...schemaUnions.map(union => named('domain', union.name))], taken },
             ...schemaIsUnprefixed ? [] : [{ as: 'namespace' as const, names: relationNames }]],
           topLevelNames = schemaIsUnprefixed ? relationNames : [],
-          topLevelTypes = schemaIsUnprefixed ? identifierGroups[0].names.map(({ name }) => tsIdentifier(name, 'type')) : [];
+          topLevelTypes = schemaIsUnprefixed ? identifierGroups[0].names.map(({ name }) => typeOf(name)) : [];
         return { schemaDef, tables, unmatched, identifierGroups, topLevelNames, topLevelTypes, typedUnions, leftOut };
       }))
     ),

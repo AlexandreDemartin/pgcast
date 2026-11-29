@@ -8,6 +8,7 @@
 // (db.mjs imports it for `instanceof`), a Buffer global, a real PGlite, and no `process` nor `require` in the page.
 
 import { builtinModules } from 'module';
+import { fileURLToPath } from 'url';
 import { runInNewContext } from 'vm';
 import { build } from 'vite';
 import { PGlite } from '@electric-sql/pglite';
@@ -20,7 +21,7 @@ const output = await build({
   build: {
     write: false,
     minify: false,
-    lib: { entry: new URL('../dist/index.js', import.meta.url).pathname, formats: ['iife'], name: 'adapter', fileName: 'adapter' },
+    lib: { entry: fileURLToPath(new URL('../dist/index.js', import.meta.url)), formats: ['iife'], name: 'adapter', fileName: 'adapter' },
   },
   plugins: [{
     name: 'node-built-ins',
@@ -57,7 +58,7 @@ if (sent.length !== 1 || !Buffer.isBuffer(rows[0].b) || rows[0].b.toString('hex'
 console.log(`The adapter bundles for a page with no Node built-in, and runs a query there: ${chunk.code.length} bytes, ${(chunk.moduleIds ?? Object.keys(chunk.modules)).length} modules`);
 
 // the core and the adapter in a page, on a real PGlite
-const root = new URL('../../../', import.meta.url).pathname, entry = 'page-entry', virtual = '\0' + entry;
+const root = fileURLToPath(new URL('../../../', import.meta.url)), entry = 'page-entry', virtual = '\0' + entry;
 imported.clear();
 const coreOutput = await build({
   configFile: false,
