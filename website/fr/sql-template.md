@@ -1,5 +1,5 @@
 ---
-english: 4a29bee95f77
+english: 3822ff48ad4b
 ---
 
 # Template SQL
@@ -611,7 +611,7 @@ withCTEs<Q extends SQLFragment<any, any>>(ctes: { [name: string]: SQLFragment<an
 À partir de la 6.11.0. Place des CTE avant une requête et garde son résultat : avec `recent` un fragment `sql` qui sélectionne les films d’après 1990, `db.withCTEs({ recent }, db.count('films', …))` donne `WITH "recent" AS (SELECT "id" FROM "films" WHERE (("release_year" > $1))) SELECT count(*) AS result FROM "films"`<!-- probe: db.withCTEs({ recent: db.sql`SELECT ${'id'} FROM ${'films'} WHERE ${{ release_year: db.conditions.gt(1990) }}` }, db.count('films', db.sql`${'id'} IN (SELECT id FROM recent)`)) --> et se résout en un nombre.
 
 - **Ordre** : celui de l’objet, si bien qu’une CTE lit celles qui la précèdent ; une clé entière vient en premier, comme `Object.keys` la donne.
-- **Noms** : chaque clé est un seul nom, jamais coupé sur `.`, écrit entre guillemets comme un [identifiant](#identifiers) : `'a.b'` donne `"a.b"`<!-- probe: db.withCTEs({ 'a.b': db.sql`SELECT 1` }, db.sql`SELECT 2`) -->, un `"` est doublé, et une clé déjà échappée à la main est gardée telle quelle, si bien que `'a""b'` et `'a"b'` nomment toutes deux la CTE `a"b` : dans un même appel, Postgres refuse la paire (42712).
+- **Noms** : chaque clé est un seul nom, jamais coupé sur `.`, écrit entre guillemets comme un [identifiant](#identifiers) : `'a.b'` donne `"a.b"`<!-- probe: db.withCTEs({ 'a.b': db.sql`SELECT 1` }, db.sql`SELECT 2`) -->, un `"` est doublé, et une clé déjà échappée à la main est gardée telle quelle, si bien que `'a""b'` et `'a"b'` nomment toutes deux la CTE `a"b`. Deux clés que Postgres lit comme un seul nom, comme celles-ci, ou deux clés égales dans leurs 63 premiers caractères, lèvent une erreur à la compilation de la requête, avant toute requête. Postgres garde les 63 premiers octets d’un nom dans l’encodage de la base, que pgcast ne connaît pas : deux noms égaux dans ces seuls octets, comme 32 `é` puis `x` et 32 `é` puis `y` en UTF-8, sont laissés à Postgres, qui les refuse (42712).
 - **Aucune CTE** : `withCTEs({}, query)` donne une copie de `query`, son propre SQL, si bien qu’une liste construite à l’exécution n’a besoin d’aucune branche.
 - **Le résultat** : une [`copy()`](#copy) de `query`, de son type. Il se résout en ce que donne `query`, imbriqué dans un `lateral` ou dans `extras` aussi, et s’écrit entre parenthèses comme valeur d’`extras` ou d’`insert()` là où `query` l’est.
 - **Sans effet** : un `insert()` ou un `upsert()` sans ligne, comme requête ou comme CTE, s’écrit `SELECT NULL::json AS result WHERE false`<!-- probe: db.withCTEs({ a: db.sql`SELECT 1` }, db.insert('films', [])) --> (`NULL::jsonb` pendant toute la 7.x), une requête sans ligne sur n’importe quelle table, et le résultat n’est pas sans effet : ses CTE s’exécutent donc ; comme requête, il se résout en `[]`.
