@@ -4802,10 +4802,11 @@ describe('the CLI with --check (#556)', () => {
             expectExit(child([join(build, name), ...flags, ...args]), code);
             expect(existsSync(outDir)).toBe(false);
           }
-          // which 7.x ignored, and 8.0 refuses before any query, on stderr as any other config error
+          // which 7.x ignored, and 8.0 refuses before any query: its message alone on stdout, as a failed query's, no stack
           const refused = child([join(build, name), ...flags, '{"rejectOnQueryError":false}']);
-          expect(refused).toMatchObject({ status: 1, stdout: '' });
-          expect(refused.stderr).toContain('rejectOnQueryError was removed in 8.0');
+          expect(refused).toMatchObject({ status: 1, stderr: '' });
+          expect(refused.stdout).toBe('rejectOnQueryError was removed in 8.0, which always does what rejectOnQueryError: true did; ' +
+            'delete it from the generator\'s config: https://pgcast.dev/switching#from-8-0-rejectOnQueryError\n');
         }
       }
     }, 30_000);

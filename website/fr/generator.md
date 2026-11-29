@@ -1,5 +1,5 @@
 ---
-english: 592f5265bf2c
+english: 97a455ff9646
 ---
 
 # Générateur
@@ -56,6 +56,8 @@ Puis elle se termine par la cause :
 | une variable n’est pas définie | `Environment variable 'DATABASE_URL' is not set` |
 
 Si la connexion ou une requête échoue, la CLI affiche `*** error <n> ***` et l’erreur sur la sortie standard, puis quitte avec le code 1, y compris avec `--check`. À partir de la 8.0.0, les deux commandes, `pgcast` et `zapatos`, le font elles-mêmes, alors qu’en 7.x elles fixaient [`rejectOnQueryError`](#generate.rejectOnQueryError) à `false`, quels que soient le fichier de configuration et l’argument JSON.
+
+Une clé que la 8.0 a retirée, dans le fichier de configuration ou l’argument JSON, l’arrête avant toute requête : la CLI affiche le message de la clé seul sur la sortie standard, `rejectOnQueryError was removed in 8.0, which always does what rejectOnQueryError: true did; …`, sans pile, puis quitte avec le code 1.
 
 ### Variables d’environnement {#environment-variables}
 

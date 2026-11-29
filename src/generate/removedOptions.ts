@@ -17,6 +17,9 @@ const removedOptions: { [key: string]: unknown } = {
   domainsTypedAsUnions: true,
 };
 
+/** Set on the error `refuseRemovedOptions()` throws, for the CLI to print its message alone. */
+export const removedOptionRefused = Symbol('removedOptionRefused');
+
 /**
  * Throw on a removed option of `config`, own or inherited, as 7.x's `tsForConfig()` read it, set to anything but the
  * value 8.0 keeps, `null` or `undefined`: called before any query, so a config written for 7.x never switches behaviour without a word.
@@ -26,8 +29,8 @@ export const refuseRemovedOptions = (config: object | null | undefined) => {
   for (const key of Object.keys(removedOptions)) {
     const value = (config as { [key: string]: unknown })[key], kept = removedOptions[key];
     if (value !== kept && value != null) {
-      throw new Error(`${key} was removed in 8.0, which always does what ${key}: ${JSON.stringify(kept)} did; ` +
-        `delete it from the generator's config: https://pgcast.dev/switching#from-8-0-${key}`);
+      throw Object.assign(new Error(`${key} was removed in 8.0, which always does what ${key}: ${JSON.stringify(kept)} did; ` +
+        `delete it from the generator's config: https://pgcast.dev/switching#from-8-0-${key}`), { [removedOptionRefused]: true });
     }
   }
 };

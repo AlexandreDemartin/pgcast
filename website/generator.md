@@ -53,6 +53,8 @@ Then it ends with the cause:
 
 If a connection or query fails, the CLI prints `*** error <n> ***` and the error to stdout, then exits with code 1, including with `--check`. From 8.0.0, both CLI names do it themselves, where through 7.x they set [`rejectOnQueryError`](#generate.rejectOnQueryError) to `false` over the config file and the JSON argument.
 
+A key 8.0 removed, in the config file or the JSON argument, stops it before any query: the CLI prints the key's message alone to stdout, `rejectOnQueryError was removed in 8.0, which always does what rejectOnQueryError: true did; …`, with no stack, then exits with code 1.
+
 ### Environment variables {#environment-variables}
 
 <code v-pre>{{NAME}}</code> in a string of the config is replaced by `process.env.NAME`, before anything else runs.

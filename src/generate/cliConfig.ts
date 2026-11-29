@@ -13,6 +13,7 @@ import type { Config } from './config';
 import { staleFiles, upToDate } from './outputFiles';
 import { onFailedQuery } from './queryErrors';
 import type { ExitOnFailedQuery } from './queryErrors';
+import { removedOptionRefused } from './removedOptions';
 import { generate } from './write';
 
 // kept out of zapatos/generate's exports, like moduleNames.ts; moved here from cli.ts, to be tested
@@ -109,8 +110,19 @@ export const cliArgs = (args: string[]) => {
  * `warningListener` for each flag it ignores; or, before reading any config, the usage for `--help` and `-h`, on
  * stderr after the flag's name for any other flag. Resolve to its exit code; a failed query is printed on stdout, as
  * Zapatos 6.6.1 prints it, and ends the process with code 1 at once, not once the queries still running have finished.
+ * A key 8.0 removed is refused before any query, its message alone printed on stdout, with code 1.
  */
 export const runCli = async (args: string[], dir = '.') => {
+  try {
+    return await runCliConfig(args, dir);
+  } catch (e) {
+    if (!(e as { [removedOptionRefused]?: true } | null)?.[removedOptionRefused]) throw e;
+    console.log((e as Error).message);
+    return 1;
+  }
+};
+
+const runCliConfig = async (args: string[], dir: string) => {
   const { check: checkOnly, argsJSON, flag, ignoredFlags } = cliArgs(args);
   if (flag === '--help' || flag === '-h') {
     console.log(usage);
