@@ -2553,14 +2553,19 @@ export type cover = 'matt' | 'gloss';`);
       expect(checked).toEqual(warnings);
     });
 
-    it('is not noted once edited: it is the user\'s', async () => {
+    // a CRLF checkout and a formatter's spacing leave it untouched; a quote style or a type is an edit
+    it('is noted whitespace aside, and not once edited: it is the user\'s', async () => {
       await writeStrings();
-      writeFileSync(join(outDir, 'zapatos/custom/PgCover.d.ts'),
-        stringPlaceholder('PgCover').replace(`PgCover = string;`, `PgCover = import('zapatos/schema').cover;`));
+      const edit = (name: string, from: string, to: string) =>
+        writeFileSync(join(outDir, 'zapatos/custom', name + '.d.ts'), stringPlaceholder(name).replace(from, to));
+      edit('PgCover', `PgCover = string;`, `PgCover = import('zapatos/schema').cover;`);
+      edit('PgEdition', `PgEdition = string;`, `PgEdition = 'G';`);
+      edit('PgQuirk', `'zapatos/custom'`, `"zapatos/custom"`);
       writeFileSync(join(outDir, 'zapatos/custom/PgShelf.d.ts'), stringPlaceholder('PgShelf').replace(/\n/g, '\r\n'));
+      writeFileSync(join(outDir, 'zapatos/custom/PgBook_format.d.ts'),
+        stringPlaceholder('PgBook_format').replace(`string;  //`, `string; //`).replace(/^  /gm, '    ') + '\n');
       expect(notesOf(await run({}))).toEqual([
-        note('unions.book_format', 'book_format', 'PgBook_format'), note('unions.edition', 'edition', 'PgEdition'),
-        note('unions.quirk', 'quirk', 'PgQuirk'),
+        note('unions.book_format', 'book_format', 'PgBook_format'), note('unions.shelf', 'shelf', 'PgShelf'),
       ]);
     });
 
