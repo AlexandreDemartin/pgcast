@@ -50,7 +50,6 @@ import {
   jsonResult,
   mapWithSeparator,
   space,
-  truncatedName,
 } from './utils';
 
 import type { PostgresInterval } from './date';
@@ -1452,9 +1451,8 @@ const withListOf = (query: SQLFragment<any, any>): WithList | undefined => {
   const literals = query['literals'], clause = query['expressions'][0] as { [withList]?: WithList } | undefined;
   return !query.noop && literals.length === 2 && literals[0] === '' && literals[1] === '' ? clause?.[withList] : undefined;
 };
-// two CTE names Postgres reads as one, equal once unquoted and cut to the 63 bytes it keeps, it refuses in one WITH
-// (42712): refused as the query compiles, at one level and across levels, each named as Postgres reads it
-const unquotedNames = (names: string[]) => names.map(name => name.slice(1, -1).replace(/""/g, '"'));
+// a CTE name as pg sends it: unquoted, a lone surrogate as U+FFFD
+const sentName = (quoted: string) => Buffer.from(quoted.slice(1, -1).replace(/""/g, '"')).toString();
 
 /**
  * Put CTEs before a query, keeping its result:
@@ -1491,10 +1489,15 @@ export const withCTEs = <Q extends SQLFragment<any, any>>(ctes: { [name: string]
         list: WithList = inner ?
           { names: [...names, ...inner.names], parts: [...parts, ...inner.parts], main: inner.main } :
           { names, parts, main: inWith(main) },
-        given = unquotedNames(list.names), kept = given.map(truncatedName), here = kept.slice(0, names.length),
+        // two names Postgres reads as one it refuses in one WITH (42712): refused as the query compiles, at one level
+        // and across levels, when equal as sent or in their first 63 characters, so in the 63 bytes Postgres keeps of
+        // a name in any server encoding, a character taking one at least; two equal only in the bytes of one encoding
+        // (32 × é and a letter, in UTF8) are left to Postgres, as pgcast does not know it here
+        given = list.names.map(sentName), kept = given.map(name => Array.from(name).slice(0, 63).join('')),
+        here = kept.slice(0, names.length),
         twice = here.find((name, i) => here.indexOf(name) !== i),
         across = kept.slice(names.length).find(name => here.includes(name)),
-        shown = (name: string) => `"${name.replace(/"/g, '""')}"${given.some(g => g !== name && truncatedName(g) === name) ? " (Postgres keeps a name's first 63 bytes)" : ''}`;
+        shown = (name: string) => `"${name.replace(/"/g, '""')}"${given.some((g, i) => g !== name && kept[i] === name) ? " (their first 63 characters; Postgres keeps at most a name's first 63 bytes)" : ''}`;
       return twice !== undefined ? refusedSQL(`This \`withCTEs()\` gives two CTEs the name ${shown(twice)}, which Postgres refuses in one \`WITH\` (42712): rename one of them.`) :
         across !== undefined ? refusedSQL(`This \`withCTEs()\` and the \`withCTEs()\` of its query both name a CTE ${shown(across)}, and pgcast writes their CTEs in one \`WITH\`, where Postgres refuses a name twice (42712): rename one of them.`) :
         Object.assign(sql`WITH ${mapWithSeparator(list.parts, sql`, `, part => part)} ${list.main}`, { [withList]: list });

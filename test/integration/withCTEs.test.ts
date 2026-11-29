@@ -211,10 +211,10 @@ describe('withCTEs', () => {
     });
   });
 
-  it('two names equal in the first 63 bytes Postgres keeps are refused before any query, where Postgres refused them (42712)', async () => {
+  it('two names equal in their first 63 characters are refused before any query, where Postgres refused them (42712)', async () => {
     const n = await db.count('users', all).run(t.client), long = 'a'.repeat(63);
     await expect(db.withCTEs({ [`${long}x`]: db.insert('users', { email: 'eve@example.com', display_name: 'Eve' }), [`${long}y`]: reports }, sql`SELECT 1`).run(t.client))
-      .rejects.toThrow(`gives two CTEs the name "${long}" (Postgres keeps a name's first 63 bytes)`);
+      .rejects.toThrow(`gives two CTEs the name "${long}" (their first 63 characters; Postgres keeps at most a name's first 63 bytes)`);
     await expect(db.withCTEs({ [`${long}x`]: reports }, db.withCTEs({ [`${long}y`]: reports }, sql`SELECT 1`)).run(t.client))
       .rejects.toThrow(`both name a CTE "${long}" (their first 63 characters; Postgres keeps at most a name's first 63 bytes)`);
     expect(await db.count('users', all).run(t.client)).toBe(n);
