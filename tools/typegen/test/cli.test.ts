@@ -8,11 +8,12 @@ import { Client } from 'pg';
 import { afterEach, beforeEach, expect, inject, it, vi } from 'vitest';
 import { urlForDatabase } from '../../../test/helpers/databases';
 import { cliConfig } from '../../../src/generate/cliConfig';
-import { readConfig } from '../src/config';
+import { defaultModuleNames, readConfig } from '../src/config';
 import { useTestDatabase } from '../../../test/helpers/db';
 
 const db = useTestDatabase(), cli = resolve(__dirname, '../dist/cli.js');
-const project = 'app/project.json', output = 'generated/zapatos/queries.ts';
+// The installed generator's default, as a config without moduleNames reads it: zapatos through 7.x, pgcast from 8.0.
+const names = defaultModuleNames(), project = 'app/project.json', output = 'generated/' + names + '/queries.ts';
 let dir: string;
 function put(file: string, contents: string | object) {
   const path = join(dir, file);
@@ -25,7 +26,7 @@ function run(...args: string[]) {
   } });
 }
 const source = (sql: string, name = 'people') => [
-  "import * as db from 'zapatos/db';", "import type { Row } from '../generated/zapatos/queries';",
+  "import * as db from 'zapatos/db';", "import type { Row } from '../generated/" + names + "/queries';",
   "export const query = db.sql<never, Row<'" + name + "'>[]>`" + sql + "`;",
 ].join('\n');
 
@@ -35,7 +36,7 @@ beforeEach(() => {
   put('app/app.ts', source('SELECT id FROM public.users'));
   const core = dirname(require.resolve('@pgcast/pgcast/db'));
   mkdirSync(join(dir, 'app/node_modules/@pgcast'), { recursive: true });
-  for (const name of ['zapatos', '@pgcast/pgcast']) symlinkSync(core, join(dir, 'app/node_modules', name), 'dir');
+  for (const name of ['zapatos', 'pgcast', '@pgcast/pgcast']) symlinkSync(core, join(dir, 'app/node_modules', name), 'dir');
   symlinkSync(dirname(require.resolve('typescript/package.json')), join(dir, 'app/node_modules/typescript'), 'dir');
   put('zapatosconfig.json', { db: { connectionString: '{{ TYPEGEN_DB }}' }, outDir: '{{TYPEGEN_OUT}}' });
 });
@@ -51,7 +52,7 @@ it.each(['static', 'app compiler', 'two compilers'])('generates from a reference
   if (shared) {
     mkdirSync(join(dir, 'node_modules/@pgcast'));
     symlinkSync(core, join(dir, peer), 'dir');
-    symlinkSync('@pgcast/pgcast', join(dir, 'node_modules/zapatos'), 'dir');
+    for (const name of ['zapatos', 'pgcast']) symlinkSync('@pgcast/pgcast', join(dir, 'node_modules', name), 'dir');
   }
   rmSync(join(dir, appPeer));
   put(appPeer + '/package.json', readFileSync(join(core, 'package.json'), 'utf8'));
@@ -117,10 +118,11 @@ it.each([['--check', '--check'], ['--project', '--check'], ['--check', '--help']
 it('uses pgcastconfig first and reports both files', () => {
   put('pgcastconfig.json', { db: { connectionString: '{{TYPEGEN_DB}}' }, outDir: '{{TYPEGEN_OUT}}', moduleNames: 'pgcast' });
   put('zapatosconfig.json', 'invalid');
+  put('app/app.ts', source('SELECT id FROM public.users').replace('/' + names + '/', '/pgcast/'));
   const result = run('--project', project);
   expect(result.status).toBe(0);
   expect(result.stdout + result.stderr).toContain('only pgcastconfig.json is read');
-  expect(readFileSync(join(dir, 'generated/pgcast/queries.ts'), 'utf8')).toContain('export interface Queries {\n}');
+  expect(readFileSync(join(dir, 'generated/pgcast/queries.ts'), 'utf8')).toContain('"id": number;');
 });
 it.each(['environment', 'db'])('connects with discrete settings from %s', mode => {
   const client = new Client({ connectionString: urlForDatabase(inject('pgcastDb')!.url, db.name) });
@@ -132,10 +134,10 @@ it.each(['environment', 'db'])('connects with discrete settings from %s', mode =
       user: '{{PGUSER}}', password: '{{PGPASSWORD}}' } });
     env.PGPORT = '1';
   }
-  put('app/app.ts', source('SELECT id FROM public.users').replace('../generated/zapatos', '../zapatos'));
+  put('app/app.ts', source('SELECT id FROM public.users').replace('../generated/', '../'));
   const result = spawnSync(process.execPath, [cli, '--project', project], { cwd: dir, env, encoding: 'utf8' });
   expect(result.status).toBe(0);
-  expect(readFileSync(join(dir, 'zapatos/queries.ts'), 'utf8')).toContain('"id": number;');
+  expect(readFileSync(join(dir, names, 'queries.ts'), 'utf8')).toContain('"id": number;');
 });
 it('names the file and missing variable even in an array of nested options', () => {
   put('zapatosconfig.json', { schemas: { public: { include: ['{{TYPEGEN_MISSING_804}}'] } } });
@@ -179,7 +181,7 @@ it('keeps the good file across scanner and Postgres failures and replaces it on 
   put('app/app.ts', source('SELECT display_name FROM public.users'));
   const result = generate();
   expect(result.status).toBe(0);
-  expect(result.stdout.trim()).toMatch(/generated\/zapatos\/queries\.ts.*1 query$/);
+  expect(result.stdout.trim()).toMatch(new RegExp(`generated/${names}/queries\\.ts.*1 query$`));
   expect(read().toString()).toContain('"display_name": string;');
 }, 30_000);
 it('writes an empty module using the default project', () => {
@@ -189,7 +191,7 @@ it('writes an empty module using the default project', () => {
   symlinkSync(dirname(require.resolve('typescript/package.json')), join(dir, 'node_modules/typescript'), 'dir');
   const result = run();
   expect(result.status).toBe(0);
-  expect(result.stdout.trim()).toMatch(/generated\/zapatos\/queries\.ts.*0 queries$/);
+  expect(result.stdout.trim()).toMatch(new RegExp(`generated/${names}/queries\\.ts.*0 queries$`));
   expect(readFileSync(join(dir, output), 'utf8')).toContain('export interface Queries {\n}');
 });
 it('uses the project compiler and reports when the application has none', () => {
