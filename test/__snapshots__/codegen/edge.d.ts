@@ -26,6 +26,9 @@ declare module 'zapatos/schema' {
       export type traffic_light = ['red', 'amber\'s', 'green light'];
     }
   
+    /* --- domains --- */
+    /* (none) */
+  
     /* --- tables --- */
   
     /**

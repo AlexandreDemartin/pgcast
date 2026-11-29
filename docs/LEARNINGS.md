@@ -69,6 +69,25 @@ Candidates for a check, a rule or a skill line.
 - #1004 — Names compared as JS strings miss what Postgres sees as one name (cut to 63 bytes): compare as Postgres resolves them, or document the gap (#1004 review).
 - #1004 — When a merge reads through a fragment that copy() carries, each field copy() keeps (noop, parentTable, preparedName) is checked one by one, by a run (#1004 fix 1: only noop was dropped).
 - #1004 — To keep a red-test commit to failing tests only, set the passing pins aside in a scratch file and put them back after the fix, rather than splitting hunks of one file (#1004 fix 1).
+- #1005 — An opt-in made default can turn an edge case its note only warned about (a name clash) into a wrong type for every program: replay the opt-in's noted edge cases with the key on, skipLibCheck both ways, before planning the removal (#976).
+- #1005 — A rule that leaves a generated declaration out on a name clash checks every name its scope declares or uses unqualified: the fixed aggregate types, fixedTopLevelTypes, and the TS globals the declarations name (Date, Buffer, Pick); probe one name per kind, in a namespace and at the top level, with a real table lookup and an unrelated date column (#976).
+- #1005 — A CHECK's literal union holds only under pg_catalog's equality: a user `=` first in search_path admits other stored values, and pg_get_constraintdef prints it as a plain `=`; read the operator through pg_depend (#976).
+- #1005 — Removing an opt-in replays the upgrade from a project that had it on, with each placeholder form 7.x and 6.10 wrote, shared and not: a kept file keeps its text, but what it resolves to changes with the output (#976).
+- #1005 — An on-disk compatibility test freezes a byte literal from the old release; one built by the code's own naming helper drifts with it and proves nothing (#976).
+- #1005 — A test operator `=` in a schema that leads search_path is picked up by the generator's own catalog queries: have it call OPERATOR(pg_catalog.=), or it recurses to "stack depth limit exceeded" (#976).
+- #1005 — When one test asserts several notes in a row, the first failing assertion hides the rest on the red run: give each fixed behaviour its own assertion, or run each alone on the red code (#976).
+- #1005 — A harness that filters notes on a phrase breaks when a fix copies that phrase into another note: filter on a note's opening words (#976).
+- #1005 — Long test rewrites go in a scratch script that asserts each replacement before writing: a context found twice fails the whole script with nothing written (#976).
+- #1005 — A test that seeded placeholders on disk with the key off becomes, once one behaviour remains, one run then an overwrite: writing only the expected files changes the run's other notes (#976).
+- #1005 — Build master in a detached worktree before any master-versus-branch replay: the main checkout's dist can be days old (#976).
+- #1005 — To tell whether a bench:types move comes from the fixture alone, compile master's code against the branch's test/generated/zapatos (#976).
+- #1005 — bench:types:large --cases libCheck takes about 15 minutes for 5 runs and one slow run can push the spread past +100 %: read the spread before the change figure (#976).
+- #1005 — git diff -M restricted to explicit paths misses a rename: compare a renamed snapshot with git diff origin/master:<old> HEAD:<new> (#976).
+- #1005 — A temporary worktree with a symlinked node_modules shares its .cache (typecheck and test:types write there), and its website/node_modules resolves pgcast to the owning worktree: use only vitest and dist in it (#976).
+- #1005 — A probe that calls generate() then drops its database WITH (FORCE) can die on an unhandled 57P01 from the generator's idle pool: print first, or ignore 57P01 (#976).
+- #1005 — The checkout path holds a space: a harness that pulls a path out of a note with \S+ breaks (#976).
+- #1005 — A fix round's brief names the probe file that holds each still-open item (#976).
+- #1005 — On a high step, a second reviewer of another model at xhigh found four blockers the first missed; both found the other two (#976, owner's request).
 
 ## Minors kept
 
@@ -115,3 +134,6 @@ Minor review defects, each tagged `form` or `defect` (skill `review-comments`), 
 - `form` `src/db/shortcuts.ts:212` (#1000): `pairs.push([columns[i], columns[i]])` reads each index twice, where 6.6.1 and master read once; `const c = columns[i]`.
 - `form` `CHANGELOG.md:25` (#1000): the `TypeError` line lists six functions; `selectExactlyOne()` and a `select()` nested as a `lateral` threw too; "`select()` and its kin".
 - `defect` `src/db/shortcuts.ts:1481` (#1004): `withCTEs()` compares CTE names as JS strings, so two keys equal in their first 63 bytes get Postgres's 42712 at run time, not pgcast's refusal (a single `withCTEs()` on master does the same); compare as Postgres resolves names, or document it.
+- `defect` `test/integration/codegen.test.ts:2371` (#1005): the clash tests freeze the enum, taken-name and shared forms, but the "other declarations clash" note text only through the taken-name cases.
+- `defect` `src/generate/tsOutput.ts:290` (#1005): clash detection now normalises each domain identifier once more per unused domain than master with the key on (Codex verify 2).
+- `form` `website/switching.md` (#1005): the downgrade gives TS2305 for a named import and TS2694 for a qualified or inline one; both are now named, after one code was quoted (Codex 7).

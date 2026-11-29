@@ -25,6 +25,9 @@ declare module 'zapatos/schema' {
     export type crew_job = ['director', 'writer', 'editor', 'cinematographer', 'composer'];
   }
 
+  /* --- domains --- */
+  /* (none) */
+
   /* --- tables --- */
 
   /**

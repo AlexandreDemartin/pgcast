@@ -25,6 +25,9 @@ declare module 'zapatos/schema' {
     export type Constraint = ['short', 'feature'];
   }
 
+  /* --- domains --- */
+  /* (none) */
+
   /* --- tables --- */
 
   /**

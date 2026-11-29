@@ -1,5 +1,5 @@
 ---
-english: b3b82dad15e1
+english: 25e8fb2ccf8f
 description: "Un type que le générateur ne sait pas traduire, comme point, et chaque domaine vous arrivent en placeholder dans zapatos/custom, que vous remplissez vous-même."
 ---
 
@@ -174,7 +174,7 @@ COMMENT ON DOMAIN certificate IS 'Who may see the film';
 ALTER TABLE films ADD COLUMN certificate certificate;
 ```
 
-Activez [`domainsTypedAsUnions`](/fr/generator#generate.domainsTypedAsUnions), et le générateur lit les valeurs à chaque génération, déclare leur union dans `zapatos/schema` comme il déclare les labels d’un enum, et écrit le placeholder qui la nomme :
+À partir de la 8.0.0, le générateur lit les valeurs à chaque génération, déclare leur union dans `zapatos/schema` comme il déclare les labels d’un enum, et écrit le placeholder qui la nomme ; jusqu’à la 7.x, il le fait avec [`domainsTypedAsUnions`](/fr/generator#generate.domainsTypedAsUnions) activé :
 
 ::: code-group
 
@@ -211,7 +211,7 @@ await db.insert('films', {
 
 - Le SQL ne change pas : `'12'` part toujours en paramètre, et Postgres le vérifie toujours.
 - Ajoutez une valeur au `CHECK`, lancez le générateur, et l’union la contient : le placeholder ne fait que la nommer.
-- Un placeholder déjà sur le disque, écrit avant l’option ou modifié, continue de typer la colonne : le générateur ne le réécrit jamais, et le signale à chaque génération. Supprimez-le, et la génération suivante l’écrit en nommant l’union. Un type plus étroit ou « branded » reste à vous de l’y écrire : `certificate & { readonly __brand: 'Certificate' }`.
+- Un placeholder déjà sur le disque, écrit par la 7.x ou modifié, continue de typer la colonne : le générateur ne le réécrit jamais, et le signale à chaque génération. Supprimez-le, et la génération suivante l’écrit en nommant l’union. Un type plus étroit ou « branded » reste à vous de l’y écrire : `certificate & { readonly __brand: 'Certificate' }`.
 - Ce qu’il lit, et ce qu’il laisse de côté, comme `varchar`, `NULL` parmi les valeurs ou un `CHECK` ajouté `NOT VALID` : [`domainsTypedAsUnions`](/fr/generator#generate.domainsTypedAsUnions).
 
 ### Un domaine `jsonb` {#a-jsonb-domain}
