@@ -1,5 +1,5 @@
 ---
-english: 9eccc0d54c6e
+english: de2bc66132f8
 ---
 
 # Générateur
@@ -164,7 +164,7 @@ Les réglages courants :
 | [`customTypesTransform`](#generate.customTypesTransform) | `"PgMy_type"` | les noms des types personnalisés |
 | [`schemaJSDoc`](#generate.schemaJSDoc) | `true` | un commentaire JSDoc sur chaque relation et chaque colonne |
 | [`customJSONParsingForLargeNumbers`](#generate.customJSONParsingForLargeNumbers) | `false` | le type `JSONSelectable` de `bigint` et `numeric` |
-| [`moduleNames`](#generate.moduleNames) | `"zapatos"` | les noms de modules que déclarent et importent les fichiers, et leur dossier |
+| [`moduleNames`](#generate.moduleNames) | `"pgcast"` | les noms de modules que déclarent et importent les fichiers, et leur dossier |
 | [`constraintNames`](#generate.constraintNames) | `false` | les noms figurant dans le type `Constraint` de chaque relation |
 | [`progressListener`](#generate.progressListener) | `false` | où chaque étape est signalée |
 | [`warningListener`](#generate.warningListener) | `true` | où vont les avertissements |
@@ -195,7 +195,7 @@ Ces deux options étaient des opt-ins, désactivés jusqu’à la 7.x :
 
 ### `outDir` {#generate.outDir}
 
-`string`, par défaut `"."`. Le dossier qui accueille le dossier `zapatos`, créé si besoin : `"./src"` écrit `src/zapatos/schema.d.ts`. Relatif au dossier courant. Avec [`moduleNames`](#generate.moduleNames) à `"pgcast"`, le dossier est `pgcast`.
+`string`, par défaut `"."`. Le dossier qui accueille le dossier `pgcast`, créé si besoin : `"./src"` écrit `src/pgcast/schema.d.ts`. Relatif au dossier courant. Avec [`moduleNames`](#generate.moduleNames) à `"zapatos"`, le dossier est `zapatos`, comme par défaut jusqu’à la 7.x.
 
 ### `outExt` {#generate.outExt}
 
@@ -647,8 +647,12 @@ Writing custom types file: src/zapatos/custom/index.d.ts
 - `Note: the schemas rule of "public" gives include as a string, "films", so it is read as the list ["films"]. Zapatos 6.6.1 also matched each relation whose name is part of the string. Write the list to silence this note.`
   - après l’écriture, pour chaque `include` ou `exclude` d’une règle de [`schemas`](#generate.schemas) donné sous forme de chaîne autre que `"*"` ;
 - la note sur les colonnes `bigint` et `numeric`, une fois par processus ([`customJSONParsingForLargeNumbers`](#generate.customJSONParsingForLargeNumbers)) ;
+- `Note: zapatos/db does not resolve from src/zapatos, but pgcast/db does, so the schema's import of zapatos/db can fail to compile (TS2307). …`
+  - avant toute requête, avec [`moduleNames`](#generate.moduleNames) donné, quand son `db` ne se résout pas depuis le dossier du schéma et que celui de l’autre nom se résout ; sans la clé, le générateur s’arrête à la place ;
+- `Note: pgcast/db does not resolve from src/pgcast, nor does zapatos/db, so the schema's import of pgcast/db can fail to compile (TS2307). …`
+  - avant toute requête, quand le `db` d’aucun des deux noms ne se résout, avec ou sans la clé ;
 - `Note: src/zapatos/schema.d.ts is here too, generated with moduleNames: 'zapatos'. It declares 'zapatos/schema', as src/pgcast/schema.d.ts does, and TypeScript merges the two: types can loosen, silently under skipLibCheck. Delete the folder src/zapatos, once any placeholder you edited there is moved to src/pgcast/custom.`
-  - après l’écriture, avec [`moduleNames`](#generate.moduleNames) à `"pgcast"`, quand `outDir` contient un `zapatos/schema.d.ts` ; un dossier sans son `schema.d.ts` n’est pas signalé ;
+  - après l’écriture, avec [`moduleNames`](#generate.moduleNames) à `"pgcast"`, la valeur par défaut à partir de la 8.0.0, quand `outDir` contient un `zapatos/schema.d.ts` ; un dossier sans son `schema.d.ts` n’est pas signalé ;
 - `Note: src/pgcast/schema.d.ts is here too, generated with moduleNames: 'pgcast'. Its import of 'pgcast/db' fails to compile without skipLibCheck. Delete the folder src/pgcast, once any placeholder you edited there is moved to src/zapatos/custom.`
   - de même, avec `"zapatos"` et un `pgcast/schema.d.ts` ;
 - `Note: pgcastconfig.json and zapatosconfig.json are both here, and only pgcastconfig.json is read. Move any option you still need from zapatosconfig.json into pgcastconfig.json, then delete zapatosconfig.json.`
