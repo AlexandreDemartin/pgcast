@@ -96,7 +96,7 @@ Ces gains viennent de deux changements de la 8.0 réunis : les [fonctions `json
 | Un `select()` de 1000 studios, chacun avec un `lateral` de ses 20 films | 84 ms | environ 4× plus rapide, 21 ms |
 | 10 000 petites lignes, avec `columns` | 22 ms | de 1,5 à 2× plus rapide, 11 ms |
 | 10 000 lignes de 4,6 Ko | 861 ms | environ 3× plus rapide, 264 ms |
-| 2000 lignes de 115 Ko | échoue au-delà des 256 Mo de `jsonb_agg` (54000) | ses lignes, en 1,3 s |
+| 2000 lignes de 115 Ko | échoue au-delà des 256 Mo de `jsonb_agg` (54000) | ses lignes, en 1,3 s |
 
 </div>
 
