@@ -24,6 +24,8 @@ Candidates for a check, a rule or a skill line.
 - #1023 — a rename sweep that changes a code block's content also changes its title (`ts [path]`) and the messages quoted beside it — branch-reviewer
 - #1023 — a stacked docs PR whose base links an anchor a later PR adds fails `docs:build`; the brief says which base failures to expect — builder
 - #1023 — merging master into a branch that holds a squashed PR's commits unsquashed can bring back a line the branch deleted with no conflict; compare `git diff -U0 <merged parent> <old tip>` with `git diff -U0 origin/master <merge>` — builder
+- #1022 — after a folder rename, grep the whole repo for the old path, tool configs and `.agents/` included (`context7.json`), not only the folder's tree — branch-reviewer
+- #1022 — an extension's docs describing its next release's default merge with that release's code change, not the core's: the site deploys at merge, npm shows a README at release — branch-reviewer
 
 ## Minors kept
 
@@ -42,3 +44,6 @@ Minor review defects, each tagged `form` or `defect` (skill `review-comments`), 
 - #1023 `defect` — a twoslash sweep must check a block for `// ---cut---` before treating its lines as hidden — builder
 - #1023 `form` — scripted French edits match best on short fragments that avoid the U+00A0 before `:` and `;` — builder
 - #1023 `form` — when two stacked PRs edit the same pages, change only the lines still unchanged at the sibling's head and prove it with `git merge-tree` before the push — builder
+- #1022 `defect` — in zsh, `"$B:path"` applies the `:w` history modifier; brace it, `"${B}:path"`, and run an overwriting redirect only after the command feeding it succeeds — builder
+- #1022 `form` — `docs:schema` never rewrites a placeholder on disk, so a folder rename needs a hand edit of each `declare module` — builder
+- #1022 `form` — the chrome-devtools MCP browser is shared between agents; headless Chrome over CDP from a scratch script works with no dependency — builder
