@@ -51,7 +51,7 @@ For you: <a doubt the owner must settle>
 ## Rounds
 
 1. **Review**: the orchestrator posts the round comment, each **Fix** `pending`, with `gh pr comment <pr> --repo AlexandreDemartin/pgcast --body-file <file>`; the URL it prints ends with `#issuecomment-<id>`.
-2. **Fixes**: blocking items only, by a fresh `builder` (skill `run-step` § Sequence). Non-blocking items do not block ("LGTM with comments"): they go to `docs/LEARNINGS.md` § Minors kept, each tagged `form` or `defect`, so the end-of-chapter review reads the defects first.
+2. **Fixes**: blocking items only, by a fresh `builder` (skill `run-step` § Sequence). Non-blocking items do not block ("LGTM with comments"): they go to `docs/LEARNINGS.md` § Minors kept, each tagged `form` or `defect` (a `defect` has an input that changes a result: sharing a pure transform changes only `===`, so `form`, #1011), so the end-of-chapter review reads the defects first.
 3. **Verify** (`high`, § Verify), or the orchestrator's check of the fix commit against the item (`normal`): the orchestrator edits the same comment, never a second one. Each **Fix** becomes `<sha>, verify: <verdict>`, and the verify's evidence goes inside the fold:
    `gh api -X PATCH repos/AlexandreDemartin/pgcast/issues/comments/<id> -F body=@<file>`.
 4. A `partly`, `not fixed` or `regressed` verdict opens the next round, with its own comment.
