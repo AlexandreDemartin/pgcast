@@ -9,6 +9,12 @@ npm install pgcast@npm:@pgcast/pgcast pg
 npm install --save-dev @pgcast/typegen
 ```
 
+A package manager that installs no peers, such as npm with `--legacy-peer-deps` or Yarn 1, leaves out the tool's `@pgcast/pgcast` peer, as the alias holds the core under another name. The tool then stops with `@pgcast/pgcast is not installed`. Install the core under its own name too, at the alias's version:
+
+```sh
+npm install --legacy-peer-deps @pgcast/pgcast@<the alias's version>
+```
+
 The tool reads your sources with the JavaScript API of TypeScript 4.1 to 6, from the `typescript` that the `--project` tsconfig resolves. TypeScript 7 has none. npm refuses the install with `ERESOLVE`, and from 0.2.0 a tool installed anyway stops with `typescript 7.0.2 from <tsconfig> has no JavaScript API`. With `--legacy-peer-deps`, which `ERESOLVE` suggests, it stops first on the peer that flag skipped (`@pgcast/pgcast is not installed: …`), and the `npm install @pgcast/pgcast` it suggests fails with `ERESOLVE` again. On TypeScript 7, install the tool in a folder of its own instead, with `typescript@6` and the same `@pgcast/pgcast` version as your application's:
 
 ```sh
@@ -123,7 +129,7 @@ npm pack --dry-run --json
 
 Its `npm ci` installs the published `@pgcast/pgcast`, so these checks test a change to the root only once the root's `npm pack` is unpacked into `node_modules/@pgcast/pgcast`; a symlink to the root fails, as Vitest inlines its `generate.mjs` (#885).
 
-CI runs the suite with pg 8.6.0 and the lockfile's pg on Postgres 14, 16, 18 and 19, and three of its files on TypeScript 4.1.6 and 6.0.3. To replay those locally, `npm run check:floor` at the root installs 4.1.6 in `node_modules/.cache/pgcast-ts41`, and `npm install --prefix <dir> --no-save typescript@6.0.3` the other:
+CI runs the suite on the lockfile's `@pgcast/pgcast` 8.x with pg 8.6.0 and the lockfile's pg on Postgres 14, 16, 18 and 19, on the peer floor `@pgcast/pgcast` 7.1.0 twice (with pg 8.6.0 on Postgres 14, the lockfile's pg on 19), and three of its files on TypeScript 4.1.6 and 6.0.3. `npm install --no-save @pgcast/pgcast@7.1.0 pg@8.6.0` installs both floors in one command, as a second `npm install --no-save` puts back what the first changed. To replay the TypeScript runs locally, `npm run check:floor` at the root installs 4.1.6 in `node_modules/.cache/pgcast-ts41`, and `npm install --prefix <dir> --no-save typescript@6.0.3` the other:
 
 ```sh
 PGCAST_TEST_TYPESCRIPT=<dir>/node_modules/typescript npm test -- test/scan.test.ts test/neutralise.test.ts test/watch.test.ts

@@ -10,15 +10,17 @@ import type ts from 'typescript';
 import { afterEach, beforeEach, expect, inject, it } from 'vitest';
 import { urlForDatabase } from '../../../test/helpers/databases';
 import { useTestDatabase } from '../../../test/helpers/db';
+import { defaultModuleNames } from '../src/config';
 import { watch } from '../src/watch';
 
 const compiler: typeof ts = require(process.env.PGCAST_TEST_TYPESCRIPT || 'typescript');
 const db = useTestDatabase(), cli = resolve(__dirname, '../dist/cli.js');
-const secret = 'sentinel"829';
+// The installed generator's default, as a config without moduleNames reads it: zapatos through 7.x, pgcast from 8.0.
+const secret = 'sentinel"829', names = defaultModuleNames();
 let dir: string, children: ChildProcess[] = [];
-const out = () => join(dir, 'generated/zapatos/queries.ts');
+const out = () => join(dir, 'generated', names, 'queries.ts');
 const source = (sql: string, name = 'people') => [
-  "import { sql } from 'zapatos/db';", "import type { Row } from '../generated/zapatos/queries';",
+  "import { sql } from 'zapatos/db';", "import type { Row } from '../generated/" + names + "/queries';",
   "export const query = sql<never, Row<'" + name + "'>[]>`" + sql + "`;",
 ].join('\n');
 function put(file: string, contents: string | object) {
@@ -37,7 +39,7 @@ beforeEach(() => {
   put('app/app.ts', source('SELECT id FROM public.users'));
   const core = dirname(require.resolve('@pgcast/pgcast/db'));
   mkdirSync(join(dir, 'app/node_modules/@pgcast'), { recursive: true });
-  for (const name of ['zapatos', '@pgcast/pgcast']) symlinkSync(core, join(dir, 'app/node_modules', name), 'dir');
+  for (const name of ['zapatos', 'pgcast', '@pgcast/pgcast']) symlinkSync(core, join(dir, 'app/node_modules', name), 'dir');
   symlinkSync(process.env.PGCAST_TEST_TYPESCRIPT || dirname(require.resolve('typescript/package.json')), join(dir, 'app/node_modules/typescript'), 'dir');
   put('zapatosconfig.json', { db: { connectionString: '{{WATCH_DB}}' }, outDir: 'generated' });
 });
@@ -128,7 +130,7 @@ it('rewrites the file on an edit and writes nothing when its bytes stay the same
 });
 
 it('regenerates a queries.ts with conflict markers', { timeout: 20_000 }, async () => {
-  put('generated/zapatos/queries.ts', '<<<<<<< HEAD\nexport {};\n=======\nexport {};\n>>>>>>> feature\n');
+  put('generated/' + names + '/queries.ts', '<<<<<<< HEAD\nexport {};\n=======\nexport {};\n>>>>>>> feature\n');
   const { child, seen } = start();
   await until(() => rows().includes('"id": number;'), 'the rewrite');
   expect(rows()).not.toContain('<<<<<<<');
@@ -247,7 +249,7 @@ it('names the output file, not the last described query, when an idle connection
     await admin.query('SELECT pg_terminate_backend($1)', [added[0]]);
     await until(() => seen.code !== undefined, 'the exit');
     expect(seen.code).toBe(1);
-    expect(seen.stderr).toMatch(/generated\/zapatos\/queries\.ts:1:1 .*57P01/);
+    expect(seen.stderr).toMatch(new RegExp(`generated/${names}/queries\\.ts:1:1 .*57P01`));
     expect(seen.stderr).not.toContain('app.ts');
   } finally { await admin.end(); }
 });

@@ -9,6 +9,7 @@ pgcast is forked from [Zapatos 6.6.1](https://github.com/jawj/zapatos/tree/v6.6.
 ### Fixed
 
 - A query that nests a prepared fragment or a copy of one, in a `sql` template (`` db.sql`${p}` `` included), a `lateral` or `extras`, runs unnamed unless it is prepared itself, where it was sent under the nested name with another text, which `pg` refused once that fragment had run on the connection ("Prepared statements must be unique"), since Zapatos 6.6.1 ([SQL template](https://pgcast.dev/sql-template#prepared)). Its `compile()` no longer carries that name; the fragment run on its own still does. [#1010](https://github.com/AlexandreDemartin/pgcast/issues/1010)
+- `withCTEs()` refuses two CTE names that Postgres reads as one, at one level or across nested `withCTEs()`: equal once quoted (`'a"b'` and `'a""b'`) and sent (two lone surrogates both reach Postgres as U+FFFD), or in their first 63 characters, so in the first 63 bytes Postgres keeps of a name in every server encoding. They throw as the query compiles, before any query, where Postgres refused them (42712). Two names equal only in the bytes of one encoding, 32 `é` then `x` and 32 `é` then `y` in UTF-8, which a `LATIN1` database tells apart and runs, are left to Postgres, as pgcast does not know the database's encoding. [#1012](https://github.com/AlexandreDemartin/pgcast/issues/1012)
 
 ## [8.0.0] - 2026-11-29
 

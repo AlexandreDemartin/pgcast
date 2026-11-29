@@ -8,9 +8,11 @@ import { promisify } from 'node:util';
 import { Client } from 'pg';
 import { afterAll, beforeAll, expect, inject, it, vi } from 'vitest';
 import { createTemplateDatabase, dropDatabase, urlForDatabase, withAdminClient } from '../../../test/helpers/databases';
+import { defaultModuleNames } from '../src/config';
 import { describeQuery } from '../src/describe';
 
-const name = `pgcast_test_${process.pid}_codex_origins`, cli = resolve(__dirname, '../dist/cli.js'),
+// The installed generator's default, as a config without moduleNames reads it: zapatos through 7.x, pgcast from 8.0.
+const names = defaultModuleNames(), name = `pgcast_test_${process.pid}_codex_origins`, cli = resolve(__dirname, '../dist/cli.js'),
   n = 'number', nn = 'number | null', s = 'string', sn = 'string | null', json = 'JSONValue | null',
   boundary = 'SELECT b.id FROM users u JOIN accounts a ON u.id=a.id AND a.id=1LEFT JOIN accounts b ON false';
 type Replay = [name: string, sql: string, types: string[], rows: unknown[][], min?: number, max?: number];
@@ -86,11 +88,11 @@ const supported = ([,,,, min = 14, max = Infinity]: Replay) => version >= min &&
 async function generate(cases: Replay[], preload?: string) {
   const source = cases.map(([key, sql], i) => 'export const q' + i + '=db.sql<never, Row<' +
     JSON.stringify(key) + '>[]>`' + sql.replace(/\\/g, '\\\\') + '`;');
-  writeFileSync(join(dir, 'app.ts'), ["import * as db from 'zapatos/db';", "import type { Row } from './zapatos/queries';", ...source].join('\n'));
+  writeFileSync(join(dir, 'app.ts'), ["import * as db from 'zapatos/db';", "import type { Row } from './" + names + "/queries';", ...source].join('\n'));
   const args = preload ? ['--require', './preload.cjs', cli] : [cli];
   if (preload) writeFileSync(join(dir, 'preload.cjs'), preload);
   await promisify(execFile)(process.execPath, args, { cwd: dir, env: { ...process.env, ORIGINS_DB: url } });
-  return readFileSync(join(dir, 'zapatos/queries.ts'), 'utf8');
+  return readFileSync(join(dir, names, 'queries.ts'), 'utf8');
 }
 
 async function check([key, text, types, expected]: Replay, module: string) {
@@ -128,7 +130,7 @@ beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), 'pgcast-origins-'));
   mkdirSync(join(dir, 'node_modules/@pgcast'), { recursive: true });
   symlinkSync(dirname(require.resolve('typescript/package.json')), join(dir, 'node_modules/typescript'), 'dir');
-  for (const name of ['zapatos', '@pgcast/pgcast']) symlinkSync(dirname(require.resolve('@pgcast/pgcast/db')), join(dir, 'node_modules', name), 'dir');
+  for (const name of ['zapatos', 'pgcast', '@pgcast/pgcast']) symlinkSync(dirname(require.resolve('@pgcast/pgcast/db')), join(dir, 'node_modules', name), 'dir');
   writeFileSync(join(dir, 'tsconfig.json'), '{"files":["app.ts"]}');
   writeFileSync(join(dir, 'pgcastconfig.json'), JSON.stringify({
     db: { connectionString: '{{ORIGINS_DB}}' }, schemas: { public: { include: '*', exclude: ['excluded'] } },
