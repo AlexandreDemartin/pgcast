@@ -206,7 +206,10 @@ function SQLForJSONObject(pairs: [string, SQL, ours?: true][], parts = 'columns,
 // Zapatos 6.6.1, where a `map()` threw at the call
 function columnPairs(columns: readonly Column[]) {
   const pairs: [string, SQL][] = [];
-  for (let i = 0, len = columns.length; i < len; i++) pairs.push([columns[i], columns[i]]);
+  for (let i = 0, len = columns.length; i < len; i++) {
+    const column = columns[i];  // read once, so that its key names it
+    pairs.push([column, column]);
+  }
   return pairs;
 }
 
