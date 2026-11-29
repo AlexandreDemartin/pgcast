@@ -1,5 +1,5 @@
 ---
-english: 27521bc1a979
+english: c0e339b3314a
 ---
 
 # Nouveautés
@@ -86,4 +86,4 @@ L’outil est `@pgcast/typegen`, un paquet à part, avec ses propres versions, q
 - **Sécurité** : des failles que Zapatos 6.6.1 partage, corrigées à partir de la 6.6.2 ([Sécurité](/fr/security#what-changed-from-zapatos-6-6-1), [corrections par version](/fr/security#fixes-by-release)).
 - **Corrections** : un appel que Postgres refusait lève d’abord une erreur utile, et un résultat qui contredisait le nom, le type ou la doc de sa fonction y correspond désormais (§ Fixed de chaque version dans le [changelog](/fr/changelog)).
 - **Valeurs par défaut** : treize opt-ins de la 6.x sont les valeurs par défaut à partir de la 7.0 ([Venir de Zapatos](/fr/switching#from-7-0), [Versions](/fr/versions)).
-- **Un comportement par option** : à partir de la 8.0.0, chaque option qui choisissait entre deux comportements de pgcast est retirée, et seul le meilleur reste ; une clé retirée lève une erreur, sauf si sa valeur est celle que la 8.0 applique toujours ([migration vers la 8.0](/fr/switching#from-8-0), [Versions](/fr/versions#one-behaviour-per-option)).
+- **Un comportement par option** : à partir de la 8.0.0, chaque option qui choisissait entre deux comportements de pgcast est retirée, et seul le meilleur reste ; une clé retirée est refusée, sauf si sa valeur est celle que la 8.0 applique toujours, `null` ou `undefined` ([migration vers la 8.0](/fr/switching#from-8-0), [Versions](/fr/versions#one-behaviour-per-option)).
