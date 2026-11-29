@@ -4938,7 +4938,9 @@ describe('the check that <moduleNames>/db resolves (#1020)', () => {
   });
 });
 
-describe('the CLI with --check (#556)', () => {
+// a test runs the CLI up to four times, on the main schema or in a child process: a loaded machine slows it past
+// vitest's 5 s (#1040)
+describe('the CLI with --check (#556)', { timeout: 30_000 }, () => {
   // schemas of their own, committed to this file's database: a domain gives a placeholder and custom/index.d.ts;
   // generate_check_plain has no custom type, so neither
   beforeAll(() => t.pool.query(`
