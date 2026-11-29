@@ -1611,6 +1611,9 @@ ${imports.map(line => `  ${line}\n`).join('')}  export type ${type};  // replace
         unprefixedSchema: 'enum_quiet' }, [shadows('enum_quiet', 'Date', dates), shadows('enum_quiet', 'Pick', picks)]],
       ['the top level, over a schema that declares its own', { schemas: { enum_quiet: all, enum_quiet_rel: all },
         unprefixedSchema: 'enum_quiet' }, [shadows('enum_quiet', 'Pick', picks)]],
+      ['the top level, over a schema that names them and declares its own', { schemas: { enum_quiet: all, enum_globals: all },
+        unprefixedSchema: 'enum_quiet' }, [shadows('enum_globals', 'Buffer', buffers), shadows('enum_globals', 'Date', dates),
+        shadows('enum_globals', 'Pick', picks)]],
     ])('notes each one in %s', async (_, config, notes) => {
       expect((await warningsOf(config)).filter(w => w.startsWith('Note: enum '))).toEqual(notes);
     });
