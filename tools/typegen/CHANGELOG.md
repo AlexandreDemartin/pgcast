@@ -12,7 +12,7 @@ All notable changes to `@pgcast/typegen` are documented here. Format: [Keep a Ch
 
 ### Fixed
 
-- An import of the generated `queries.ts` that does not resolve, such as `'./pgcast/queries'` in an ES module project with `node16` or `nodenext`, stops the tool with exit 1 and one line naming the source file, the specifier and TypeScript's message, and leaves the file as it was; in `--check` too, and in a `--watch` round, which keeps watching. The tool used to find none of that file's queries, rewrite `queries.ts` without them and exit 0, after which `--check` said it was up to date. [#1041](https://github.com/AlexandreDemartin/pgcast/issues/1041)
+- An import of the generated `queries.ts` that does not resolve, such as `'./pgcast/queries'` in an ES module project with `node16` or `nodenext`, relative or through `paths` or `rootDirs`, stops the tool with exit 1 and one line naming the source file, the specifier and TypeScript's message when it gives one, and leaves the file as it was; in `--check` too, and in a `--watch` round, which keeps watching. A side-effect import, which binds no name, is left alone as before. The tool used to find none of that file's queries, rewrite `queries.ts` without them and exit 0, after which `--check` said it was up to date. [#1041](https://github.com/AlexandreDemartin/pgcast/issues/1041)
 
 ## [0.2.1] - 2026-11-29
 
