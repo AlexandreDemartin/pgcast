@@ -14,7 +14,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { constants, tmpdir } from 'node:os';
-import { dirname, join, relative } from 'node:path';
+import { delimiter, dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import * as pg from 'pg';
@@ -2554,7 +2554,7 @@ export type cover = 'matt' | 'gloss';`);
       for (const name of read) writeFileSync(join(outDir, 'zapatos/custom', name + '.d.ts'), stringPlaceholder(name));
     };
 
-    it('is kept, and named by a note, once per run, in the order of the domains, when it is not what the run writes', async () => {
+    it('is kept, and named by a note, once per run, in the order of the domains, when it holds what Zapatos 6.6.1 and 7.x wrote', async () => {
       await writeStrings();
       const warnings = await run({});
       expect(notesOf(warnings)).toEqual([
@@ -2570,6 +2570,34 @@ export type cover = 'matt' | 'gloss';`);
       expect(await checkFiles({ ...unionsOnly, ...quiet, warningListener: s => checked.push(s), db: db(), outDir }))
         .toBe(true);
       expect(checked).toEqual(warnings);
+    });
+
+    // a CRLF checkout and a formatter's spacing leave it untouched; a quote style or a type is an edit
+    it('is noted whitespace aside, and not once edited: it is the user\'s', async () => {
+      await writeStrings();
+      const edit = (name: string, from: string, to: string) =>
+        writeFileSync(join(outDir, 'zapatos/custom', name + '.d.ts'), stringPlaceholder(name).replace(from, to));
+      edit('PgCover', `PgCover = string;`, `PgCover = import('zapatos/schema').cover;`);
+      edit('PgEdition', `PgEdition = string;`, `PgEdition = 'G';`);
+      edit('PgQuirk', `'zapatos/custom'`, `"zapatos/custom"`);
+      writeFileSync(join(outDir, 'zapatos/custom/PgShelf.d.ts'), stringPlaceholder('PgShelf').replace(/\n/g, '\r\n'));
+      writeFileSync(join(outDir, 'zapatos/custom/PgBook_format.d.ts'),
+        stringPlaceholder('PgBook_format').replace(`string;  //`, `string; //`).replace(/^  /gm, '    ') + '\n');
+      expect(notesOf(await run({}))).toEqual([
+        note('unions.book_format', 'book_format', 'PgBook_format'), note('unions.shelf', 'shelf', 'PgShelf'),
+      ]);
+    });
+
+    it('is noted under moduleNames \'pgcast\' when it holds what a release wrote there', async () => {
+      await run({ moduleNames: 'pgcast' });
+      const file = join(outDir, 'pgcast/custom/PgCover.d.ts');
+      writeFileSync(file, stringPlaceholder('PgCover').replace(`'zapatos/custom'`, `'pgcast/custom'`));
+      expect(notesOf(await run({ moduleNames: 'pgcast' }))).toEqual([`Note: unions.cover is typed by the values of its ` +
+        `CHECK as cover in pgcast/schema, but its placeholder ${file}, written before, still types its columns. To type ` +
+        `them by the database, delete it: the next run writes it naming the union.`]);
+      // the zapatos/custom text in a pgcast/custom folder is not what a release wrote there
+      writeFileSync(file, stringPlaceholder('PgCover'));
+      expect(notesOf(await run({ moduleNames: 'pgcast' }))).toEqual([]);
     });
 
     // 6.10.0 imported union_mark's namespace, and with it union_top's enum union_mark, under the placeholder's name
@@ -4321,11 +4349,13 @@ declare module 'zapatos/schema' {
     `Note: <out>/zapatos/schema.d.ts is here too, generated with moduleNames: 'zapatos'. ` +
     `It declares 'zapatos/schema', as <out>/pgcast/schema.d.ts does, and TypeScript merges the two: ` +
     `types can loosen, silently under skipLibCheck. ` +
-    `Delete the folder <out>/zapatos, once any placeholder you edited there is moved to <out>/pgcast/custom.`;
+    `Delete the folder <out>/zapatos, once any placeholder you edited there is moved to <out>/pgcast/custom, ` +
+    `its declare module renamed 'pgcast/custom'.`;
   const stalePgcast =  // in 'zapatos' mode
     `Note: <out>/pgcast/schema.d.ts is here too, generated with moduleNames: 'pgcast'. ` +
     `Its import of 'pgcast/db' fails to compile without skipLibCheck. ` +
-    `Delete the folder <out>/pgcast, once any placeholder you edited there is moved to <out>/zapatos/custom.`;
+    `Delete the folder <out>/pgcast, once any placeholder you edited there is moved to <out>/zapatos/custom, ` +
+    `its declare module renamed 'zapatos/custom'.`;
 
   it("writes pgcast/: the files of 'zapatos', but for the module names, the CLI and the zapatos/schema shim", async () => {
     await generate({ ...main, ...quiet, db: db(), outDir, moduleNames: 'pgcast' });
@@ -4365,6 +4395,37 @@ declare module 'pgcast/custom' {
     mkdirSync(join(outDir, 'zapatos/custom'), { recursive: true });  // a folder with no schema: no warning
     expect(await generateWarnings({ ...scenes, moduleNames: 'pgcast' })).toEqual([]);
   });
+
+  // a placeholder moved from the other folder as it was: the generator never rewrites one on disk
+  const misnamed = (names: string, other: string) => `Note: <out>/${names}/custom/PgScene_notes.d.ts declares ` +
+    `'${other}/custom' on line 2, but the schema reads '${names}/custom': the columns it types fail to compile (TS2694), ` +
+    `and, in a .d.ts under skipLibCheck, are any. Rename it on that line: declare module '${names}/custom'.`;
+  const movedPlaceholder = (declared: string) => `// moved from another custom folder\ndeclare module '${declared}/custom' {\n` +
+    '  export type PgScene_notes = { act: number };\n}\n';
+
+  it.each([['pgcast', 'zapatos', staleZapatos], ['zapatos', 'pgcast', stalePgcast]] as const)(
+    "notes on each run a placeholder in %s/custom/ that declares the other name's custom module", async (names, other, stale) => {
+      const config: Config = { ...scenes, moduleNames: names }, file = join(outDir, names, 'custom/PgScene_notes.d.ts');
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, movedPlaceholder(other));
+      expect(await generateWarnings(config)).toEqual([misnamed(names, other)]);
+      expect(await generateWarnings(config)).toEqual([misnamed(names, other)]);
+      const warnings: string[] = [];
+      expect(await checkDefault({ ...config, ...quiet, warningListener: s => warnings.push(s.split(outDir).join('<out>')), db: db(), outDir }))
+        .toBe(true);
+      expect(warnings.filter(w => !w.startsWith('Note: this database has bigint'))).toEqual([misnamed(names, other)]);
+      mkdirSync(join(outDir, other));
+      writeFileSync(join(outDir, other, 'schema.d.ts'), '');  // a stale schema of the other name too: its note first
+      expect(await generateWarnings(config)).toEqual([stale, misnamed(names, other)]);
+      rmSync(join(outDir, other), { recursive: true });
+      writeFileSync(file, movedPlaceholder(names));  // renamed: silent
+      expect(await generateWarnings(config)).toEqual([]);
+      expect(readFileSync(file, 'utf8')).toBe(movedPlaceholder(names));
+      writeFileSync(file, movedPlaceholder(names).replace(/'/g, '"') + movedPlaceholder(other));  // both names: silent
+      expect(await generateWarnings(config)).toEqual([]);
+      writeFileSync(file, `/* before the move it read:\ndeclare module "${other}/custom" {\n*/\n` + movedPlaceholder(names));
+      expect(await generateWarnings(config)).toEqual([]);  // the old line in a comment above the renamed one: silent
+    });
 
   it("is optional in Config, 'pgcast' when absent from 8.0.0; another value rejects before any query", async () => {
     expect(finaliseConfig({}).moduleNames).toBe('pgcast');
@@ -4408,11 +4469,14 @@ describe('the check that <moduleNames>/db resolves (#1020)', () => {
   const users = { schemas: { public: only('users') } };
 
   const stop = 'pgcast/db does not resolve from <out>/pgcast, but zapatos/db does: 8.0 writes pgcast/* when moduleNames ' +
-    'is not set. Add "moduleNames": "zapatos" to the generator\'s config (pgcastconfig.json or zapatosconfig.json), or ' +
-    'install the package as pgcast@npm:@pgcast/pgcast: https://pgcast.dev/switching#from-8-0-moduleNames';
+    'is not set. Add "moduleNames": "zapatos" to the generator\'s config (pgcastconfig.json, zapatosconfig.json, the CLI\'s ' +
+    'argument, or the object given to generate() or check()), or install the package as pgcast@npm:@pgcast/pgcast: ' +
+    'https://pgcast.dev/switching#from-8-0-moduleNames';
   const otherNote = (names: string, other: string) => `Note: ${names}/db does not resolve from <out>/${names}, but ` +
     `${other}/db does, so the schema's import of ${names}/db can fail to compile (TS2307). Set "moduleNames": "${other}" ` +
-    `in the generator's config (pgcastconfig.json or zapatosconfig.json), or install the package as ${names}@npm:@pgcast/pgcast: ` +
+    `in the generator's config (pgcastconfig.json, zapatosconfig.json, the CLI's argument, or the object given to generate() or ` +
+    `check()), or install the package ` +
+    `as ${names}@npm:@pgcast/pgcast: ` +
     'https://pgcast.dev/generator#generate.moduleNames';
   const neitherNote = (names: string, other: string) => `Note: ${names}/db does not resolve from <out>/${names}, nor ` +
     `does ${other}/db, so the schema's import of ${names}/db can fail to compile (TS2307). Install the package as ` +
@@ -4441,6 +4505,16 @@ describe('the check that <moduleNames>/db resolves (#1020)', () => {
     // null is absent too, as JSON gives it
     expect(out((await run({ ...users, ...quiet, db: unreachable, outDir, ...JSON.parse('{"moduleNames":null}') })
       .catch((e: Error) => e) as Error).message)).toBe(stop);
+  });
+
+  // finaliseConfig() takes the config's own keys: an inherited moduleNames names no folder, and counts as absent
+  it.each([
+    ['generate()', generateDefault], ['check()', checkDefault],
+  ] as const)('stops %s when moduleNames is only inherited, as finaliseConfig() reads it', async (_, run) => {
+    installedAs('zapatos');
+    const inherited = Object.assign(Object.create({ moduleNames: 'zapatos' }) as Config, { ...users, ...quiet, db: unreachable, outDir });
+    expect(out((await run(inherited).catch((e: Error) => e) as Error).message)).toBe(stop);
+    expect(existsSync(outDir)).toBe(false);
   });
 
   it.each([[[]], [['--check']]])('stops the CLI with flags %j, its message alone on stdout, with code 1', async flags => {
@@ -4945,6 +5019,41 @@ describe('the CLI with --check (#556)', () => {
         status: 0, stderr: '', stdout: 'rejectOnQueryError was removed in 8.0, which always does what rejectOnQueryError: true did; ' +
           'delete it from the generator\'s config: https://pgcast.dev/switching#from-8-0-rejectOnQueryError\n',
       });
+    });
+
+    // pnpm's bin shims set NODE_PATH to a folder where the workspace's other packages install their aliases, and
+    // TypeScript reads no NODE_PATH: the lookup walks node_modules up from the schema's folder alone
+    it('looks <moduleNames>/db up in node_modules from the schema\'s folder, never in NODE_PATH', () => {
+      const hoisted = mkdtempSync(join(tmpdir(), 'pgcast-hoisted-')), project = mkdtempSync(join(tmpdir(), 'pgcast-legacy-'));
+      try {
+        mkdirSync(join(hoisted, 'node_modules'));
+        symlinkSync(root, join(hoisted, 'node_modules/pgcast'), 'dir');
+        const env = { ...process.env, NODE_PATH: [join(root, 'node_modules'), join(hoisted, 'node_modules')].join(delimiter) };
+        const projectOut = join(project, 'src');
+        const first = (bin: string) => {
+          const { status, stdout } = spawnSync(process.execPath, [join(build, bin), JSON.stringify({ db: unreachable, outDir: projectOut, warningListener: true })], {
+            cwd: project, encoding: 'utf8', env,
+          });
+          return { status, first: stdout.split(projectOut).join('<out>').split('\n')[0] };
+        };
+        expect(first('pgcast')).toEqual({
+          status: 1, first: 'Note: pgcast/db does not resolve from <out>/pgcast, nor does zapatos/db, so the schema\'s import of ' +
+            'pgcast/db can fail to compile (TS2307). Install the package as pgcast@npm:@pgcast/pgcast, not as plain @pgcast/pgcast; ' +
+            'a tsconfig "paths" entry for pgcast/db also works, which this note cannot see.',
+        });
+        mkdirSync(join(project, 'node_modules'));
+        symlinkSync(root, join(project, 'node_modules/zapatos'), 'dir');
+        expect(first('zapatos')).toEqual({
+          status: 1, first: 'pgcast/db does not resolve from <out>/pgcast, but zapatos/db does: 8.0 writes pgcast/* when moduleNames ' +
+            'is not set. Add "moduleNames": "zapatos" to the generator\'s config (pgcastconfig.json, zapatosconfig.json, the CLI\'s ' +
+            'argument, or the object given to generate() or check()), or install the package as pgcast@npm:@pgcast/pgcast: ' +
+            'https://pgcast.dev/switching#from-8-0-moduleNames',
+        });
+        expect(existsSync(projectOut)).toBe(false);
+      } finally {
+        rmSync(hoisted, { recursive: true, force: true });
+        rmSync(project, { recursive: true, force: true });
+      }
     });
 
     it.each(['pgcast', 'zapatos'])('%s exits on either database error, including with --check', name => {

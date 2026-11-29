@@ -11,7 +11,7 @@ import * as path from 'path';
 import { finaliseConfig } from './config';
 import type { CompleteConfig, Config } from './config';
 import * as legacy from './legacy';
-import { checkModuleNamesResolve, moduleNamesOf, warnAboutOtherModuleNames } from './moduleNames';
+import { checkModuleNamesResolve, moduleNamesOf, warnAboutOtherModuleNames, warnAboutPlaceholdersOfOtherModuleNames } from './moduleNames';
 import { warnAboutSchemaRules } from './schemaRules';
 import { tsForConfig } from './tsOutput';
 import { header } from './header';
@@ -53,6 +53,7 @@ declare module '${folderName}/custom' { }
 /** The notes `generate()` gives after its writes, through `warningListener`. */
 export const warnAfterOutput = (suppliedConfig: Config, config: CompleteConfig) => {
   warnAboutOtherModuleNames(config);
+  warnAboutPlaceholdersOfOtherModuleNames(config);
   warnAboutSchemaRules(suppliedConfig, config);
   legacy.srcWarning(config);
 };
