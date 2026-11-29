@@ -20,6 +20,10 @@ Candidates for a check, a rule or a skill line.
 - #1025 — a measuring step needs a quiet machine, or quotes only interleaved ratios, memory and sizes: other agents' docs builds spread `bench:runtime` and `bench:types:large` times up to 2000 % — builder
 - #1025 — compare two versions inside one process (`bench:types:large -- --aliases`, `bench:runtime -- --config`), not from two separate runs — builder
 - #1025 — a brief with long benchmarks tells the builder to start them first and hand over only after the first green commit, not at 80 calls — builder
+- #1023 — before a PR body defers an item to a sibling PR, check the sibling's diff holds it — branch-reviewer
+- #1023 — a rename sweep that changes a code block's content also changes its title (`ts [path]`) and the messages quoted beside it — branch-reviewer
+- #1023 — a stacked docs PR whose base links an anchor a later PR adds fails `docs:build`; the brief says which base failures to expect — builder
+- #1023 — merging master into a branch that holds a squashed PR's commits unsquashed can bring back a line the branch deleted with no conflict; compare `git diff -U0 <merged parent> <old tip>` with `git diff -U0 origin/master <merge>` — builder
 
 ## Minors kept
 
@@ -35,3 +39,6 @@ Minor review defects, each tagged `form` or `defect` (skill `review-comments`), 
 - #1025 `form` — the docs schema has no domain whose CHECK lists its values, so no page can show TS2769 for domain unions in a twoslash block; adding the generator page's `certificate` domain to `website/schema.sql` would allow it — builder
 - #1025 `form` — in French docs "ligne" names a table row and a database row alike; refer to a docs table's rows by their name ("les trois premiers gains") — builder
 - #1025 `defect` — `docs:translated` puts no U+00A0 between a number and its unit in a table cell, so a French cell can wrap its unit alone; fixed by hand here — orchestrator
+- #1023 `defect` — a twoslash sweep must check a block for `// ---cut---` before treating its lines as hidden — builder
+- #1023 `form` — scripted French edits match best on short fragments that avoid the U+00A0 before `:` and `;` — builder
+- #1023 `form` — when two stacked PRs edit the same pages, change only the lines still unchanged at the sibling's head and prove it with `git merge-tree` before the push — builder
