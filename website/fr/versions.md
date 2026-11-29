@@ -1,5 +1,5 @@
 ---
-english: ce1fde6d1b0b
+english: d6023d739993
 description: "Les versions de pgcast prolongent celles de Zapatos : ce que change une corrective, une mineure ou une majeure, et un seul comportement par option en 8.0."
 ---
 
@@ -20,7 +20,7 @@ Les numéros suivent [SemVer](https://semver.org/), lu du point de vue d’un pr
 - Une mineure ajoute : la 6.7.0 apporte les opt-ins ci-dessous, avec des corrections et de nouvelles fonctionnalités.
 - Une version corrective ou une mineure garde ce sur quoi compte du code qui fonctionne, hormis les [corrections](#four-answers-to-a-surprise) de la décision 003 : une plage comme `^6.6.2` n’apporte jamais de majeure.
 - Une majeure peut changer un comportement, le texte SQL ou les types, quand cela apporte de meilleures performances ou un meilleur typage, avec un guide de migration en anglais et en français : [celui de la 7.0](/fr/switching#from-7-0), et à partir de la 8.0.0 [celui de la 8.0](/fr/switching#from-8-0) ([décision 019](https://github.com/AlexandreDemartin/pgcast/blob/master/docs/decisions/019-one-behaviour.md)).
-- Chaque version garde les types dérivés de la base de données, et les noms de modules `zapatos/*`. La 6.x reste un remplacement direct de Zapatos 6.6.1.
+- Chaque version garde les types dérivés de la base de données. Les noms de modules `zapatos/*` restent, à partir de la 8.0.0 avec [`moduleNames`](/fr/generator#generate.moduleNames) à `"zapatos"`, car la valeur par défaut devient `pgcast/*`. La 6.x reste un remplacement direct de Zapatos 6.6.1.
 
 Chaque version, ses corrections de sécurité comprises : le [changelog](/fr/changelog) ; la dernière : [`@pgcast/pgcast` sur npm](https://www.npmjs.com/package/@pgcast/pgcast).
 
