@@ -193,11 +193,11 @@ function SQLForExtras<T extends Table>(extras: ExtrasOption<T>) {
 
 // json having no `||` (decision 018 § 2), a row of `columns` takes its columns, extras and lateral keys in one
 // json_build_object(), whose arguments Postgres limits to 100 (max_function_args; 54023 beyond); a write's
-// `returning`, extras and $action the same; left out, every column is to_json() of a row whose aliases name the rest. A key is a parameter, every caller's key included (a fragment past the type), but one flagged as
+// `returning`, extras and an upsert's $action the same; left out, every column is to_json() of a row whose aliases name the rest. A key is a parameter, every caller's key included (a fragment past the type), but one flagged as
 // ours (`$action`), written as a literal
 const maxJSONKeys = 50;
-function SQLForJSONObject(pairs: [string, SQL, ours?: true][], parts = 'columns, extras and lateral keys', list = 'columns') {
-  return pairs.length > maxJSONKeys ? refusedSQL(`This row is built with one \`json_build_object()\`, which Postgres limits to 100 arguments: its ${pairs.length} keys (${parts} together) take ${pairs.length * 2}. Give ${maxJSONKeys} keys at most, or leave \`${list}\` out: every column then comes with the ${list === 'columns' ? 'extras and lateral keys' : 'extras and `$action`'} as column aliases.`) :
+function SQLForJSONObject(pairs: [string, SQL, ours?: true][], parts = 'columns, extras and lateral keys', list = 'columns', rest = 'extras and lateral keys') {
+  return pairs.length > maxJSONKeys ? refusedSQL(`This row is built with one \`json_build_object()\`, which Postgres limits to 100 arguments: its ${pairs.length} keys (${parts} together) take ${pairs.length * 2}. Give ${maxJSONKeys} keys at most, or leave \`${list}\` out: every column then comes with the ${rest} as column aliases.`) :
     sql`json_build_object(${mapWithSeparator(pairs, sql`, `, ([k, v, ours]) => sql`${ours ? raw(`'${k}'`) : sql`${param(k)}::text`}, ${v}`)})`;
 }
 
@@ -245,7 +245,7 @@ function SQLForReturning(table: Table, options: ReturningOptionsForTable<Table, 
         ...columnPairs(returning),
         ...keys.map((k): [string, SQL] => [k, asScalar(extras![k])]),
         ...(reportAction ? [['$action', action, true] as [string, SQL, true]] : []),
-      ], '`returning`, `extras` and `$action`', 'returning') :
+      ], reportAction ? '`returning`, `extras` and `$action`' : '`returning` and `extras`', 'returning', reportAction ? 'extras and `$action`' : 'extras') :
       keys.length === 0 && !reportAction ? sql`to_json(${table}.*)` :
       sql`(SELECT to_json(${row}.*) FROM (SELECT ${table}.*${keys.map(k => sql`, ${asScalar(extras![k])} AS ${SQLForKeyAlias(k, 'returning')}`)}${reportAction ? sql`, ${action} AS "$action"` : []}) AS ${row})`;
   return sql`${json} AS result`;
