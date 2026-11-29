@@ -4,6 +4,10 @@ All notable changes to `@pgcast/typegen` are documented here. Format: [Keep a Ch
 
 ## [Unreleased]
 
+### Changed
+
+- The README says that a package manager that installs no peers (npm `--legacy-peer-deps`, Yarn 1) leaves out the `@pgcast/pgcast` peer beside the `pgcast` alias, and to install it at the alias's version. [#1027](https://github.com/AlexandreDemartin/pgcast/issues/1027)
+
 ## [0.2.1] - 2026-11-29
 
 ### Changed

@@ -7,20 +7,22 @@ import { dirname, join, resolve } from 'node:path';
 import { afterEach, beforeEach, expect, inject, it } from 'vitest';
 import { urlForDatabase } from '../../../test/helpers/databases';
 import { useTestDatabase } from '../../../test/helpers/db';
+import { defaultModuleNames } from '../src/config';
 import { textTypes } from '../src/values';
 import { writeQueries } from '../src/write';
 
-const fixture = useTestDatabase(), cli = resolve(__dirname, '../dist/cli.js');
+// The installed generator's default, as a config without moduleNames reads it: zapatos through 7.x, pgcast from 8.0.
+const names = defaultModuleNames(), fixture = useTestDatabase(), cli = resolve(__dirname, '../dist/cli.js');
 const sql = 'SELECT id FROM users', closing = 'Run the generator without --check to write it.';
 const secret = 'sentinel"819', live = { connectionString: '{{CHECK_DB}}' };
 let dir: string, path: string;
-function source(entries: readonly (readonly string[])[], outDir = '.', moduleNames = 'zapatos') {
+function source(entries: readonly (readonly string[])[], outDir = '.', moduleNames: string = names) {
   writeFileSync(join(dir, 'app.ts'), [
     "import { sql, param } from 'zapatos/db';", `import type { Row } from ${JSON.stringify(outDir + '/' + moduleNames + '/queries')};`,
     ...entries.map(([name, text]) => 'sql<unknown, Row<' + JSON.stringify(name).replace(/\u2028/g, '\\u2028') + '>[]>`' + text + '`;'),
   ].join('\n'));
 }
-function config(db?: object, outDir = '.', moduleNames = 'zapatos') {
+function config(db?: object, outDir = '.', moduleNames = names) {
   writeFileSync(join(dir, 'pgcastconfig.json'), JSON.stringify({ db, outDir, moduleNames }));
 }
 function run(...args: string[]) {
@@ -45,14 +47,14 @@ const stale = (name: string, reason: string) => 'Out of date: ' + path + ' - Que
 
 beforeEach(async () => {
   dir = realpathSync(mkdtempSync(join(tmpdir(), 'pgcast-check-')));
-  path = join(dir, 'zapatos', 'queries.ts');
+  path = join(dir, names, 'queries.ts');
   mkdirSync(join(dir, 'node_modules/@pgcast'), { recursive: true });
-  for (const name of ['zapatos', '@pgcast/pgcast']) symlinkSync(dirname(require.resolve('@pgcast/pgcast/db')), join(dir, 'node_modules', name));
+  for (const name of ['zapatos', 'pgcast', '@pgcast/pgcast']) symlinkSync(dirname(require.resolve('@pgcast/pgcast/db')), join(dir, 'node_modules', name));
   symlinkSync(process.env.PGCAST_TEST_TYPESCRIPT ?? dirname(require.resolve('typescript/package.json')), join(dir, 'node_modules/typescript'));
   writeFileSync(join(dir, 'tsconfig.json'), '{"files":["app.ts"],"compilerOptions":{"types":[],"noLib":true}}');
   source([['people', sql]]);
   mkdirSync(dirname(path));
-  await writeQueries(path, 'zapatos/db', new Map([['people', { text: sql, fields: [{ name: 'id', dataTypeID: 23, notNull: true }] }]]));
+  await writeQueries(path, `${names}/db`, new Map([['people', { text: sql, fields: [{ name: 'id', dataTypeID: 23, notNull: true }] }]]));
   utimesSync(path, 1000000000, 1000000000);
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
@@ -68,7 +70,7 @@ it.each([
 });
 
 it('reports a stale entry alongside changed and new queries in name order', async () => {
-  await writeQueries(path, 'zapatos/db', new Map(['people', 'orphan'].map(name => [name, { text: sql, fields: null }])));
+  await writeQueries(path, `${names}/db`, new Map(['people', 'orphan'].map(name => [name, { text: sql, fields: null }])));
   source([['people', sql + ' LIMIT 1'], ['added', sql]]);
   check([stale('added', 'new query'), stale('orphan', 'stale entry (no source query)'), stale('people', 'changed text'), closing]);
 });
@@ -142,10 +144,10 @@ it('regenerates a queries.ts with conflict markers, then passes --check', () => 
   check([current(true)]);
 });
 
-// On a case-sensitive file system, ./ZAPATOS/queries names another file, which the tool does not write.
+// On a case-sensitive file system, an upper-case ./ZAPATOS/queries or ./PGCAST/queries names another file, which the tool does not write.
 const caseSensitive: boolean = require(process.env.PGCAST_TEST_TYPESCRIPT || 'typescript').sys.useCaseSensitiveFileNames;
 it.skipIf(caseSensitive)('regenerates a queries.ts with conflict markers imported by a case variant of its path', () => {
-  source([['people', sql]], '.', 'ZAPATOS');
+  source([['people', sql]], '.', names.toUpperCase());
   config(live);
   const good = readFileSync(path, 'utf8');
   writeFileSync(path, '<<<<<<< HEAD\n' + good + '=======\n' + good + '>>>>>>> feature\n');
@@ -165,9 +167,9 @@ it('checks changed module bytes online', () => {
 
 it.each(['drift', 'missing file', 'refused connection'])('redacts quoted credentials on %s', async kind => {
   const outDir = './' + secret;
-  path = join(dir, outDir, 'zapatos', 'queries.ts');
+  path = join(dir, outDir, names, 'queries.ts');
   mkdirSync(dirname(path), { recursive: true });
-  await writeQueries(path, 'zapatos/db', new Map([[secret, { text: sql, fields: null }]]));
+  await writeQueries(path, `${names}/db`, new Map([[secret, { text: sql, fields: null }]]));
   source([[secret, sql]], outDir);
   config(undefined, outDir);
   const masked = path.replace(secret, '[redacted]');
@@ -190,7 +192,7 @@ it.each(['drift', 'missing file', 'refused connection'])('redacts quoted credent
 });
 
 it.each(['deleted import', 'undeclared field type', 'CRLF', 'trailing whitespace'])('rejects %s offline', async kind => {
-  await writeQueries(path, 'zapatos/db', new Map([['people', { text: sql, fields: [{ name: 'id', dataTypeID: 114 }] }]]));
+  await writeQueries(path, `${names}/db`, new Map([['people', { text: sql, fields: [{ name: 'id', dataTypeID: 114 }] }]]));
   const file = readFileSync(path, 'utf8');
   writeFileSync(path, kind === 'deleted import' ? file.replace(/^import .*\n/m, '') :
     kind === 'undeclared field type' ? file.replace(': JSONValue | null;', ': UnknownType | null;') :
@@ -223,9 +225,9 @@ it('accepts a different generated field type offline and reports it online', () 
 
 it('prints one difference and the advice for a path containing CR and LF', async () => {
   const outDir = './first\r\nsecond';
-  path = join(dir, outDir, 'zapatos', 'queries.ts');
+  path = join(dir, outDir, names, 'queries.ts');
   mkdirSync(dirname(path), { recursive: true });
-  await writeQueries(path, 'zapatos/db', new Map([['people', { text: sql, fields: null }]]));
+  await writeQueries(path, `${names}/db`, new Map([['people', { text: sql, fields: null }]]));
   source([['people', sql + ' LIMIT 1']], outDir);
   config(undefined, outDir);
   check([stale('people', 'changed text').replace('\r\n', '\\r\\n'), closing]);
