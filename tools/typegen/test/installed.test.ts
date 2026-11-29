@@ -10,7 +10,7 @@ import { useTestDatabase } from '../../../test/helpers/db';
 
 const db = useTestDatabase();
 
-it('generates importable rows with the installed bin for both module names', () => {
+it('generates importable rows with the installed bin for both module names, and pgcast/* with no key or null', () => {
   const app = mkdtempSync(join(tmpdir(), 'pgcast-installed-'));
   const run = (cmd: string, args: string[], cwd = app) => execFileSync(cmd, args, {
     cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
@@ -28,11 +28,12 @@ it('generates importable rows with the installed bin for both module names', () 
     }));
     expect(readFileSync(join(app, 'node_modules/.bin/pgcast-typegen'), 'utf8').split('\n')[0]).toBe('#!/usr/bin/env node');
     const source = readFileSync(resolve(__dirname, 'fixtures/application/users.ts.txt'), 'utf8');
-    for (const name of ['zapatos', 'pgcast']) {
+    // With no moduleNames key, or null, the tool takes the installed generator's default: pgcast from 8.0.
+    for (const [name, key] of [['zapatos', 'zapatos'], ['pgcast', 'pgcast'], ['pgcast', undefined], ['pgcast', null]] as const) {
       symlinkSync('@pgcast/pgcast', join(app, 'node_modules', name), 'dir');
       writeFileSync(join(app, 'users.ts'), source.replace(/zapatos/g, name));
       writeFileSync(join(app, 'pgcastconfig.json'), JSON.stringify({
-        db: { connectionString: '{{TYPEGEN_DB}}' }, outDir: 'generated', moduleNames: name,
+        db: { connectionString: '{{TYPEGEN_DB}}' }, outDir: 'generated', moduleNames: key,
         schemas: { public: { include: ['users'] } },
       }));
       run('npx', ['--no-install', 'pgcast']);

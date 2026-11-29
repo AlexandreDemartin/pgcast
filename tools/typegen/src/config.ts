@@ -4,6 +4,10 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { finaliseConfig } from '@pgcast/pgcast/generate';
 
+/** The installed generator's default module names: `'pgcast'` from pgcast 8.0; 7.x sets none and reads `'zapatos'`. */
+export const defaultModuleNames = () =>
+  finaliseConfig({} as Parameters<typeof finaliseConfig>[0]).moduleNames ?? 'zapatos';
+
 /** Read the same file and expand the same string values as the schema generator. */
 export function readConfig(dir: string) {
   const files = ['pgcastconfig.json', 'zapatosconfig.json'].filter(name => existsSync(join(dir, name)));

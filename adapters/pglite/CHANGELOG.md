@@ -7,6 +7,7 @@ All notable changes to `@pgcast/adapter-pglite` are documented here. Format: [Ke
 ### Changed
 - The README installs pgcast 8 and imports `pgcast/db` and `pgcast/schema`, 8.0's default module names; switching from Zapatos, it installs the `zapatos` alias and sets `moduleNames` to `"zapatos"`.
 - The README's note on a nested transaction says that pgcast 8.0 removes `transactionRequiresSatisfyingLevel`, so the level check always runs.
+- The README shows the SQL 8.0's `select()` sends, `SELECT json_build_object($1::text, "title") AS result FROM "films" …`, where 7.x aggregated the rows with `jsonb_agg`.
 - The README says type-checking needs `skipLibCheck: true`, as PGlite's own declarations fail without it.
 
 ## [0.1.2] - 2026-11-22
