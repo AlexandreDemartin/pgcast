@@ -1835,6 +1835,161 @@ ${imports.map(line => `  ${line}\n`).join('')}  export type ${type};  // replace
     });
   });
 
+  // a domain over an enum whose name has a capital letter, and is no global type the declarations name, gets a
+  // placeholder that names it with no import, as Zapatos 6.6.1 wrote it (#444): it fails to compile, and a note says so.
+  // Over an array of one named SQL, Selectable compares that placeholder with the relation's SQL, not the enum (#1044)
+  describe('a domain over an enum with a capital letter, on a grid of shapes (#1044)', () => {
+    const shapes: Record<string, (name: string) => string> = {
+      scalar: name => `"${name}"`, array: name => `"${name}"[]`, domain: () => 'd', domain_array: () => 'da',
+      domain_domain: () => 'dd',
+    };
+    const grid = ['Mood', 'SQL'].flatMap(name => Object.keys(shapes).map(shape =>
+      [name, shape, `grid_${name.toLowerCase()}_${shape}`] as const));
+    beforeAll(() => t.pool.query(grid.map(([name, shape, schema]) => `
+      CREATE SCHEMA ${schema};
+      CREATE TYPE ${schema}."${name}" AS ENUM ('z');
+      CREATE DOMAIN ${schema}.d AS ${schema}."${name}";
+      CREATE DOMAIN ${schema}.da AS ${schema}."${name}"[];
+      CREATE DOMAIN ${schema}.dd AS ${schema}.d;
+      CREATE TABLE ${schema}.films (id int PRIMARY KEY, x ${schema}.${shapes[shape](name)});`).join('\n') + `
+      -- a placeholder that takes the enum's name, under customTypesTransform my_type
+      CREATE SCHEMA grid_self;
+      CREATE SCHEMA grid_self_d;
+      CREATE TYPE grid_self."Mood" AS ENUM ('z');
+      CREATE DOMAIN grid_self_d."Mood" AS grid_self."Mood";
+      CREATE TABLE grid_self.films (id int PRIMARY KEY, x grid_self_d."Mood");`));
+    afterAll(() => t.pool.query(`DROP SCHEMA ${grid.map(([, , schema]) => schema).join(', ')}, grid_self, grid_self_d CASCADE`));
+
+    const placeholderNote = (schema: string, name: string, placeholder: string, type: string, unprefixed: boolean,
+      names = 'zapatos') => {
+      const
+        any = type.endsWith('[]') ? 'any[]' : 'any',
+        self = placeholder === name,
+        fix = unprefixed && !self ? `Add import type { ${name} } from '${names}/schema'; inside its declare module.` :
+          `Change ${type} there to import('${names}/schema').${unprefixed ? '' : `${schema}.`}${type}.`;
+      return `Note: the placeholder ${join('src', names, 'custom', placeholder)}.d.ts names enum "${schema}"."${name}" ` +
+        `as ${type} with no import of ${names}/schema, as Zapatos 6.6.1 did: it fails to compile (` +
+        (self ? 'TS2456' : 'TS2304, or TS2552 where a type of a close name is in scope') + `), and under skipLibCheck ` +
+        `its columns are ${any}, unless a global type takes that name. ${fix}`;
+    };
+    const sqlNote = (schema: string, what: string, names = 'zapatos') => `Note: enum "${schema}"."SQL" is named SQL in ` +
+      `TypeScript, which ${names}/schema declares in each relation's namespace there, so the relation's type takes its ` +
+      `place: ${what}. To type them apart, rename the enum in the database (ALTER TYPE "${schema}"."SQL" RENAME TO ...).`;
+    const typedBySQL = `its columns are typed by their relation's SQL`;
+    const overDomainArrays = `a column of a domain over an array of it takes its placeholder's type in Selectable, ` +
+      `where pg returns a string`;
+
+    /** The notes each shape gets: on the enum SQL, then on the placeholder. */
+    const notesOf = (name: string, shape: string, schema: string, unprefixed: boolean, names?: string) => [
+      ...name !== 'SQL' || shape === 'domain' ? [] :
+        [sqlNote(schema, shape === 'domain_array' ? overDomainArrays : typedBySQL, names)],
+      ...shape === 'domain' ? [placeholderNote(schema, name, 'PgD', name, unprefixed, names)] :
+        shape === 'domain_array' ? [placeholderNote(schema, name, 'PgDa', `${name}[]`, unprefixed, names)] : [],
+    ];
+    it.each(grid.flatMap(([name, shape, schema]) => [
+      [`${name}, ${shape}, in its namespace`, { schemas: { [schema]: all } }, notesOf(name, shape, schema, false)],
+      [`${name}, ${shape}, at the top level`, { schemas: { [schema]: all }, unprefixedSchema: schema },
+        notesOf(name, shape, schema, true)],
+      [`${name}, ${shape}, under moduleNames pgcast`, { schemas: { [schema]: all }, moduleNames: 'pgcast' as const },
+        notesOf(name, shape, schema, false, 'pgcast')],
+    ] as [string, Config, string[]][]))('notes %s', async (_, config, notes) => {
+      expect(await warningsOf(config)).toEqual(notes);
+    });
+
+    it.each([
+      ['in its namespace', {}, false],
+      ['at the top level', { unprefixedSchema: 'grid_self' }, true],
+    ])('notes a placeholder named as its enum, %s', async (_, scope, unprefixed) => {
+      expect(await warningsOf({ schemas: { grid_self: all }, customTypesTransform: 'my_type', ...scope }))
+        .toContain(placeholderNote('grid_self', 'Mood', 'Mood', 'Mood', unprefixed));
+    });
+
+    // on disk: one as generated, whitespace aside, is noted; an edited one is the user's
+    it('notes it on disk as generated, whitespace aside, and not once edited', async () => {
+      const outDir = mkdtempSync(join(projects, 'pgcast-capitalised-'));
+      try {
+        const warnings: string[] = [];
+        const config = { schemas: { grid_mood_domain: all, grid_mood_domain_array: all }, ...quiet,
+          warningListener: (s: string) => warnings.push(s), db: db(), outDir };
+        await generate(config);
+        const folder = join(outDir, 'zapatos/custom');
+        const fresh = readFileSync(join(folder, 'PgD.d.ts'), 'utf8');
+        expect(warnings.filter(w => w.includes('with no import of'))).toEqual([
+          placeholderNote('grid_mood_domain', 'Mood', 'PgD', 'Mood', false).replace(join('src', 'zapatos'), join(outDir, 'zapatos')),
+          placeholderNote('grid_mood_domain_array', 'Mood', 'PgDa', 'Mood[]', false).replace(join('src', 'zapatos'), join(outDir, 'zapatos')),
+        ]);
+        writeFileSync(join(folder, 'PgD.d.ts'), fresh.replace(/\n/g, '\r\n'));
+        writeFileSync(join(folder, 'PgDa.d.ts'), readFileSync(join(folder, 'PgDa.d.ts'), 'utf8')
+          .replace('PgDa = Mood[];', `PgDa = import('zapatos/schema').grid_mood_domain_array.Mood[];`));
+        warnings.length = 0;
+        await generate(config);
+        expect(warnings.filter(w => w.includes('with no import of'))).toEqual([
+          placeholderNote('grid_mood_domain', 'Mood', 'PgD', 'Mood', false).replace(join('src', 'zapatos'), join(outDir, 'zapatos')),
+        ]);
+        expect(readFileSync(join(folder, 'PgD.d.ts'), 'utf8')).toBe(fresh.replace(/\n/g, '\r\n'));
+      } finally {
+        rmSync(outDir, { recursive: true, force: true });
+      }
+    });
+
+    // as the note says; the fix it gives compiles and types the column by its labels
+    it.each([
+      ['grid_mood_domain', 'PgD', 'Mood', false],
+      ['grid_mood_domain', 'PgD', 'Mood', true],
+      ['grid_mood_domain_array', 'PgDa', 'Mood[]', false],
+      ['grid_mood_domain_array', 'PgDa', 'Mood[]', true],
+      ['grid_sql_domain', 'PgD', 'SQL', false],
+      ['grid_sql_domain', 'PgD', 'SQL', true],
+      ['grid_sql_domain_array', 'PgDa', 'SQL[]', true],
+      ['grid_self', 'Mood', 'Mood', false],
+      ['grid_self', 'Mood', 'Mood', true],
+    ] as const)('%s fails to compile, and compiles as the note says, at the top level %s', async (schema, placeholder, type,
+      unprefixed) => {
+      const
+        config: Config = { schemas: { [schema]: all }, ...unprefixed ? { unprefixedSchema: schema } : {},
+          ...schema === 'grid_self' ? { customTypesTransform: 'my_type' as const } : {} },
+        table = unprefixed ? 's.films' : `s.${schema}.films`,
+        array = type.endsWith('[]'),
+        probe = (refused: string) => `
+          import type * as s from 'zapatos/schema';
+          export const ok: ${table}.JSONSelectable['x'] = ${array ? `['z']` : `'z'`};
+          ${refused} not a label
+          export const ko: ${table}.JSONSelectable['x'] = ${array ? `['y']` : `'y'`};` + (array ? `
+          // @ts-expect-error any[], or the labels', not any
+          export const one: ${table}.JSONSelectable['x'] = 1;` : ''),
+        { customTypeSourceFiles: files } = await codegen(config),
+        enumName = type.replace(/\[\]$/, ''),
+        fixed = unprefixed && placeholder !== enumName ? files[placeholder].replace(/(\n {2}export type)/,
+          `\n  import type { ${enumName} } from 'zapatos/schema';$1`) : files[placeholder].replace(`= ${type};`,
+          `= import('zapatos/schema').${unprefixed ? '' : `${schema}.`}${type};`);
+      expect(files[placeholder]).toContain(`export type ${placeholder} = ${type};`);
+      for (const skipLibCheck of [false, true]) {
+        expect.soft(await probeErrors(config, probe('//'), { skipLibCheck })).toEqual(skipLibCheck ? [] :
+          [placeholder === enumName ? `custom.d.ts TS2456 Type alias '${enumName}' circularly references itself.` :
+            `custom.d.ts TS2304 Cannot find name '${enumName}'.`]);
+        expect.soft(await probeErrors(config, probe('// @ts-expect-error'), { skipLibCheck },
+          { [placeholder]: fixed })).toEqual([]);
+      }
+    });
+
+    // pg returns an array of an enum as its text: Selectable is a string, but where the relation's SQL takes the
+    // enum's place, the placeholder's type, once it compiles
+    it.each([
+      ['grid_mood_domain_array', 'Mood', `'{z}'`, `['z']`],
+      ['grid_sql_domain_array', 'SQL', `['z']`, `'{z}'`],
+    ])('%s selects its placeholder as the note says', async (schema, name, accepted, refused) => {
+      const
+        config: Config = { schemas: { [schema]: all }, unprefixedSchema: schema },
+        { customTypeSourceFiles: files } = await codegen(config),
+        fixed = files.PgDa.replace(/(\n {2}export type)/, `\n  import type { ${name} } from 'zapatos/schema';$1`);
+      expect(await probeErrors(config, `
+        import type * as s from 'zapatos/schema';
+        export const ok: s.films.Selectable['x'] = ${accepted};
+        // @ts-expect-error the other type
+        export const ko: s.films.Selectable['x'] = ${refused};`, {}, { PgDa: fixed })).toEqual([]);
+    });
+  });
+
   it('holds no orphan file', () => {
     const expected = variants.flatMap(([name]) =>
       withoutCustomTypes.includes(name) ? [`${name}.d.ts`] : [`${name}.custom.d.ts`, `${name}.d.ts`]);
