@@ -499,7 +499,8 @@ jobs:
         if: matrix.pg != 'lockfile'
         env:
           DRIVER: ${{ matrix.pg }}
-        run: npm install --no-save --package-lock=false "pg@$DRIVER"
+        # Keep the lockfile: without it npm resolves the tree again, and the @pgcast/pgcast peer moves to its latest.
+        run: npm install --no-save "pg@$DRIVER"
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run build
