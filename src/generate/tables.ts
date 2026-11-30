@@ -96,6 +96,8 @@ export const definitionForRelationInSchema = async (
   // an 'out' parameter too: the names that the types of the columns typed by an enum of this schema give unqualified,
   // each with where: in a column's type, or only where a domain over an array of the enum compares its placeholder
   ownEnumsNamed?: Map<string, Set<'column' | 'domain array'>>,
+  // an 'out' parameter too: the placeholders that the columns' types name, as c.<name>
+  placeholdersNamed?: Set<string>,
 ) => {
   refuseRemovedOptions(config);  // given a config finaliseConfig() never saw, too
   const
@@ -262,6 +264,7 @@ export const definitionForRelationInSchema = async (
         typedByContext = byContext || underDomains !== undefined,
         inContext = (type: string) => typedByContext ? `db.DomainInContext<${placeholder}, ${selectableType}, ${type}>` : placeholder;
 
+      placeholdersNamed?.add(prefixedCustomType);
       byOwnEnum = byOwnEnum || underDomains !== undefined && root !== undefined && !inlineRoot &&
         (hasOwn(enumsAtRoot, root.name) || isEnumArray(root.name, enumsAtRoot));
       const generated = selectableType;
