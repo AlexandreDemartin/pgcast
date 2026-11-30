@@ -6,6 +6,8 @@ pgcast is forked from [Zapatos 6.6.1](https://github.com/jawj/zapatos/tree/v6.6.
 
 ## [Unreleased]
 
+## [8.1.0] - 2026-11-30
+
 ### Fixed
 
 - A schema, or a relation of `unprefixedSchema`, named `db`, or `c` when the run writes custom types, and a relation named `db` in a schema's namespace, or `c` there beside a column a placeholder types, gets a note on each run, as its namespace conflicts with the schema's import of that name, or hides it, and the output fails to compile, or a placeholder named as one of the types of a relation `c` there, `Table`, takes that type, since Zapatos 6.6.1: `Note: relation "public"."db" is named db in TypeScript, as pgcast/schema imports pgcast/db at its top level, so the two clash: the declarations fail to compile (TS2440), and under skipLibCheck the shortcuts type each row as {} and check no condition. …`, and in a schema's namespace `… it hides pgcast/schema's import of pgcast/db as db: the declarations fail to compile (TS2694) …`. The output is unchanged: rename the relation or the schema in the database, or exclude it ([Generator](https://pgcast.dev/generator#generate.warningListener)). [#1048](https://github.com/AlexandreDemartin/pgcast/issues/1048)
