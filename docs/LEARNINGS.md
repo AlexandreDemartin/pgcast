@@ -95,6 +95,16 @@ Candidates for a check, a rule or a skill line.
 - #1049 `form` — a missing namespace member with a close spelling in scope gives TS2724 ("Did you mean"), not TS2694: a note quoting the code names both; a placeholder of exactly that name compiles and that type silently types its columns — branch-reviewer
 - #1049 `defect` — a name a namespace hides can resolve to another real type and compile, silently mistyped: a shadowing note is checked against names equal to the shadowing namespace's own members (`Table`), under `customTypesTransform: 'my_type'` too — builder
 - #1049 `form` — in a `const` chain, a default parameter that names a later `const` throws a TDZ ReferenceError when an earlier initialiser calls the function: declare such constants first — builder
+- #1054 `form` — A note fired once per process through a module-level flag is pinned without a database by a unit test that calls `vi.resetModules()` and imports the module afresh per test. — builder
+- #1054 `defect` — No snapshot or test covered the bigint/numeric note since the fork, so Zapatos's URL survived into 8.1.0: a user-facing message with a link needs a test pinning its text. — builder
+- #1054 `form` — A test of once-per-process module state is proven by running it once without its `vi.resetModules()`: if it stays green, it does not exercise the "once". — reviewer
+- #1055 `form` — A placeholder always sits inside `declare module '<names>/custom' { }`: a pattern for its content must take that wrapper and its module name into account, not the bare `export type`. — builder
+- #1055 `defect` — A census test already edits a placeholder to a literal (`PgEdition = 'G'`): any new note on edited placeholders changes it, so expect it in the red set. — builder
+- #1055 `form` — Comparing literal values needs the raw file, since collapsing whitespace changes values like `'a  b'`; read once, collapse afterwards, and the read count stays the same. — builder
+- #1055 `defect` — A token scanner whose fallback emits any single character must not classify a token by its first character: an unterminated `'` passed as a string and read as `''`. Check the token closes, or classify by the alternative that matched. — reviewer
+- #1055 `form` — A fix round sent to the builder that just spent ~80 calls building hits the hand-over hook at once: start fix rounds in a fresh builder. — orchestrator
+- #1055 `form` — A new note on edited placeholders contradicts every docs line that says "an edited one gets no note": sweep them all, the warningListener list included; the range review found the one left. — branch-reviewer
+- #1054 `form` — The bigint/numeric note fires once per process (module state in `pgTypes.ts`): a harness comparing notes across configs in one process sees it only in the first run. — branch-reviewer
 
 ## Minors kept
 
