@@ -2093,18 +2093,23 @@ ${imports.map(line => `  ${line}\n`).join('')}  export type ${type};  // replace
   });
 
   // a namespace named db or c, a relation's or a schema's, conflicts with zapatos/schema's import of that name at the
-  // top level (TS2440), and hides it in a schema's namespace (TS2694), where each relation names db, and those whose
-  // columns a placeholder types, c; as since Zapatos 6.6.1. The output stays as it was, with a note (#1048)
+  // top level (TS2440), and hides it in a schema's namespace (TS2694, or TS2724 beside a close name), where each
+  // relation names db, and those whose columns a placeholder types, c, whose types take the place of the placeholders
+  // of their names; as since Zapatos 6.6.1. The output stays as it was, with a note (#1048)
   describe('a relation or a schema named as an import of the declarations (#1048)', () => {
     const kinds = {
       table: (schema: string, name: string) => `CREATE TABLE ${schema}.${name} (id int)`,
       view: (schema: string, name: string) => `CREATE VIEW ${schema}.${name} AS SELECT 1 AS id`,
       mview: (schema: string, name: string) => `CREATE MATERIALIZED VIEW ${schema}.${name} AS SELECT 1 AS id`,
+      fdw: (schema: string, name: string) => `CREATE FOREIGN TABLE ${schema}.${name} (id int) SERVER fixture_files ` +
+        `OPTIONS (filename '/dev/null')`,
     };
-    const alter = { table: 'TABLE', view: 'VIEW', mview: 'MATERIALIZED VIEW' } as const;
+    const alter = { table: 'TABLE', view: 'VIEW', mview: 'MATERIALIZED VIEW', fdw: 'FOREIGN TABLE' } as const;
     beforeAll(() => t.pool.query(`
       CREATE SCHEMA imp_types;
       CREATE DOMAIN imp_types.label AS text;
+      CREATE DOMAIN imp_types."Table" AS text;
+      CREATE DOMAIN imp_types."OnlyCols" AS text;
       CREATE SCHEMA imp_other;
       CREATE TABLE imp_other.tags (v imp_types.label);
       ${Object.entries(kinds).map(([kind, create]) => `
@@ -2123,6 +2128,12 @@ ${imports.map(line => `  ${line}\n`).join('')}  export type ${type};  // replace
       CREATE TABLE imp_text.films ("c.x" int, "'" int, "/*" int, released timestamptz);
       COMMENT ON COLUMN imp_text.films.released IS 'as c.films keeps it';
       CREATE TABLE imp_text.tags (v imp_types.label);
+      -- placeholders named as a type of the relation c, or close to one
+      CREATE SCHEMA imp_named;
+      CREATE TABLE imp_named.c (id int);
+      CREATE TABLE imp_named.films (id int, v imp_types."Table");
+      CREATE TABLE imp_named.tags (v imp_types.label);
+      CREATE TABLE imp_named.lists (v imp_types."OnlyCols");
       -- names the declarations use unqualified that a namespace does not hide: the global Symbol, a value; the types
       -- Pick and Date; and the namespace every, which a relation's merges with
       CREATE SCHEMA imp_names;
@@ -2138,11 +2149,12 @@ ${imports.map(line => `  ${line}\n`).join('')}  export type ${type};  // replace
       CREATE TABLE every.films (id int);
     `));
     afterAll(() => t.pool.query(
-      'DROP SCHEMA imp_types, imp_other, imp_table, imp_view, imp_mview, db, c, imp_text, imp_names, "Symbol", every ' +
-      'CASCADE'));
+      'DROP SCHEMA imp_types, imp_other, imp_table, imp_view, imp_mview, imp_fdw, db, c, imp_text, imp_named, ' +
+      'imp_names, "Symbol", every CASCADE'));
 
     const
       modules = { db: 'db', c: 'custom' } as const,
+      closeName = 'TS2694, or TS2724 where a type of a close name is in scope',
       relationFix = (kind: keyof typeof alter, label: string) => `To type them, rename the relation in the database ` +
         `(ALTER ${alter[kind]} ${label} RENAME TO ...), or add it to its schema's exclude.`,
       schemaFix = (schema: string) => `To type them, rename the schema in the database (ALTER SCHEMA "${schema}" ` +
@@ -2151,12 +2163,20 @@ ${imports.map(line => `  ${line}\n`).join('')}  export type ${type};  // replace
         `in TypeScript, as ${names}/schema imports ${names}/${modules[name]} at its top level, so the two clash: the ` +
         `declarations fail to compile (TS2440), and under skipLibCheck the shortcuts type each row as {} and check no ` +
         `condition. ${fix}`,
-      inNamespace = (schema: string, name: 'db' | 'c', fix: string, names = 'zapatos') => `Note: relation ` +
-        `"${schema}"."${name}" is named ${name} in TypeScript, so in the namespace of schema "${schema}" it hides ` +
-        `${names}/schema's import of ${names}/${modules[name]} as ${name}: the declarations fail to compile (TS2694), ` +
-        `and under skipLibCheck ` + (name === 'db' ? `the columns of the relations there are any in Whereable, ` +
+      hides = (schema: string, name: 'db' | 'c', names: string) => `Note: relation "${schema}"."${name}" is named ` +
+        `${name} in TypeScript, so in the namespace of schema "${schema}" it hides ${names}/schema's import of ` +
+        `${names}/${modules[name]} as ${name}`,
+      inNamespace = (schema: string, name: 'db' | 'c', fix: string, names = 'zapatos', codes = closeName,
+        typed = '') => `${hides(schema, name, names)}: the declarations fail to compile (${name === 'db' ? 'TS2694' :
+        codes}), and under skipLibCheck ` + (name === 'db' ? `the columns of the relations there are any in Whereable, ` +
           `Insertable and Updatable, and where a type of ${names}/db types them in Selectable and JSONSelectable` :
-          `the columns there typed by a placeholder are any`) + `. ${fix}`,
+          `the columns there typed by a placeholder are any${typed && `, but those typed by ${typed}, typed by c's ` +
+          `type of that name`}`) + `. ${fix}`,
+      typedByOwnTypes = (schema: string, typed: string, fix: string, names = 'zapatos') => `${hides(schema, 'c', names)}, ` +
+        `so its own type takes the place of each placeholder of its name: the columns there typed by ${typed} are ` +
+        `typed by c's type of that name. ${fix}`,
+      namedFix = relationFix('table', '"imp_named"."c"'),
+      myType = { customTypesTransform: 'my_type' } as const,
       grid = Object.keys(kinds).flatMap(kindName => {
         const
           kind = kindName as keyof typeof alter,
@@ -2211,6 +2231,19 @@ ${imports.map(line => `  ${line}\n`).join('')}  export type ${type};  // replace
         null],
       ['c in its namespace, with c. in a JSDoc and in column names, and custom types there',
         { schemas: { imp_text: all } }, [inNamespace('imp_text', 'c', relationFix('table', '"imp_text"."c"'))], 'TS2694'],
+      ['c in its namespace, beside a placeholder named close to one of its types', { schemas: { imp_named:
+        only('c', 'films') } }, [inNamespace('imp_named', 'c', namedFix)], 'TS2724'],
+      ['c in its namespace, beside a placeholder named as one of its types', { schemas: { imp_named:
+        only('c', 'films') }, ...myType }, [typedByOwnTypes('imp_named', 'Table', namedFix)], null],
+      ['c in its namespace, beside a placeholder named as one of its types, under moduleNames pgcast', { schemas: {
+        imp_named: only('c', 'films') }, ...myType, moduleNames: 'pgcast' },
+        [typedByOwnTypes('imp_named', 'Table', namedFix, 'pgcast')], null],
+      ['c in its namespace, beside placeholders named as one of its types and not', { schemas: { imp_named:
+        only('c', 'films', 'tags') }, ...myType }, [inNamespace('imp_named', 'c', namedFix, 'zapatos', closeName,
+        'Table')], 'TS2694'],
+      ['c in its namespace, beside a placeholder named as its generic OnlyCols', { schemas: { imp_named:
+        only('c', 'lists') }, ...myType }, [inNamespace('imp_named', 'c', namedFix, 'zapatos',
+        'TS2314 for a placeholder named OnlyCols')], 'TS2314'],
       ['other names at the top level', { schemas: { imp_names: all }, unprefixedSchema: 'imp_names' }, [], null],
       ['other names in their namespace', { schemas: { imp_names: all } }, [], null],
       ['schemas Symbol and every', { schemas: { imp_names: only('films'), Symbol: all, every: all },
@@ -2240,6 +2273,15 @@ ${imports.map(line => `  ${line}\n`).join('')}  export type ${type};  // replace
       ['a relation c in its namespace', { schemas: { imp_table: only('c', 'tags') } },
         `expectTypeOf<s.imp_table.tags.Selectable['v']>().toBeAny();
         expectTypeOf<s.imp_table.tags.Whereable['v']>().toBeAny();`],
+      ['a relation c beside a placeholder named close to one of its types', { schemas: { imp_named:
+        only('c', 'films') } }, `expectTypeOf<s.imp_named.films.Selectable['v']>().toBeAny();`],
+      ['a relation c beside placeholders named as one of its types and not', { schemas: { imp_named:
+        only('c', 'films', 'tags') }, ...myType },
+        `expectTypeOf<s.imp_named.films.Selectable['v']>().toEqualTypeOf<'imp_named.c' | null>();
+        expectTypeOf<s.imp_named.films.Whereable['v']>().toEqualTypeOf<db.WhereableValue<'imp_named.c'> | undefined>();
+        expectTypeOf<s.imp_named.tags.Selectable['v']>().toBeAny();`],
+      ['a relation c beside a placeholder named as its generic OnlyCols', { schemas: { imp_named:
+        only('c', 'lists') }, ...myType }, `expectTypeOf<s.imp_named.lists.Selectable['v']>().toBeAny();`],
     ] as [string, Config, string][])('types %s as its note says under skipLibCheck', async (_, config, body) => {
       expect(await probeErrors(config, `
         import * as db from 'zapatos/db';
