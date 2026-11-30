@@ -85,7 +85,9 @@ const
   declaredInNamespace = new Set(schemaAggregateTypes),
   declaredAtTopLevel = new Set(fixedTopLevelTypes),
   declaredInRelations = new Map([
-    ['OnlyCols', ['its columns fail to compile (TS2314), and under skipLibCheck are any']],  // a domain's too
+    ['OnlyCols', ['its columns fail to compile (TS2314), and under skipLibCheck are any', `a column of a domain over ` +
+      `an array of it fails to compile (TS2314), and under skipLibCheck takes its placeholder's type in Selectable once ` +
+      `that compiles, where pg returns a string`]],
     ['SQL', [`its columns are typed by their relation's SQL`, overDomainArrays]],
     ['SQLExpression', [`its columns are typed by their relation's SQLExpression`, overDomainArrays]],
   ]);
@@ -303,9 +305,9 @@ const warnAboutEnumsNamedAsTypes = (scopes: EnumScope[], config: CompleteConfig)
       if (inRelations !== undefined) {
         if (where !== undefined) {
           const
-            [inColumns, inDomains = inColumns] = inRelations,
-            breaks = [...new Set((['column', 'domain array'] as const).filter(kind => where.has(kind))
-              .map(kind => kind === 'column' ? inColumns : inDomains))].join(', and ');
+            [inColumns, inDomains] = inRelations,
+            breaks = (['column', 'domain array'] as const).filter(kind => where.has(kind))
+              .map(kind => kind === 'column' ? inColumns : inDomains).join('; ');
           warn(`Note: enum ${label} is named ${type} in TypeScript, which ${schemaModule} declares in each ` +
             `relation's namespace there, so the relation's type takes its place: ${breaks}${rename}`);
         }
