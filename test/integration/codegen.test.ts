@@ -3522,6 +3522,8 @@ declare module 'zapatos/custom' {
     it.each([
       ['as generated, naming the union', naming('PgCover', 'cover')],
       ['an alias of the union', `  export type PgCover = import('zapatos/schema').cover;`],
+      // the silent way to narrow it: it still follows the CHECK
+      ['a narrower type that excludes a value', naming('PgCover', 'cover', `Exclude<cover, 'gloss'>`)],
       ['a member that is no literal', `  export type PgCover = 'matt' | string;`],
       ['null among the members', `  export type PgCover = 'matt' | null;`],
       ['a number among the members', `  export type PgCover = 'matt' | 1;`],
