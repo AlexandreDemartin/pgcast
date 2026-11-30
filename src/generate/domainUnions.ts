@@ -10,7 +10,7 @@ import type * as pg from 'pg';
 import type { CompleteConfig } from './config';
 import { enumTypesForEnumData } from './enums';
 import { moduleNamesOf } from './moduleNames';
-import { jsdocText } from './quote';
+import { jsdocText, stringLiteral } from './quote';
 
 // kept out of zapatos/generate's exports, like domainRoots.ts
 
@@ -91,9 +91,11 @@ export const unionTypesForDomains = (unions: DomainUnion[], schemaPrefix: string
  * that names an enum with a capital letter with no import, as Zapatos 6.6.1 and pgcast still write it (`capitalised`),
  * which fails to compile (TS2304; TS2456 under the enum's own name), unless a global type takes the name: it then types
  * its columns, or fails (TS2314) if it is generic. The generator cannot see every global type (DOM types), so the note
- * says so rather than list them.
+ * says so rather than list them. A placeholder edited to a union of literals alone (`literalUnionOf()`) whose values
+ * are not its `CHECK`'s is noted in its place, in the order of the unions: it no longer follows the database.
  */
-export const warnAboutPlaceholdersOnDisk = (placeholders: (readonly [name: string, domain: string, union: string])[],
+export const warnAboutPlaceholdersOnDisk = (
+  placeholders: (readonly [name: string, domain: string, union: string, values: string[]])[],
   files: Record<string, string>, config: CompleteConfig, importing: Record<string, string>,
   untouched: Record<string, string>,
   unimported: (readonly [name: string, type: string, text: string, enumName: string])[],
@@ -103,12 +105,22 @@ export const warnAboutPlaceholdersOnDisk = (placeholders: (readonly [name: strin
     names = moduleNamesOf(config),
     bare = (text: string) => text.replace(/\s+/g, ' ').trim(),
     fileOf = (name: string) => path.join(config.outDir, names, 'custom', name + config.outExt),
-    onDisk = (file: string) => fs.existsSync(file) ? bare(fs.readFileSync(file, 'utf8')) : undefined;
+    read = (file: string) => fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : undefined,
+    onDisk = (file: string) => { const raw = read(file); return raw === undefined ? undefined : bare(raw); },
+    unionOf = (values: string[]) => values.map(value => stringLiteral(value)).join(' | ');
 
-  for (const [name, domain, union] of placeholders) {
-    const file = fileOf(name), text = onDisk(file);
-    if (text === undefined || text === bare(files[name]) ||
-      text !== bare(importing[name]) && text !== bare(untouched[name])) continue;
+  for (const [name, domain, union, values] of placeholders) {
+    const file = fileOf(name), raw = read(file), text = raw === undefined ? undefined : bare(raw);
+    if (raw === undefined || text === bare(files[name])) continue;
+    const own = literalUnionOf(raw, name, names);
+    if (own !== undefined) {
+      if (own.length === values.length && own.every(value => values.includes(value))) continue;
+      warn(`Note: ${domain} is typed by the values of its CHECK as ${union} in ${names}/schema, but its placeholder ` +
+        `${file} types its columns as ${unionOf(own)}, and its CHECK holds ${unionOf(values)}. To type them by the ` +
+        `database, update it, or delete it: the next run writes it naming the union.`);
+      continue;
+    }
+    if (text !== bare(importing[name]) && text !== bare(untouched[name])) continue;
     warn(`Note: ${domain} is typed by the values of its CHECK as ${union} in ${names}/schema, ` +
       (text === bare(importing[name]) ?
         `and its placeholder ${file}, written before, names it too, but imports ${name} from ${names}/schema, which ` +
@@ -141,6 +153,50 @@ export const warnAboutPlaceholdersOnDisk = (placeholders: (readonly [name: strin
       `Add import type { ${enumType} } from '${names}/schema'; inside its declare module.` :
       `Change ${type} there to import('${names}/schema').${qualified}${type.endsWith('[]') ? '[]' : ''}.`));
   }
+};
+
+const
+  // a comment, whitespace, a string literal whole, a word, or any other character alone: an unclosed comment or string,
+  // and a template literal, are characters the shape below refuses
+  tokenPattern = /\/\/[^\n]*|\/\*[\s\S]*?\*\/|\s+|'(?:[^'\\\r\n]|\\.)*'|"(?:[^"\\\r\n]|\\.)*"|[\p{ID_Continue}$]+|[^]/gu,
+  escapes: Record<string, string> = { '\\': '\\', "'": "'", '"': '"', n: '\n', r: '\r', t: '\t' },
+  isString = (token: string | undefined) => token !== undefined && /^['"]/.test(token),
+  /** The value of a string literal token, or undefined for an escape other than those of `escapes`. */
+  valueOf = (token: string) => {
+    let known = true;
+    const value = token.slice(1, -1).replace(/\\(.)/g, (_, char: string) => escapes[char] ?? (known = false, ''));
+    return known ? value : undefined;
+  };
+
+/**
+ * The values, once each in their order, of a placeholder `name` on disk whose text, comments and whitespace aside, is
+ * `declare module '<names>/custom' {`, imports, then `export type <name> = 'a' | 'b' …;` of string literals alone, a
+ * leading `|` and the `;` optional, and `}`, as a user edits the one generated; undefined for any other text, `| null`
+ * included: a column's nullability is its own, and a union with null is a choice beyond its `CHECK`. No TypeScript
+ * parser: an escape other than `\\`, `\'`, `\"`, `\n`, `\r` or `\t` is another text.
+ */
+export const literalUnionOf = (text: string, name: string, names: string) => {
+  const tokens = (text.match(tokenPattern) ?? []).filter(token => !/^(?:\s|\/\/|\/\*)/.test(token));
+  if (tokens[0] !== 'declare' || tokens[1] !== 'module' || !isString(tokens[2]) ||
+    valueOf(tokens[2]) !== `${names}/custom` || tokens[3] !== '{' || tokens[tokens.length - 1] !== '}') return;
+  let i = 4;
+  while (tokens[i] === 'import') {
+    const from = tokens.indexOf('from', i);
+    if (from < 0 || !isString(tokens[from + 1]) ||
+      tokens.slice(i + 1, from).some(token => !/^(?:[\p{ID_Continue}$]+|[{},*])$/u.test(token))) return;
+    i = from + 2 + (tokens[from + 2] === ';' ? 1 : 0);
+  }
+  if (tokens[i] !== 'export' || tokens[i + 1] !== 'type' || tokens[i + 2] !== name || tokens[i + 3] !== '=') return;
+  i += tokens[i + 4] === '|' ? 5 : 4;
+  const values: string[] = [];
+  for (; ; i += 2) {
+    const value = isString(tokens[i]) ? valueOf(tokens[i]) : undefined;
+    if (value === undefined) return;
+    values.push(value);
+    if (tokens[i + 1] !== '|') break;
+  }
+  i += tokens[i + 1] === ';' ? 2 : 1;
+  return i === tokens.length - 1 ? [...new Set(values)] : undefined;
 };
 
 /** A domain's placeholder that names an enum with a capital letter, `enumType`, with no import (`imports` if it can). */

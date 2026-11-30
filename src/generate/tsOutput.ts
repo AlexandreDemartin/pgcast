@@ -552,12 +552,13 @@ const tsForQueries = async (config: CompleteConfig, queryFn: (q: pg.QueryConfig)
         type = tsIdentifier(name, 'type'), namespace = tsIdentifier(schema, 'namespace'),
         union = schema === config.unprefixedSchema ? type : `${namespace}.${type}`,
         imported = schema === config.unprefixedSchema ? type : namespace;
-      return [{ placeholder, label, domain: `${schema}.${name}`, union, imported, typed, now: leftOutNow.get(domainUnion)! }];
+      return [{ placeholder, label, domain: `${schema}.${name}`, union, imported, typed, now: leftOutNow.get(domainUnion)!,
+        values: domainUnion.values }];
     }),
-    unionPlaceholders = namingUnions.filter(({ typed }) => typed).map(({ placeholder, domain, union, imported }) => {
+    unionPlaceholders = namingUnions.filter(({ typed }) => typed).map(({ placeholder, domain, union, imported, values }) => {
       customTypeImports[placeholder] = imported;
       customTypes[placeholder] = union;
-      return [placeholder, domain, union] as const;
+      return [placeholder, domain, union, values] as const;
     }),
     hasCustomTypes = Object.keys(customTypes).length > 0,
     ts = header() + declareModule(`${names}/schema`,
