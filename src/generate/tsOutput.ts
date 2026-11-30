@@ -76,14 +76,20 @@ const fixedTopLevelTypes = ['Schema', 'AllSchemas', ...schemaAggregateTypes, ...
 
 // the names an enum clashes with in its scope (warnAboutEnumsNamedAsTypes()): the types the declarations take there
 // whatever the relations, and those tables.ts declares in each relation's namespace beside its aggregates', which its
-// columns' types name unqualified. Constraint is not one: pgTypes.ts writes out an enum of that name by its labels
+// columns' types name unqualified, with what it breaks in a column's type and where a domain over an array of it
+// compares its placeholder with it in Selectable. Constraint is not one: pgTypes.ts writes out an enum of that name by
+// its labels
 const
+  overDomainArrays = `a column of a domain over an array of it takes its placeholder's type in Selectable, where pg ` +
+    `returns a string`,
   declaredInNamespace = new Set(schemaAggregateTypes),
   declaredAtTopLevel = new Set(fixedTopLevelTypes),
   declaredInRelations = new Map([
-    ['OnlyCols', 'its columns fail to compile (TS2314), and under skipLibCheck are any'],
-    ['SQL', `its columns are typed by their relation's SQL`],
-    ['SQLExpression', `its columns are typed by their relation's SQLExpression`],
+    ['OnlyCols', ['its columns fail to compile (TS2314), and under skipLibCheck are any', `a column of a domain over ` +
+      `an array of it fails to compile (TS2314), and under skipLibCheck takes its placeholder's type in Selectable once ` +
+      `that compiles, where pg returns a string`]],
+    ['SQL', [`its columns are typed by their relation's SQL`, overDomainArrays]],
+    ['SQLExpression', [`its columns are typed by their relation's SQLExpression`, overDomainArrays]],
   ]);
 
 // the names a union cannot take in its scope, beside its enums and other unions: the types the declarations take there,
@@ -259,7 +265,8 @@ const warnAboutSharedIdentifiers = (groups: IdentifierGroup[], config: CompleteC
 };
 
 interface EnumScope {
-  schema: string; unprefixed: boolean; enums: string[]; globalsNamed: Set<string>; ownEnumsNamed: Set<string>;
+  schema: string; unprefixed: boolean; enums: string[]; globalsNamed: Set<string>;
+  ownEnumsNamed: Map<string, Set<'column' | 'domain array'>>;
   hasRelations: boolean;
 }
 
@@ -294,11 +301,15 @@ const warnAboutEnumsNamedAsTypes = (scopes: EnumScope[], config: CompleteConfig)
           `may type its columns wrongly${rename}`);
         continue;
       }
-      const inRelations = declaredInRelations.get(type);
+      const inRelations = declaredInRelations.get(type), where = scope.ownEnumsNamed.get(type);
       if (inRelations !== undefined) {
-        if (scope.ownEnumsNamed.has(type)) {
+        if (where !== undefined) {
+          const
+            [inColumns, inDomains] = inRelations,
+            breaks = (['column', 'domain array'] as const).filter(kind => where.has(kind))
+              .map(kind => kind === 'column' ? inColumns : inDomains).join('; ');
           warn(`Note: enum ${label} is named ${type} in TypeScript, which ${schemaModule} declares in each ` +
-            `relation's namespace there, so the relation's type takes its place: ${inRelations}${rename}`);
+            `relation's namespace there, so the relation's type takes its place: ${breaks}${rename}`);
         }
         continue;
       }
@@ -389,7 +400,7 @@ const tsForQueries = async (config: CompleteConfig, queryFn: (q: pg.QueryConfig)
               .map(name => ({ schema, name })),
           enums = await enumsForSchema(schema),
           globalsNamed = new Set<string>(),
-          ownEnumsNamed = new Set<string>(),
+          ownEnumsNamed = new Map<string, Set<'column' | 'domain array'>>(),
           tableDefs = await Promise.all(tables.map(async table =>
             definitionForRelationInSchema(table, schema, enums, customTypes, config, queryFn, customTypeOrigins,
               enumsForSchema, undefined, customTypeImports, undefined, undefined,
@@ -509,14 +520,31 @@ const tsForQueries = async (config: CompleteConfig, queryFn: (q: pg.QueryConfig)
     dbTypes = Object.keys(customTypes).filter(name => /^db\.(?!PostgresInterval\b)/.test(customTypes[name])),
     unimportedNames = names === 'zapatos' ? [...enumTypes, ...dbTypes].sort() : [],
     unimported = sourceFilesForCustomTypes(Object.fromEntries(unimportedNames.map(name => [name, customTypes[name]])),
-      names, {}, new Set(), baseType => baseType === 'db.JSONValue');
+      names, {}, new Set(), baseType => baseType === 'db.JSONValue'),
+    // a domain's placeholder naming an enum of its relation's schema with a capital letter, with no import, as Zapatos
+    // 6.6.1 wrote it (#444): it fails to compile, unless a global type takes the name, which then types its columns, or
+    // fails (TS2314) if generic. Those the declarations name are left out, and one the declarations take there clashes
+    // with them, which warnAboutEnumsNamedAsTypes() notes
+    scopes = new Map(schemaData.map(({ enumScope }) => [enumScope.schema, enumScope])),
+    capitalised = Object.keys(customTypes).sort().flatMap(name => {
+      const
+        type = enumOf(name),
+        scope = scopes.get(String(customTypeHolders[name]?.relation).split('\0')[0]),
+        enumName = scope?.enums.find(own => tsIdentifier(own, 'type') === type);
+      if (scope === undefined || enumName === undefined || customTypeImports[name] || unionNames.has(name) ||
+        type === type.toLowerCase() || unqualifiedTypes.includes(type) ||
+        (scope.unprefixed ? declaredAtTopLevel : declaredInNamespace).has(type)) return [];
+      return [{ name, type: customTypes[name], enumType: type, label: `"${scope.schema}"."${enumName}"`,
+        qualified: scope.unprefixed ? type : `${tsIdentifier(scope.schema, 'namespace')}.${type}`,
+        imports: scope.unprefixed && name !== type }];
+    });
   // as 6.10.0 wrote them: with the import of a placeholder's own name, which a type of zapatos/schema may take too; and
   // as Zapatos 6.6.1 and 7.x by default wrote them, holding the base type
   warnAboutPlaceholdersOnDisk(unionPlaceholders, customTypeSourceFiles, config,
     sourceFilesForCustomTypes(customTypes, names, customTypeImports, new Set()),
     sourceFilesForCustomTypes(Object.fromEntries(unionPlaceholders.map(([name]) => [name, 'string'])), names, {}, new Set()),
     unimportedNames.map(name =>
-      [name, customTypes[name], unimported[name], enumTypes.includes(name) ? enumOf(name) : ''] as const));
+      [name, customTypes[name], unimported[name], enumTypes.includes(name) ? enumOf(name) : ''] as const), capitalised);
   warnAboutLeftOutPlaceholdersOnDisk(leftOutOnDisk, config);
 
   return { ts, customTypeSourceFiles };
