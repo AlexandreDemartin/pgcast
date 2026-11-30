@@ -3532,6 +3532,9 @@ declare module 'zapatos/custom' {
       ['another name', `  export type Cover = 'matt';`],
       ['the type commented out', `  // export type PgCover = 'matt';`],
       ['an unclosed comment', `  export type PgCover = 'matt'; /*`],
+      // a quote with no closing one on its line does not compile (TS1002): it is no value, not even ''
+      ['an unterminated string', `  export type PgCover = 'matt' | ';`],
+      ['an import from an unterminated string', `  import type { cover } from ';\n  export type PgCover = 'matt';`],
     ])('is not noted when it holds %s', async (_, body) => {
       writeEdited('PgCover', body);
       expect(notesOf(await run({}))).toEqual([]);
