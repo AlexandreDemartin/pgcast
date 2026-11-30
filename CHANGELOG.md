@@ -6,6 +6,10 @@ pgcast is forked from [Zapatos 6.6.1](https://github.com/jawj/zapatos/tree/v6.6.
 
 ## [Unreleased]
 
+### Fixed
+
+- The note a `bigint` or `numeric` column gives points at pgcast's docs, `Please read the docs: https://pgcast.dev/generator#generate.customJSONParsingForLargeNumbers`, where it pointed at Zapatos's, which describe neither pgcast's options nor its value types. [#1051](https://github.com/AlexandreDemartin/pgcast/issues/1051)
+
 ## [8.1.0] - 2026-11-30
 
 ### Fixed
