@@ -330,25 +330,23 @@ const warnAboutEnumsNamedAsTypes = (scopes: EnumScope[], config: CompleteConfig)
   }
 };
 
-interface ImportScope { schema: string; unprefixed: boolean; relations: Relation[]; namesCustom: boolean }
+interface ImportScope { schema: string; unprefixed: boolean; relations: Relation[]; placeholdersNamed: Set<string> }
 
 const alterStatements = new Map([['table', 'TABLE'], ['view', 'VIEW'], ['mview', 'MATERIALIZED VIEW'],
   ['fdw', 'FOREIGN TABLE']]);
 
-/**
- * Whether relations' declarations name the import c, past their JSDoc and string literals, the only other text they
- * hold: a placeholder types a column there.
- */
-const namesCustomTypes = (declarations: string) => [...declarations.matchAll(
-  /\/\*[\s\S]*?\*\/|'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|(?<![\p{ID_Continue}$.\u200C\u200D])c\./gu)]
-  .some(([token]) => token === 'c.');
+// the types tables.ts declares in each relation's namespace whatever the config, beside Constraint under
+// constraintNames: in a schema's namespace, a relation c takes the place of the import c, so each placeholder of one of
+// their names names its type, but the generic OnlyCols, which takes a type argument (TS2314)
+const relationTypes = new Set([...schemaAggregateTypes.filter(type => !type.startsWith('All')),
+  ...declaredInRelations.keys()]);
 
 /**
  * Warn about each schema or relation whose namespace takes the name of an import of the declarations, db, or c when
  * they import the custom types. At the top level, a schema's or a relation's of `unprefixedSchema`, it conflicts with
  * the import, which breaks the shortcuts' types; in a schema's namespace, a relation's hides the import there, which
- * breaks each relation that names it: all of them for db, those with a column a placeholder types for c. The output
- * stays as Zapatos 6.6.1 wrote it (#1048).
+ * breaks each relation that names it: all of them for db; for c, those with a column a placeholder types, which takes
+ * the relation's type of its name, if any. The output stays as Zapatos 6.6.1 wrote it (#1048).
  */
 const warnAboutNamespacesNamedAsImports = (scopes: ImportScope[], importsCustom: boolean, config: CompleteConfig) => {
   const
@@ -357,9 +355,11 @@ const warnAboutNamespacesNamedAsImports = (scopes: ImportScope[], importsCustom:
     imported = (name: string) => schemaImports.has(name) && (name !== 'c' || importsCustom),
     atTopLevel = (what: string, name: string, fix: string) => `Note: ${what} is named ${name} in TypeScript, as ` +
       `${names}/schema imports ${names}/${schemaImports.get(name)} at its top level, so the two clash: the declarations ` +
-      `fail to compile (TS2440), and under skipLibCheck the shortcuts type each row as {} and check no condition. ${fix}`;
+      `fail to compile (TS2440), and under skipLibCheck the shortcuts type each row as {} and check no condition. ${fix}`,
+    ownType = (placeholder: string) => placeholder !== 'OnlyCols' && (relationTypes.has(placeholder) ||
+      placeholder === 'Constraint' && config.constraintNames === true);
 
-  for (const { schema, unprefixed, relations, namesCustom } of scopes) {
+  for (const { schema, unprefixed, relations, placeholdersNamed } of scopes) {
     const namespace = tsIdentifier(schema, 'namespace');
     if (imported(namespace)) {
       warn(atTopLevel(`schema "${schema}"`, namespace, `To type them, rename the schema in the database (ALTER SCHEMA ` +
@@ -370,14 +370,31 @@ const warnAboutNamespacesNamedAsImports = (scopes: ImportScope[], importsCustom:
         name = tsIdentifier(rel.name, 'namespace'),
         label = `"${schema}"."${rel.name}"`,
         fix = `To type them, rename the relation in the database (ALTER ${alterStatements.get(rel.type)} ${label} ` +
-          `RENAME TO ...), or add it to its schema's exclude.`;
-      if (unprefixed ? !imported(name) : name !== 'db' && !(name === 'c' && namesCustom)) continue;
-      warn(unprefixed ? atTopLevel(`relation ${label}`, name, fix) : `Note: relation ${label} is named ${name} in ` +
-        `TypeScript, so in the namespace of schema "${schema}" it hides ${names}/schema's import of ` +
-        `${names}/${schemaImports.get(name)} as ${name}: the declarations fail to compile (TS2694), and under ` +
-        `skipLibCheck ` + (name === 'db' ? `the columns of the relations there are any in Whereable, Insertable and ` +
-          `Updatable, and where a type of ${names}/db types them in Selectable and JSONSelectable` :
-          `the columns there typed by a placeholder are any`) + `. ${fix}`);
+          `RENAME TO ...), or add it to its schema's exclude.`,
+        hides = `Note: relation ${label} is named ${name} in TypeScript, so in the namespace of schema "${schema}" it ` +
+          `hides ${names}/schema's import of ${names}/${schemaImports.get(name)} as ${name}`;
+      if (unprefixed) {
+        if (imported(name)) warn(atTopLevel(`relation ${label}`, name, fix));
+        continue;
+      }
+      if (name === 'db') {
+        warn(`${hides}: the declarations fail to compile (TS2694), and under skipLibCheck the columns of the relations ` +
+          `there are any in Whereable, Insertable and Updatable, and where a type of ${names}/db types them in ` +
+          `Selectable and JSONSelectable. ${fix}`);
+      }
+      if (name !== 'c' || placeholdersNamed.size === 0) continue;
+      const
+        placeholders = [...placeholdersNamed].sort(),
+        typed = placeholders.filter(ownType).join(', '),
+        codes = [
+          ...placeholders.some(placeholder => placeholder !== 'OnlyCols' && !ownType(placeholder)) ?
+            ['TS2694, or TS2724 where a type of a close name is in scope'] : [],
+          ...placeholdersNamed.has('OnlyCols') ? ['TS2314 for a placeholder named OnlyCols'] : [],
+        ];
+      warn(codes.length === 0 ? `${hides}, so its own type takes the place of each placeholder of its name: the ` +
+        `columns there typed by ${typed} are typed by c's type of that name. ${fix}` : `${hides}: the declarations ` +
+        `fail to compile (${codes.join('; ')}), and under skipLibCheck the columns there typed by a placeholder are ` +
+        `any${typed && `, but those typed by ${typed}, typed by c's type of that name`}. ${fix}`);
     }
   }
 };
@@ -457,10 +474,12 @@ const tsForQueries = async (config: CompleteConfig, queryFn: (q: pg.QueryConfig)
           enums = await enumsForSchema(schema),
           globalsNamed = new Set<string>(),
           ownEnumsNamed = new Map<string, Set<'column' | 'domain array'>>(),
+          placeholdersNamed = new Set<string>(),
           tableDefs = await Promise.all(tables.map(async table =>
             definitionForRelationInSchema(table, schema, enums, customTypes, config, queryFn, customTypeOrigins,
               enumsForSchema, undefined, customTypeImports, undefined, undefined,
-              domainRoots, undefined, undefined, undefined, customTypeHolders, globalsNamed, ownEnumsNamed))),
+              domainRoots, undefined, undefined, undefined, customTypeHolders, globalsNamed, ownEnumsNamed,
+              placeholdersNamed))),
           schemaIsUnprefixed = schema === config.unprefixedSchema,
           schemaKeyOnUnions = keyOnUnions.filter(union => union.schema === schema),
           schemaUnions = schemaKeyOnUnions.filter(union => !union.otherEquality),
@@ -510,9 +529,7 @@ const tsForQueries = async (config: CompleteConfig, queryFn: (q: pg.QueryConfig)
           topLevelTypes = schemaIsUnprefixed ? identifierGroups[0].names.map(({ name }) => typeOf(name)) : [],
           enumScope: EnumScope = { schema, unprefixed: schemaIsUnprefixed, enums: Object.keys(enums).sort(), globalsNamed,
             ownEnumsNamed, hasRelations: tables.length > 0 },
-          importScope: ImportScope = { schema, unprefixed: schemaIsUnprefixed, relations: tables,
-            namesCustom: !schemaIsUnprefixed && tables.some(rel => tsIdentifier(rel.name, 'namespace') === 'c') &&
-              namesCustomTypes(tableDefs.join('\n')) };
+          importScope: ImportScope = { schema, unprefixed: schemaIsUnprefixed, relations: tables, placeholdersNamed };
         return { schemaDef, tables, unmatched, identifierGroups, topLevelNames, topLevelTypes, typedUnions, leftOut, enumScope,
           importScope };
       }))
