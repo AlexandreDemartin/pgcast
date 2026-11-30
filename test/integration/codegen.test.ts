@@ -2092,6 +2092,156 @@ ${imports.map(line => `  ${line}\n`).join('')}  export type ${type};  // replace
     });
   });
 
+  // a namespace named db or c, a relation's or a schema's, conflicts with zapatos/schema's import of that name at the
+  // top level (TS2440), and hides it in a schema's namespace (TS2694), where each relation names db, and those whose
+  // columns a placeholder types, c; as since Zapatos 6.6.1. The output stays as it was, with a note (#1048)
+  describe('a relation or a schema named as an import of the declarations (#1048)', () => {
+    const kinds = {
+      table: (schema: string, name: string) => `CREATE TABLE ${schema}.${name} (id int)`,
+      view: (schema: string, name: string) => `CREATE VIEW ${schema}.${name} AS SELECT 1 AS id`,
+      mview: (schema: string, name: string) => `CREATE MATERIALIZED VIEW ${schema}.${name} AS SELECT 1 AS id`,
+    };
+    const alter = { table: 'TABLE', view: 'VIEW', mview: 'MATERIALIZED VIEW' } as const;
+    beforeAll(() => t.pool.query(`
+      CREATE SCHEMA imp_types;
+      CREATE DOMAIN imp_types.label AS text;
+      CREATE SCHEMA imp_other;
+      CREATE TABLE imp_other.tags (v imp_types.label);
+      ${Object.entries(kinds).map(([kind, create]) => `
+      CREATE SCHEMA imp_${kind};
+      ${create(`imp_${kind}`, 'db')}; ${create(`imp_${kind}`, 'c')};
+      CREATE TABLE imp_${kind}.films (id int, released timestamptz);
+      CREATE TABLE imp_${kind}.tags (v imp_types.label);`).join('')}
+      CREATE SCHEMA db;
+      CREATE TABLE db.films (id int);
+      CREATE SCHEMA c;
+      CREATE TABLE c.films (id int);
+      CREATE TABLE c.tags (v imp_types.label);
+      -- names the declarations use unqualified that a namespace does not hide: the global Symbol, a value; the types
+      -- Pick and Date; and the namespace every, which a relation's merges with
+      CREATE SCHEMA imp_names;
+      CREATE TYPE imp_names.mood AS ENUM ('ok');
+      CREATE TABLE imp_names."Symbol" (id int);
+      CREATE TABLE imp_names."Pick" (id int);
+      CREATE TABLE imp_names."Date" (id int, released date);
+      CREATE TABLE imp_names.every (id int);
+      CREATE TABLE imp_names.films (id int, released timestamptz, m imp_names.mood);
+      CREATE SCHEMA "Symbol";
+      CREATE TABLE "Symbol".films (id int);
+      CREATE SCHEMA every;
+      CREATE TABLE every.films (id int);
+    `));
+    afterAll(() => t.pool.query(
+      'DROP SCHEMA imp_types, imp_other, imp_table, imp_view, imp_mview, db, c, imp_names, "Symbol", every CASCADE'));
+
+    const
+      modules = { db: 'db', c: 'custom' } as const,
+      relationFix = (kind: keyof typeof alter, label: string) => `To type them, rename the relation in the database ` +
+        `(ALTER ${alter[kind]} ${label} RENAME TO ...), or add it to its schema's exclude.`,
+      schemaFix = (schema: string) => `To type them, rename the schema in the database (ALTER SCHEMA "${schema}" ` +
+        `RENAME TO ...), or leave it out of schemas.`,
+      atTopLevel = (what: string, name: 'db' | 'c', fix: string, names = 'zapatos') => `Note: ${what} is named ${name} ` +
+        `in TypeScript, as ${names}/schema imports ${names}/${modules[name]} at its top level, so the two clash: the ` +
+        `declarations fail to compile (TS2440), and under skipLibCheck the shortcuts type each row as {} and check no ` +
+        `condition. ${fix}`,
+      inNamespace = (schema: string, name: 'db' | 'c', fix: string, names = 'zapatos') => `Note: relation ` +
+        `"${schema}"."${name}" is named ${name} in TypeScript, so in the namespace of schema "${schema}" it hides ` +
+        `${names}/schema's import of ${names}/${modules[name]} as ${name}: the declarations fail to compile (TS2694), ` +
+        `and under skipLibCheck ` + (name === 'db' ? `the columns of the relations there are any in Whereable, ` +
+          `Insertable and Updatable, and where a type of ${names}/db types them in Selectable and JSONSelectable` :
+          `the columns there typed by a placeholder are any`) + `. ${fix}`,
+      grid = Object.keys(kinds).flatMap(kindName => {
+        const
+          kind = kindName as keyof typeof alter,
+          schema = `imp_${kind}`,
+          relation = (name: string) => `relation "${schema}"."${name}"`,
+          fix = (name: string) => relationFix(kind, `"${schema}"."${name}"`);
+        return [
+          [`${kind} db at the top level`, { schemas: { [schema]: only('db', 'films') }, unprefixedSchema: schema },
+            [atTopLevel(relation('db'), 'db', fix('db'))], 'TS2440'],
+          [`${kind} db at the top level, under moduleNames pgcast`, { schemas: { [schema]: only('db', 'films') },
+            unprefixedSchema: schema, moduleNames: 'pgcast' }, [atTopLevel(relation('db'), 'db', fix('db'), 'pgcast')],
+            'TS2440'],
+          [`${kind} db at the top level, with custom types`, { schemas: { [schema]: only('db', 'tags') },
+            unprefixedSchema: schema }, [atTopLevel(relation('db'), 'db', fix('db'))], 'TS2440'],
+          [`${kind} c at the top level, with no custom types`, { schemas: { [schema]: only('c', 'films') },
+            unprefixedSchema: schema }, [], null],
+          [`${kind} c at the top level, with custom types`, { schemas: { [schema]: only('c', 'tags') },
+            unprefixedSchema: schema }, [atTopLevel(relation('c'), 'c', fix('c'))], 'TS2440'],
+          [`${kind} c at the top level, with custom types in another schema`, { schemas: { [schema]: only('c', 'films'),
+            imp_other: all }, unprefixedSchema: schema }, [atTopLevel(relation('c'), 'c', fix('c'))], 'TS2440'],
+          [`${kind} db in its namespace`, { schemas: { [schema]: only('db', 'films') } },
+            [inNamespace(schema, 'db', fix('db'))], 'TS2694'],
+          [`${kind} db in its namespace, under moduleNames pgcast`, { schemas: { [schema]: only('db', 'films') },
+            moduleNames: 'pgcast' }, [inNamespace(schema, 'db', fix('db'), 'pgcast')], 'TS2694'],
+          [`${kind} c in its namespace, with no custom types`, { schemas: { [schema]: only('c', 'films') } }, [], null],
+          [`${kind} c in its namespace, with custom types there`, { schemas: { [schema]: only('c', 'tags') } },
+            [inNamespace(schema, 'c', fix('c'))], 'TS2694'],
+          [`${kind} c in its namespace, with custom types there, under moduleNames pgcast`,
+            { schemas: { [schema]: only('c', 'tags') }, moduleNames: 'pgcast' },
+            [inNamespace(schema, 'c', fix('c'), 'pgcast')], 'TS2694'],
+          [`${kind} c in its namespace, with custom types in another schema only`,
+            { schemas: { [schema]: only('c', 'films'), imp_other: all } }, [], null],
+          [`${kind} db and c excluded`, { schemas: { [schema]: { include: '*', exclude: ['db', 'c'] } } }, [], null],
+        ] as [string, Config, string[], string | null][];
+      });
+
+    it.each([
+      ...grid,
+      ['a schema db', { schemas: { db: all } }, [atTopLevel('schema "db"', 'db', schemaFix('db'))], 'TS2440'],
+      ['a schema db, under moduleNames pgcast', { schemas: { db: all }, moduleNames: 'pgcast' },
+        [atTopLevel('schema "db"', 'db', schemaFix('db'), 'pgcast')], 'TS2440'],
+      ['a schema db as unprefixedSchema', { schemas: { db: all }, unprefixedSchema: 'db' },
+        [atTopLevel('schema "db"', 'db', schemaFix('db'))], 'TS2440'],
+      ['a schema c, with no custom types', { schemas: { c: only('films') } }, [], null],
+      ['a schema c, with custom types', { schemas: { c: all } }, [atTopLevel('schema "c"', 'c', schemaFix('c'))],
+        'TS2440'],
+      ['a schema c, with custom types in another schema', { schemas: { c: only('films'), imp_other: all } },
+        [atTopLevel('schema "c"', 'c', schemaFix('c'))], 'TS2440'],
+      ['a schema c as unprefixedSchema, with custom types', { schemas: { c: all }, unprefixedSchema: 'c' },
+        [atTopLevel('schema "c"', 'c', schemaFix('c'))], 'TS2440'],
+      ['other names at the top level', { schemas: { imp_names: all }, unprefixedSchema: 'imp_names' }, [], null],
+      ['other names in their namespace', { schemas: { imp_names: all } }, [], null],
+      ['schemas Symbol and every', { schemas: { imp_names: only('films'), Symbol: all, every: all },
+        unprefixedSchema: 'imp_names' }, [], null],
+    ] as [string, Config, string[], string | null][])('%s', async (_, config, notes, code) => {
+      expect.soft(await warningsOf(config)).toEqual(notes);
+      const codes = new Set((await probeErrors(config, '', { skipLibCheck: false })).map(error => error.split(' ')[1]));
+      if (code === null) expect(codes).toEqual(new Set());
+      else expect(codes).toContain(code);
+    });
+
+    // what the notes say of skipLibCheck
+    it.each([
+      ['a relation at the top level', { schemas: { imp_table: only('db', 'films') }, unprefixedSchema: 'imp_table' },
+        `expectTypeOf(await db.selectOne('films', db.all).run(pool)).toEqualTypeOf<{} | undefined>();
+        await db.select('films', { nope: 1 }).run(pool);`],
+      ['a schema', { schemas: { db: all } },
+        `expectTypeOf(await db.selectOne('db.films', db.all).run(pool)).toEqualTypeOf<{} | undefined>();
+        await db.select('db.films', { nope: 1 }).run(pool);`],
+      ['a relation db in its namespace', { schemas: { imp_table: only('db', 'films') } },
+        `expectTypeOf<s.imp_table.films.Whereable['id']>().toBeAny();
+        expectTypeOf<s.imp_table.films.Insertable['id']>().toBeAny();
+        expectTypeOf<s.imp_table.films.Updatable['id']>().toBeAny();
+        expectTypeOf<s.imp_table.films.Selectable['id']>().toEqualTypeOf<number | null>();
+        expectTypeOf<s.imp_table.films.Selectable['released']>().toEqualTypeOf<Date | null>();
+        expectTypeOf<s.imp_table.films.JSONSelectable['released']>().toBeAny();`],
+      ['a relation c in its namespace', { schemas: { imp_table: only('c', 'tags') } },
+        `expectTypeOf<s.imp_table.tags.Selectable['v']>().toBeAny();
+        expectTypeOf<s.imp_table.tags.Whereable['v']>().toBeAny();`],
+    ] as [string, Config, string][])('types %s as its note says under skipLibCheck', async (_, config, body) => {
+      expect(await probeErrors(config, `
+        import * as db from 'zapatos/db';
+        ${body.includes('s.') ? `import type * as s from 'zapatos/schema';` : ''}
+        import { expectTypeOf } from 'expect-type';
+        declare const pool: db.Queryable;
+        export const probe = async () => {
+          ${body}
+        };`, { skipLibCheck: true })).toEqual([]);
+    });
+
+  });
+
   it('holds no orphan file', () => {
     const expected = variants.flatMap(([name]) =>
       withoutCustomTypes.includes(name) ? [`${name}.d.ts`] : [`${name}.custom.d.ts`, `${name}.d.ts`]);
