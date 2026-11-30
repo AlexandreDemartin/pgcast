@@ -3405,7 +3405,7 @@ export type cover = 'matt' | 'gloss';`);
     });
 
     // a CRLF checkout and a formatter's spacing leave it untouched; a quote style or a type is an edit
-    it('is noted whitespace aside, and not once edited: it is the user\'s', async () => {
+    it('is noted whitespace aside, and not once edited, bar a literal union other than its CHECK\'s', async () => {
       await writeStrings();
       const edit = (name: string, from: string, to: string) =>
         writeFileSync(join(outDir, 'zapatos/custom', name + '.d.ts'), stringPlaceholder(name).replace(from, to));
@@ -3416,7 +3416,11 @@ export type cover = 'matt' | 'gloss';`);
       writeFileSync(join(outDir, 'zapatos/custom/PgBook_format.d.ts'),
         stringPlaceholder('PgBook_format').replace(`string;  //`, `string; //`).replace(/^  /gm, '    ') + '\n');
       expect(notesOf(await run({}))).toEqual([
-        note('unions.book_format', 'book_format', 'PgBook_format'), note('unions.shelf', 'shelf', 'PgShelf'),
+        note('unions.book_format', 'book_format', 'PgBook_format'),
+        `Note: unions.edition is typed by the values of its CHECK as edition in zapatos/schema, but its placeholder ` +
+        `${join(outDir, 'zapatos/custom/PgEdition.d.ts')} types its columns as 'G', and its CHECK holds 'first'. To ` +
+        `type them by the database, update it, or delete it: the next run writes it naming the union.`,
+        note('unions.shelf', 'shelf', 'PgShelf'),
       ]);
     });
 
@@ -3466,6 +3470,76 @@ declare module 'zapatos/custom' {
         note('unions.cover', 'cover', 'PgCover'), note('unions.edition', 'edition', 'PgEdition'),
         note('unions.quirk', 'quirk', 'PgQuirk'), note('unions.shelf', 'shelf', 'PgShelf'),
       ]);
+    });
+
+    /** A placeholder of `name` whose module holds `body` in place of the type `string`. */
+    const edited = (name: string, body: string, names = 'zapatos') => stringPlaceholder(name)
+      .replace(`'zapatos/custom'`, `'${names}/custom'`).replace(`  export type ${name} = string;  // replace with your custom type or interface as desired`, body);
+    const writeEdited = (name: string, body: string, names = 'zapatos') => {
+      mkdirSync(join(outDir, names, 'custom'), { recursive: true });
+      writeFileSync(join(outDir, names, 'custom', name + '.d.ts'), edited(name, body, names));
+    };
+    const driftNote = (domain: string, union: string, placeholder: string, edit: string, check: string, names = 'zapatos') =>
+      `Note: ${domain} is typed by the values of its CHECK as ${union} in ${names}/schema, but its placeholder ` +
+      `${join(outDir, names, 'custom', placeholder)}.d.ts types its columns as ${edit}, and its CHECK holds ${check}. To type ` +
+      `them by the database, update it, or delete it: the next run writes it naming the union.`;
+
+    it('is noted when it holds a union of literals other than its CHECK\'s, narrower or wider, order and quotes aside', async () => {
+      // narrower, refusing what Postgres accepts; wider, its import kept, letting through what Postgres refuses (23514)
+      writeEdited('PgBook_format', `  export type PgBook_format = 'hardback' | 'paperback';`);
+      writeEdited('PgCover', `  import type { cover } from 'zapatos/schema';\n  export type PgCover = 'matt' | 'gloss' | 'foil';`);
+      // in another order, quoted otherwise, a leading | and no semicolon, a value twice: its CHECK's
+      writeEdited('PgShelf', `  export type PgShelf =\n    | "bottom"\n    | 'top'\n    | "middle"\n    | 'top'`);
+      // escapes read as TypeScript reads them: its CHECK's
+      writeEdited('PgQuirk', `  export type PgQuirk = "it's" | 'back\\\\slash' | "two\\nlines" | '' | 'it\\'s';`);
+      // comments aside, around the type and among its members, and a value holding // and /*
+      writeEdited('PgEdition', `  // the editions we print\n  export type PgEdition = /* 'second' */ 'first' | ` +
+        `'a // b' | "c /* d"; /* until 2027 */`);
+      const warnings = await run({});
+      expect(notesOf(warnings)).toEqual([
+        driftNote('unions.book_format', 'book_format', 'PgBook_format', `'hardback' | 'paperback'`,
+          `'hardback' | 'paperback' | 'ebook'`),
+        driftNote('unions.cover', 'cover', 'PgCover', `'matt' | 'gloss' | 'foil'`, `'matt' | 'gloss'`),
+        driftNote('unions.edition', 'edition', 'PgEdition', `'first' | 'a // b' | 'c /* d'`, `'first'`),
+      ]);
+      // never rewritten
+      expect(onDisk('PgCover')).toBe(edited('PgCover',
+        `  import type { cover } from 'zapatos/schema';\n  export type PgCover = 'matt' | 'gloss' | 'foil';`));
+      const checked: string[] = [];
+      await checkFiles({ ...unionsOnly, ...quiet, warningListener: s => checked.push(s), db: db(), outDir });
+      expect(notesOf(checked)).toEqual(notesOf(warnings));
+    });
+
+    it('is noted under moduleNames \'pgcast\' when it holds a union of literals other than its CHECK\'s', async () => {
+      writeEdited('PgCover', `  export type PgCover = 'matt';`, 'pgcast');
+      expect(notesOf(await run({ moduleNames: 'pgcast' }))).toEqual([
+        driftNote('unions.cover', 'cover', 'PgCover', `'matt'`, `'matt' | 'gloss'`, 'pgcast')]);
+      // a zapatos/custom module in a pgcast/custom folder declares nothing pgcast reads
+      writeFileSync(join(outDir, 'pgcast/custom/PgCover.d.ts'), edited('PgCover', `  export type PgCover = 'matt';`));
+      expect(notesOf(await run({ moduleNames: 'pgcast' }))).toEqual([]);
+    });
+
+    it.each([
+      ['as generated, naming the union', naming('PgCover', 'cover')],
+      ['an alias of the union', `  export type PgCover = import('zapatos/schema').cover;`],
+      // the silent way to narrow it: it still follows the CHECK
+      ['a narrower type that excludes a value', naming('PgCover', 'cover', `Exclude<cover, 'gloss'>`)],
+      ['a member that is no literal', `  export type PgCover = 'matt' | string;`],
+      ['null among the members', `  export type PgCover = 'matt' | null;`],
+      ['a number among the members', `  export type PgCover = 'matt' | 1;`],
+      ['an escape it does not read', `  export type PgCover = 'm\\u0061tt';`],
+      ['a template literal', '  export type PgCover = `matt`;'],
+      ['an interface beside', `  export type PgCover = 'matt';\n  export interface Extra { a: 1 }`],
+      ['the type unexported', `  type PgCover = 'matt';`],
+      ['another name', `  export type Cover = 'matt';`],
+      ['the type commented out', `  // export type PgCover = 'matt';`],
+      ['an unclosed comment', `  export type PgCover = 'matt'; /*`],
+      // a quote with no closing one on its line does not compile (TS1002): it is no value, not even ''
+      ['an unterminated string', `  export type PgCover = 'matt' | ';`],
+      ['an import from an unterminated string', `  import type { cover } from ';\n  export type PgCover = 'matt';`],
+    ])('is not noted when it holds %s', async (_, body) => {
+      writeEdited('PgCover', body);
+      expect(notesOf(await run({}))).toEqual([]);
     });
 
     /** A placeholder as a run that typed its domain wrote it: naming the union. */
