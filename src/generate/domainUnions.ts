@@ -160,7 +160,8 @@ const
   // and a template literal, are characters the shape below refuses
   tokenPattern = /\/\/[^\n]*|\/\*[\s\S]*?\*\/|\s+|'(?:[^'\\\r\n]|\\.)*'|"(?:[^"\\\r\n]|\\.)*"|[\p{ID_Continue}$]+|[^]/gu,
   escapes: Record<string, string> = { '\\': '\\', "'": "'", '"': '"', n: '\n', r: '\r', t: '\t' },
-  isString = (token: string | undefined) => token !== undefined && /^['"]/.test(token),
+  // whole: a quote alone, with no closing one on its line, is a character
+  isString = (token: string | undefined) => token !== undefined && token.length > 1 && /^(['"])[\s\S]*\1$/.test(token),
   /** The value of a string literal token, or undefined for an escape other than those of `escapes`. */
   valueOf = (token: string) => {
     let known = true;
