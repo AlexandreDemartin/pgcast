@@ -3405,7 +3405,7 @@ export type cover = 'matt' | 'gloss';`);
     });
 
     // a CRLF checkout and a formatter's spacing leave it untouched; a quote style or a type is an edit
-    it('is noted whitespace aside, and not once edited: it is the user\'s', async () => {
+    it('is noted whitespace aside, and not once edited, bar a literal union other than its CHECK\'s', async () => {
       await writeStrings();
       const edit = (name: string, from: string, to: string) =>
         writeFileSync(join(outDir, 'zapatos/custom', name + '.d.ts'), stringPlaceholder(name).replace(from, to));
