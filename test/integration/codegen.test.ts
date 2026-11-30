@@ -2117,6 +2117,12 @@ ${imports.map(line => `  ${line}\n`).join('')}  export type ${type};  // replace
       CREATE SCHEMA c;
       CREATE TABLE c.films (id int);
       CREATE TABLE c.tags (v imp_types.label);
+      -- c. in a JSDoc and in column names, which name no import
+      CREATE SCHEMA imp_text;
+      CREATE TABLE imp_text.c (id int);
+      CREATE TABLE imp_text.films ("c.x" int, "'" int, "/*" int, released timestamptz);
+      COMMENT ON COLUMN imp_text.films.released IS 'as c.films keeps it';
+      CREATE TABLE imp_text.tags (v imp_types.label);
       -- names the declarations use unqualified that a namespace does not hide: the global Symbol, a value; the types
       -- Pick and Date; and the namespace every, which a relation's merges with
       CREATE SCHEMA imp_names;
@@ -2132,7 +2138,8 @@ ${imports.map(line => `  ${line}\n`).join('')}  export type ${type};  // replace
       CREATE TABLE every.films (id int);
     `));
     afterAll(() => t.pool.query(
-      'DROP SCHEMA imp_types, imp_other, imp_table, imp_view, imp_mview, db, c, imp_names, "Symbol", every CASCADE'));
+      'DROP SCHEMA imp_types, imp_other, imp_table, imp_view, imp_mview, db, c, imp_text, imp_names, "Symbol", every ' +
+      'CASCADE'));
 
     const
       modules = { db: 'db', c: 'custom' } as const,
@@ -2200,6 +2207,10 @@ ${imports.map(line => `  ${line}\n`).join('')}  export type ${type};  // replace
         [atTopLevel('schema "c"', 'c', schemaFix('c'))], 'TS2440'],
       ['a schema c as unprefixedSchema, with custom types', { schemas: { c: all }, unprefixedSchema: 'c' },
         [atTopLevel('schema "c"', 'c', schemaFix('c'))], 'TS2440'],
+      ['c in its namespace, with c. in a JSDoc and in column names', { schemas: { imp_text: only('c', 'films') } }, [],
+        null],
+      ['c in its namespace, with c. in a JSDoc and in column names, and custom types there',
+        { schemas: { imp_text: all } }, [inNamespace('imp_text', 'c', relationFix('table', '"imp_text"."c"'))], 'TS2694'],
       ['other names at the top level', { schemas: { imp_names: all }, unprefixedSchema: 'imp_names' }, [], null],
       ['other names in their namespace', { schemas: { imp_names: all } }, [], null],
       ['schemas Symbol and every', { schemas: { imp_names: only('films'), Symbol: all, every: all },

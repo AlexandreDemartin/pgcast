@@ -92,13 +92,17 @@ const
     ['SQLExpression', [`its columns are typed by their relation's SQLExpression`, overDomainArrays]],
   ]);
 
+// the namespaces zapatos/schema imports, each with its module: a namespace of that name conflicts with one at the top
+// level (TS2440), and hides it in a schema's namespace (warnAboutNamespacesNamedAsImports())
+const schemaImports = new Map([['db', 'db'], ['c', 'custom']]);
+
 // the names a union cannot take in its scope, beside its enums and other unions: the types the declarations take there,
 // and those they name unqualified, pgTypes.ts's and OnlyCols's global ones and TypeScript's own (TS2457); at the top
 // level, the imports db and c too
 const
   unqualifiedTypes = ['Buffer', 'Date', 'Pick', ...tsOwnTypes],
   takenInNamespace = new Set([...schemaAggregateTypes, ...unqualifiedTypes]),
-  takenAtTopLevel = new Set([...fixedTopLevelTypes, ...unqualifiedTypes, 'db', 'c']);
+  takenAtTopLevel = new Set([...fixedTopLevelTypes, ...unqualifiedTypes, ...schemaImports.keys()]);
 
 // what an enum named as a global type the declarations name in its scope breaks there, taking that type's place
 const shadowedGlobals = new Map([
@@ -326,6 +330,58 @@ const warnAboutEnumsNamedAsTypes = (scopes: EnumScope[], config: CompleteConfig)
   }
 };
 
+interface ImportScope { schema: string; unprefixed: boolean; relations: Relation[]; namesCustom: boolean }
+
+const alterStatements = new Map([['table', 'TABLE'], ['view', 'VIEW'], ['mview', 'MATERIALIZED VIEW'],
+  ['fdw', 'FOREIGN TABLE']]);
+
+/**
+ * Whether relations' declarations name the import c, past their JSDoc and string literals, the only other text they
+ * hold: a placeholder types a column there.
+ */
+const namesCustomTypes = (declarations: string) => [...declarations.matchAll(
+  /\/\*[\s\S]*?\*\/|'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|(?<![\p{ID_Continue}$.\u200C\u200D])c\./gu)]
+  .some(([token]) => token === 'c.');
+
+/**
+ * Warn about each schema or relation whose namespace takes the name of an import of the declarations, db, or c when
+ * they import the custom types. At the top level, a schema's or a relation's of `unprefixedSchema`, it conflicts with
+ * the import, which breaks the shortcuts' types; in a schema's namespace, a relation's hides the import there, which
+ * breaks each relation that names it: all of them for db, those with a column a placeholder types for c. The output
+ * stays as Zapatos 6.6.1 wrote it (#1048).
+ */
+const warnAboutNamespacesNamedAsImports = (scopes: ImportScope[], importsCustom: boolean, config: CompleteConfig) => {
+  const
+    warn = config.warningListener === true ? console.log : config.warningListener || (() => void 0),
+    names = moduleNamesOf(config),
+    imported = (name: string) => schemaImports.has(name) && (name !== 'c' || importsCustom),
+    atTopLevel = (what: string, name: string, fix: string) => `Note: ${what} is named ${name} in TypeScript, as ` +
+      `${names}/schema imports ${names}/${schemaImports.get(name)} at its top level, so the two clash: the declarations ` +
+      `fail to compile (TS2440), and under skipLibCheck the shortcuts type each row as {} and check no condition. ${fix}`;
+
+  for (const { schema, unprefixed, relations, namesCustom } of scopes) {
+    const namespace = tsIdentifier(schema, 'namespace');
+    if (imported(namespace)) {
+      warn(atTopLevel(`schema "${schema}"`, namespace, `To type them, rename the schema in the database (ALTER SCHEMA ` +
+        `"${schema}" RENAME TO ...), or leave it out of schemas.`));
+    }
+    for (const rel of relations) {
+      const
+        name = tsIdentifier(rel.name, 'namespace'),
+        label = `"${schema}"."${rel.name}"`,
+        fix = `To type them, rename the relation in the database (ALTER ${alterStatements.get(rel.type)} ${label} ` +
+          `RENAME TO ...), or add it to its schema's exclude.`;
+      if (unprefixed ? !imported(name) : name !== 'db' && !(name === 'c' && namesCustom)) continue;
+      warn(unprefixed ? atTopLevel(`relation ${label}`, name, fix) : `Note: relation ${label} is named ${name} in ` +
+        `TypeScript, so in the namespace of schema "${schema}" it hides ${names}/schema's import of ` +
+        `${names}/${schemaImports.get(name)} as ${name}: the declarations fail to compile (TS2694), and under ` +
+        `skipLibCheck ` + (name === 'db' ? `the columns of the relations there are any in Whereable, Insertable and ` +
+          `Updatable, and where a type of ${names}/db types them in Selectable and JSONSelectable` :
+          `the columns there typed by a placeholder are any`) + `. ${fix}`);
+    }
+  }
+};
+
 function indentAll(level: number, s: string) {
   if (level === 0) return s;
   return s.replace(/(?<![^\n\r])/g, ' '.repeat(level));  // after \n or \r only, as declareModule()
@@ -453,8 +509,12 @@ const tsForQueries = async (config: CompleteConfig, queryFn: (q: pg.QueryConfig)
           topLevelNames = schemaIsUnprefixed ? relationNames : [],
           topLevelTypes = schemaIsUnprefixed ? identifierGroups[0].names.map(({ name }) => typeOf(name)) : [],
           enumScope: EnumScope = { schema, unprefixed: schemaIsUnprefixed, enums: Object.keys(enums).sort(), globalsNamed,
-            ownEnumsNamed, hasRelations: tables.length > 0 };
-        return { schemaDef, tables, unmatched, identifierGroups, topLevelNames, topLevelTypes, typedUnions, leftOut, enumScope };
+            ownEnumsNamed, hasRelations: tables.length > 0 },
+          importScope: ImportScope = { schema, unprefixed: schemaIsUnprefixed, relations: tables,
+            namesCustom: !schemaIsUnprefixed && tables.some(rel => tsIdentifier(rel.name, 'namespace') === 'c') &&
+              namesCustomTypes(tableDefs.join('\n')) };
+        return { schemaDef, tables, unmatched, identifierGroups, topLevelNames, topLevelTypes, typedUnions, leftOut, enumScope,
+          importScope };
       }))
     ),
     schemaDefs = schemaData.map(r => r.schemaDef),
@@ -507,6 +567,7 @@ const tsForQueries = async (config: CompleteConfig, queryFn: (q: pg.QueryConfig)
     ...schemaNames.map(schema => ({ kind: 'schema' as const, name: schema, label: `"${schema}"` })),
     ...schemaData.flatMap(r => r.topLevelNames)] }], config, customTypes, customTypeOrigins, new Map(leftOutOnDisk.map(
     ({ name, label, union, now }) => [label, `${name}, written before as its union, still names ${union}, now ${now}, until deleted`])));
+  warnAboutNamespacesNamedAsImports(schemaData.map(r => r.importScope), hasCustomTypes, config);
   warnAboutEnumsNamedAsTypes(schemaData.map(r => r.enumScope), config);
   warnAboutSharedCustomTypeNames(customTypeOrigins, config);
   // as Zapatos 6.6.1 wrote those naming a db type, importing db for db.JSONValue alone, in zapatos/custom, the only
