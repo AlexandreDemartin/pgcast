@@ -520,8 +520,9 @@ const tsForQueries = async (config: CompleteConfig, queryFn: (q: pg.QueryConfig)
     unimported = sourceFilesForCustomTypes(Object.fromEntries(unimportedNames.map(name => [name, customTypes[name]])),
       names, {}, new Set(), baseType => baseType === 'db.JSONValue'),
     // a domain's placeholder naming an enum of its relation's schema with a capital letter, with no import, as Zapatos
-    // 6.6.1 wrote it (#444): unless a global type takes the name, and those the declarations name do, it fails to
-    // compile. One the declarations take there clashes with them, which warnAboutEnumsNamedAsTypes() notes
+    // 6.6.1 wrote it (#444): it fails to compile, unless a global type takes the name, which then types its columns, or
+    // fails (TS2314) if generic. Those the declarations name are left out, and one the declarations take there clashes
+    // with them, which warnAboutEnumsNamedAsTypes() notes
     scopes = new Map(schemaData.map(({ enumScope }) => [enumScope.schema, enumScope])),
     capitalised = Object.keys(customTypes).sort().flatMap(name => {
       const

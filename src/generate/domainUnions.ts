@@ -89,7 +89,9 @@ export const unionTypesForDomains = (unions: DomainUnion[], schemaPrefix: string
  * type of a close name is in scope). Whitespace aside, so that a CRLF checkout or a formatter's spacing leaves it
  * untouched; any other change, a formatter's quotes included, makes it the user's. Then each, fresh or as generated,
  * that names an enum with a capital letter with no import, as Zapatos 6.6.1 and pgcast still write it (`capitalised`),
- * which fails to compile (TS2304; TS2456 under the enum's own name) unless a global type takes the name.
+ * which fails to compile (TS2304; TS2456 under the enum's own name), unless a global type takes the name: it then types
+ * its columns, or fails (TS2314) if it is generic. The generator cannot see every global type (DOM types), so the note
+ * says so rather than list them.
  */
 export const warnAboutPlaceholdersOnDisk = (placeholders: (readonly [name: string, domain: string, union: string])[],
   files: Record<string, string>, config: CompleteConfig, importing: Record<string, string>,
@@ -133,8 +135,9 @@ export const warnAboutPlaceholdersOnDisk = (placeholders: (readonly [name: strin
     if (text !== undefined && text !== bare(files[name])) continue;
     warn(`Note: the placeholder ${file} names enum ${label} as ${type} with no import of ${names}/schema, as Zapatos ` +
       `6.6.1 did: it fails to compile (${self ? 'TS2456' : 'TS2304, or TS2552 where a type of a close name is in scope'}), ` +
-      `and under skipLibCheck its columns are ${type.endsWith('[]') ? 'any[]' : 'any'}${self ? '' :
-        ', unless a global type takes that name'}. ` + (imports ?
+      `and under skipLibCheck its columns are ${type.endsWith('[]') ? 'any[]' : 'any'}${self ? '' : '; where a global ' +
+        'type takes that name, it compiles and types them by that type, or fails (TS2314) if that type is generic'}. ` +
+      (imports ?
       `Add import type { ${enumType} } from '${names}/schema'; inside its declare module.` :
       `Change ${type} there to import('${names}/schema').${qualified}${type.endsWith('[]') ? '[]' : ''}.`));
   }
