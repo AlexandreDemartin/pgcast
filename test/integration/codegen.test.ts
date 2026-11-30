@@ -1734,7 +1734,8 @@ ${imports.map(line => `  ${line}\n`).join('')}  export type ${type};  // replace
       unimported = (schema: string, name: string, placeholder: string, fix: string) => `Note: the placeholder ` +
         `${join('src/zapatos/custom', placeholder)}.d.ts names enum "${schema}"."${name}" as ${name} with no import of ` +
         `zapatos/schema, as Zapatos 6.6.1 did: it fails to compile (TS2304, or TS2552 where a type of a close name is ` +
-        `in scope), and under skipLibCheck its columns are any, unless a global type takes that name. ${fix}`,
+        `in scope), and under skipLibCheck its columns are any; where a global type takes that name, it compiles and ` +
+        `types them by that type, or fails (TS2314) if that type is generic. ${fix}`,
       typedBy = (name: string) => `its columns are typed by their relation's ${name}`,
       inNamespace = (module?: string) => [declared('enum_names', 'AllTablesAndViews', module),
         inRelations('enum_names', 'OnlyCols', onlyCols, module), inRelations('enum_names', 'SQL', typedBy('SQL'), module),
@@ -1845,13 +1846,14 @@ ${imports.map(line => `  ${line}\n`).join('')}  export type ${type};  // replace
 
   // a domain over an enum whose name has a capital letter, and is no global type the declarations name, gets a
   // placeholder that names it with no import, as Zapatos 6.6.1 wrote it (#444): it fails to compile, and a note says so.
-  // Over an array of one named SQL, Selectable compares that placeholder with the relation's SQL, not the enum (#1044)
+  // Over an array of one named SQL or OnlyCols, Selectable compares that placeholder with the relation's type, not the
+  // enum (#1044)
   describe('a domain over an enum with a capital letter, on a grid of shapes (#1044)', () => {
     const shapes: Record<string, (name: string) => string> = {
       scalar: name => `"${name}"`, array: name => `"${name}"[]`, domain: () => 'd', domain_array: () => 'da',
       domain_domain: () => 'dd',
     };
-    const grid = ['Mood', 'SQL'].flatMap(name => Object.keys(shapes).map(shape =>
+    const grid = ['Mood', 'SQL', 'OnlyCols'].flatMap(name => Object.keys(shapes).map(shape =>
       [name, shape, `grid_${name.toLowerCase()}_${shape}`] as const));
     beforeAll(() => t.pool.query(grid.map(([name, shape, schema]) => `
       CREATE SCHEMA ${schema};
@@ -1871,9 +1873,25 @@ ${imports.map(line => `  ${line}\n`).join('')}  export type ${type};  // replace
       CREATE TYPE grid_date."Date" AS ENUM ('z');
       CREATE DOMAIN grid_date.d AS grid_date."Date";
       CREATE DOMAIN grid_date.da AS grid_date."Date"[];
-      CREATE TABLE grid_date.films (id int PRIMARY KEY, x grid_date.d, xs grid_date.da);`));
+      CREATE TABLE grid_date.films (id int PRIMARY KEY, x grid_date.d, xs grid_date.da);
+      -- global types the declarations do not name: one that compiles, and a generic one
+      CREATE SCHEMA grid_error;
+      CREATE TYPE grid_error."Error" AS ENUM ('z');
+      CREATE DOMAIN grid_error.d AS grid_error."Error";
+      CREATE TABLE grid_error.films (id int PRIMARY KEY, x grid_error.d);
+      CREATE SCHEMA grid_map;
+      CREATE TYPE grid_map."Map" AS ENUM ('z');
+      CREATE DOMAIN grid_map.d AS grid_map."Map";
+      CREATE TABLE grid_map.films (id int PRIMARY KEY, x grid_map.d);
+      -- a relation that names the enum in a column's type and by a domain over an array of it
+      ${['SQL', 'OnlyCols'].map(name => `
+      CREATE SCHEMA grid_${name.toLowerCase()}_both;
+      CREATE TYPE grid_${name.toLowerCase()}_both."${name}" AS ENUM ('z');
+      CREATE DOMAIN grid_${name.toLowerCase()}_both.da AS grid_${name.toLowerCase()}_both."${name}"[];
+      CREATE TABLE grid_${name.toLowerCase()}_both.films (id int PRIMARY KEY, x grid_${name.toLowerCase()}_both."${name}",
+        y grid_${name.toLowerCase()}_both.da);`).join('')}`));
     afterAll(() => t.pool.query(`DROP SCHEMA ${grid.map(([, , schema]) => schema).join(', ')}, grid_self, grid_self_d, ` +
-      'grid_date CASCADE'));
+      'grid_date, grid_error, grid_map, grid_sql_both, grid_onlycols_both CASCADE'));
 
     const placeholderNote = (schema: string, name: string, placeholder: string, type: string, unprefixed: boolean,
       names = 'zapatos') => {
@@ -1885,19 +1903,26 @@ ${imports.map(line => `  ${line}\n`).join('')}  export type ${type};  // replace
       return `Note: the placeholder ${join('src', names, 'custom', placeholder)}.d.ts names enum "${schema}"."${name}" ` +
         `as ${type} with no import of ${names}/schema, as Zapatos 6.6.1 did: it fails to compile (` +
         (self ? 'TS2456' : 'TS2304, or TS2552 where a type of a close name is in scope') + `), and under skipLibCheck ` +
-        `its columns are ${any}${self ? '' : ', unless a global type takes that name'}. ${fix}`;
+        `its columns are ${any}${self ? '' : '; where a global type takes that name, it compiles and types them by ' +
+          'that type, or fails (TS2314) if that type is generic'}. ${fix}`;
     };
-    const sqlNote = (schema: string, what: string, names = 'zapatos') => `Note: enum "${schema}"."SQL" is named SQL in ` +
-      `TypeScript, which ${names}/schema declares in each relation's namespace there, so the relation's type takes its ` +
-      `place: ${what}. To type them apart, rename the enum in the database (ALTER TYPE "${schema}"."SQL" RENAME TO ...).`;
-    const typedBySQL = `its columns are typed by their relation's SQL`;
-    const overDomainArrays = `a column of a domain over an array of it takes its placeholder's type in Selectable, ` +
-      `where pg returns a string`;
+    const enumNote = (schema: string, name: string, what: string, names = 'zapatos') => `Note: enum "${schema}"."${name}" ` +
+      `is named ${name} in TypeScript, which ${names}/schema declares in each relation's namespace there, so the ` +
+      `relation's type takes its place: ${what}. To type them apart, rename the enum in the database (ALTER TYPE ` +
+      `"${schema}"."${name}" RENAME TO ...).`;
+    // what the relation's type breaks: in a column's type, and where a domain over an array of it compares its placeholder
+    const breaks: Record<string, readonly [string, string]> = {
+      SQL: [`its columns are typed by their relation's SQL`, `a column of a domain over an array of it takes its ` +
+        `placeholder's type in Selectable, where pg returns a string`],
+      OnlyCols: ['its columns fail to compile (TS2314), and under skipLibCheck are any', `a column of a domain over an ` +
+        `array of it fails to compile (TS2314), and under skipLibCheck takes its placeholder's type in Selectable once ` +
+        `that compiles, where pg returns a string`],
+    };
 
-    /** The notes each shape gets: on the enum SQL, then on the placeholder. */
+    /** The notes each shape gets: on the enum SQL or OnlyCols, then on the placeholder. */
     const notesOf = (name: string, shape: string, schema: string, unprefixed: boolean, names?: string) => [
-      ...name !== 'SQL' || shape === 'domain' ? [] :
-        [sqlNote(schema, shape === 'domain_array' ? overDomainArrays : typedBySQL, names)],
+      ...!(name in breaks) || shape === 'domain' ? [] :
+        [enumNote(schema, name, breaks[name][shape === 'domain_array' ? 1 : 0], names)],
       ...shape === 'domain' ? [placeholderNote(schema, name, 'PgD', name, unprefixed, names)] :
         shape === 'domain_array' ? [placeholderNote(schema, name, 'PgDa', `${name}[]`, unprefixed, names)] : [],
     ];
@@ -1923,6 +1948,44 @@ ${imports.map(line => `  ${line}\n`).join('')}  export type ${type};  // replace
       async scope => {
         expect(await warningsOf({ schemas: { grid_date: all }, ...scope })).toEqual([]);
       });
+
+    // the placeholder as the note's fix writes it
+    const fixedPlaceholder = (text: string, schema: string, placeholder: string, type: string, unprefixed: boolean) => {
+      const enumName = type.replace(/\[\]$/, '');
+      return unprefixed && placeholder !== enumName ?
+        text.replace(/(\n {2}export type)/, `\n  import type { ${enumName} } from 'zapatos/schema';$1`) :
+        text.replace(`= ${type};`, `= import('zapatos/schema').${unprefixed ? '' : `${schema}.`}${type};`);
+    };
+
+    // a global type the declarations do not name, as the generator cannot see them all (DOM types): one that compiles
+    // types the column by itself, a generic one fails; the note's fix types both by the labels
+    it.each([
+      ['Error', [], `new Error('z')`],
+      ['Map', [`custom.d.ts TS2314 Generic type 'Map<K, V>' requires 2 type argument(s).`], undefined],
+    ] as const)('notes one named as a global type the declarations do not name, %s', async (name, errors, global) => {
+      const
+        schema = `grid_${name.toLowerCase()}`,
+        config: Config = { schemas: { [schema]: all } },
+        probe = (accepted: string, refused: string) => `
+          import type * as s from 'zapatos/schema';
+          export const ok: s.${schema}.films.Selectable['x'] = ${accepted};
+          // @ts-expect-error the other type
+          export const ko: s.${schema}.films.Selectable['x'] = ${refused};`,
+        { customTypeSourceFiles: files } = await codegen(config);
+      expect(await warningsOf(config)).toEqual([placeholderNote(schema, name, 'PgD', name, false)]);
+      expect(await probeErrors(config, global === undefined ? '' : probe(global, `'z'`))).toEqual(errors);
+      expect(await probeErrors(config, probe(`'z'`, `'y'`), {},
+        { PgD: fixedPlaceholder(files.PgD, schema, 'PgD', name, false) })).toEqual([]);
+    });
+
+    // both apply in a relation: the enum in a column's type, and a domain over an array of it, the two texts joined
+    it.each(['SQL', 'OnlyCols'])('notes %s in a column\'s type and by a domain over an array of it', async name => {
+      const schema = `grid_${name.toLowerCase()}_both`;
+      expect(await warningsOf({ schemas: { [schema]: all } })).toEqual([
+        enumNote(schema, name, `${breaks[name][0]}; ${breaks[name][1]}`),
+        placeholderNote(schema, name, 'PgDa', `${name}[]`, false),
+      ]);
+    });
 
     // on disk: one as generated, whitespace aside, is noted; an edited one is the user's
     it('notes it on disk as generated, whitespace aside, and not once edited', async () => {
@@ -1960,6 +2023,7 @@ ${imports.map(line => `  ${line}\n`).join('')}  export type ${type};  // replace
       ['grid_mood_domain_array', 'PgDa', 'Mood[]', true],
       ['grid_sql_domain', 'PgD', 'SQL', false],
       ['grid_sql_domain', 'PgD', 'SQL', true],
+      ['grid_sql_domain_array', 'PgDa', 'SQL[]', false],
       ['grid_sql_domain_array', 'PgDa', 'SQL[]', true],
       ['grid_self', 'Mood', 'Mood', false],
       ['grid_self', 'Mood', 'Mood', true],
@@ -1979,9 +2043,7 @@ ${imports.map(line => `  ${line}\n`).join('')}  export type ${type};  // replace
           export const one: ${table}.JSONSelectable['x'] = 1;` : ''),
         { customTypeSourceFiles: files } = await codegen(config),
         enumName = type.replace(/\[\]$/, ''),
-        fixed = unprefixed && placeholder !== enumName ? files[placeholder].replace(/(\n {2}export type)/,
-          `\n  import type { ${enumName} } from 'zapatos/schema';$1`) : files[placeholder].replace(`= ${type};`,
-          `= import('zapatos/schema').${unprefixed ? '' : `${schema}.`}${type};`);
+        fixed = fixedPlaceholder(files[placeholder], schema, placeholder, type, unprefixed);
       expect(files[placeholder]).toContain(`export type ${placeholder} = ${type};`);
       for (const skipLibCheck of [false, true]) {
         expect.soft(await probeErrors(config, probe('//'), { skipLibCheck })).toEqual(skipLibCheck ? [] :
@@ -2007,6 +2069,26 @@ ${imports.map(line => `  ${line}\n`).join('')}  export type ${type};  // replace
         export const ok: s.films.Selectable['x'] = ${accepted};
         // @ts-expect-error the other type
         export const ko: s.films.Selectable['x'] = ${refused};`, {}, { PgDa: fixed })).toEqual([]);
+    });
+
+    // where the relation's OnlyCols takes the enum's place, the column fails to compile; under skipLibCheck Selectable
+    // is a string while the placeholder fails too, and the placeholder's type once it compiles
+    it.each([false, true])('grid_onlycols_domain_array selects as the note says, at the top level %s', async unprefixed => {
+      const
+        schema = 'grid_onlycols_domain_array',
+        config: Config = { schemas: { [schema]: all }, ...unprefixed ? { unprefixedSchema: schema } : {} },
+        table = unprefixed ? 's.films' : `s.${schema}.films`,
+        probe = (accepted: string, refused: string) => `
+          import type * as s from 'zapatos/schema';
+          export const ok: ${table}.Selectable['x'] = ${accepted};
+          // @ts-expect-error the other type
+          export const ko: ${table}.Selectable['x'] = ${refused};`,
+        { customTypeSourceFiles: files } = await codegen(config),
+        fixed = { PgDa: fixedPlaceholder(files.PgDa, schema, 'PgDa', 'OnlyCols[]', unprefixed) };
+      expect(await probeErrors(config, probe(`['z']`, `'{z}'`), {}, fixed)).toEqual(
+        [`schema.d.ts TS2314 Generic type 'OnlyCols' requires 1 type argument(s).`]);
+      expect(await probeErrors(config, probe(`'{z}'`, `['z']`), { skipLibCheck: true })).toEqual([]);
+      expect(await probeErrors(config, probe(`['z']`, `'{z}'`), { skipLibCheck: true }, fixed)).toEqual([]);
     });
   });
 
