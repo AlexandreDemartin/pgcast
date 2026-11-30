@@ -6,6 +6,10 @@ pgcast is forked from [Zapatos 6.6.1](https://github.com/jawj/zapatos/tree/v6.6.
 
 ## [Unreleased]
 
+### Added
+
+- A domain's placeholder on disk edited to a union of string literals alone, `export type PgCertificate = 'U' | 'PG';`, whose values are not those of its domain's `CHECK`, narrower or wider, order and quotes aside, gets a note on each run, from `check()` too: `Note: public.certificate is typed by the values of its CHECK as certificate in pgcast/schema, but its placeholder src/pgcast/custom/PgCertificate.d.ts types its columns as 'U' | 'PG', and its CHECK holds 'U' | 'PG' | '12' | '15' | '18'. To type them by the database, update it, or delete it: the next run writes it naming the union.` Any other text gets none, and the output is unchanged ([`warningListener`](https://pgcast.dev/generator#generate.warningListener)). [#1053](https://github.com/AlexandreDemartin/pgcast/issues/1053)
+
 ## [8.1.0] - 2026-11-30
 
 ### Fixed
